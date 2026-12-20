@@ -71,7 +71,7 @@ O fluxo depende destas opções, em Settings, General, Pull Requests:
 
 Com **Rulesets** (Settings, Rules, Rulesets):
 
-- **`develop`:** exigir PR, checks obrigatórios (`ci`, `titulo` e, se habilitado, `dependency-review`), permitir apenas **squash**, exigir histórico linear e bloquear force push e deleção.
+- **`develop`:** exigir PR, checks obrigatórios (`ci` e `titulo`), permitir apenas **squash**, exigir histórico linear e bloquear force push e deleção.
 - **`main`:** exigir PR, checks obrigatórios, permitir apenas **merge commit**, bloquear force push e deleção e **não** ligar histórico linear (exigir histórico linear bloqueia o merge commit `--no-ff` de `develop` para `main`).
 - **Tags `v*`:** bloquear deleção e atualização.
 
