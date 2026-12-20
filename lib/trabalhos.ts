@@ -50,8 +50,8 @@ export const TRABALHOS: readonly Trabalho[] = [
     detalhe: 'Site pensado para o celular, com apresentação dos serviços, horários e contato direto.',
     imagem: '/trabalhos/maos-de-tesoura.webp',
     imagemPequena: '/trabalhos/maos-de-tesoura-640.webp',
-    link: 'https://ldickmann.github.io/maos-de-tesoura/',
-    repositorio: 'https://github.com/ldickmann/maos-de-tesoura',
+    link: 'https://ledickmann.github.io/maos-de-tesoura/',
+    repositorio: 'https://github.com/ledickmann/maos-de-tesoura',
   },
   {
     id: 'smash-burguer',
@@ -62,8 +62,8 @@ export const TRABALHOS: readonly Trabalho[] = [
     detalhe: 'Cardápio personalizável, carrinho, histórico de pedidos e painel de gestão pensados para celular.',
     imagem: '/trabalhos/smash-burguer.webp',
     imagemPequena: '/trabalhos/smash-burguer-640.webp',
-    link: 'https://ldickmann.github.io/smash-burguer/#/',
-    repositorio: 'https://github.com/ldickmann/smash-burguer',
+    link: 'https://ledickmann.github.io/smash-burguer/#/',
+    repositorio: 'https://github.com/ledickmann/smash-burguer',
   },
 ]
 
