@@ -38,7 +38,7 @@ export function AssinaturaStory() {
       </style>
       <LinkAtivo
         className="ldk-story__l"
-        href="https://github.com/ldickmann"
+        href="https://github.com/ledickmann"
         target="_blank"
         rel="noopener noreferrer me"
       >

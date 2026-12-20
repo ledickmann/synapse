@@ -825,7 +825,7 @@ test.describe('G29 SEO técnico, rastreamento e JSON-LD Schema.org', () => {
       expect(lerStringJson(pessoa, 'telephone'), 'Person.telephone E.164').toMatch(/^\+\d{12,13}$/)
       expect(Object.hasOwn(pessoa, 'areaServed'), 'Person sem areaServed').toBe(false)
       expect(
-        Array.isArray(pessoa.sameAs) && pessoa.sameAs.includes('https://github.com/ldickmann'),
+        Array.isArray(pessoa.sameAs) && pessoa.sameAs.includes('https://github.com/ledickmann'),
         'sameAs GitHub',
       ).toBe(true)
       expect(Array.isArray(pessoa.sameAs) && pessoa.sameAs.includes(PERFIL_LINKEDIN), 'sameAs LinkedIn').toBe(true)
@@ -1746,7 +1746,7 @@ test.describe('Fase 5: Trabalhos com 3 projetos WebP, filtros, Fenda de Prisma 3
     const cartaoBarbearia = secao.locator('article.sinapse-trabalho', { hasText: 'Mãos de Tesoura' })
     await expect(cartaoBarbearia).toContainText('Projeto demonstrativo')
     const codigoBarbearia = cartaoBarbearia.locator('a.sinapse-trabalho-codigo')
-    await expect(codigoBarbearia).toHaveAttribute('href', 'https://github.com/ldickmann/maos-de-tesoura')
+    await expect(codigoBarbearia).toHaveAttribute('href', 'https://github.com/ledickmann/maos-de-tesoura')
     await expect(codigoBarbearia).toHaveAttribute('target', '_blank')
     await expect(codigoBarbearia).toHaveAttribute('rel', 'noopener noreferrer')
 
@@ -1757,7 +1757,7 @@ test.describe('Fase 5: Trabalhos com 3 projetos WebP, filtros, Fenda de Prisma 3
     await expect(cartoes).toHaveCount(1)
     await expect(cartoes.first()).toContainText('Smash Burger')
     const linkCodigo = cartoes.first().locator('a.sinapse-trabalho-codigo')
-    await expect(linkCodigo).toHaveAttribute('href', 'https://github.com/ldickmann/smash-burguer')
+    await expect(linkCodigo).toHaveAttribute('href', 'https://github.com/ledickmann/smash-burguer')
     await expect(linkCodigo).toHaveAttribute('target', '_blank')
     await expect(linkCodigo).toHaveAttribute('rel', 'noopener noreferrer')
 
