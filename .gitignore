@@ -8,6 +8,7 @@ next-env.d.ts
 *.tsbuildinfo
 .env
 .env.local
+.env.*.local
 .claude/worktrees/
 
 # Pessoais, fora do git

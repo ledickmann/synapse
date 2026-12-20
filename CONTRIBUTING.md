@@ -15,6 +15,8 @@ git pull
 git switch -c fix/foco-do-cabecalho
 ```
 
+Para manter a cópia local limpa depois que o GitHub apaga branches de PRs mesclados, ligue a poda automática no Git local: `git config fetch.prune true`. Branches já integradas por squash aparecem com `[gone]` em `git branch -vv` e não são listadas em `git branch --merged`; confirme que o PR foi mesclado antes de removê-las com `git branch -D`.
+
 ## Commits
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/pt-br/v1.0.0/), com o tipo em inglês e a descrição em português:
@@ -67,6 +69,12 @@ O fluxo depende destas opções, em Settings, General, Pull Requests:
 - **Merge commit ligado** (`Allow merge commits`), mas usado só no PR de `develop` para `main`, que precisa dele (ver [Versões](#versões)). Os outros PRs entram com squash.
 - **Branch apagada depois do merge** (`Automatically delete head branches`).
 
+Com **Rulesets** (Settings, Rules, Rulesets):
+
+- **`develop`:** exigir PR, checks obrigatórios (`ci` e `titulo`), permitir apenas **squash**, exigir histórico linear e bloquear force push e deleção.
+- **`main`:** exigir PR, checks obrigatórios, permitir apenas **merge commit**, bloquear force push e deleção e **não** ligar histórico linear (exigir histórico linear bloqueia o merge commit `--no-ff` de `develop` para `main`).
+- **Tags `v*`:** bloquear deleção e atualização.
+
 ## Versões
 
 [SemVer 2.0.0](https://semver.org/lang/pt-BR/), com tags `vX.Y.Z`:
@@ -75,7 +83,7 @@ O fluxo depende destas opções, em Settings, General, Pull Requests:
 - **MINOR**: `feat`;
 - **PATCH**: `fix`, `perf` e `revert`.
 
-O site fica em `0.x` até o lançamento. Enquanto isso, uma quebra sobe o MINOR. A `1.0.0` sai quando o endereço novo virar o oficial.
+A partir da `1.0.0`, que oficializou `https://dlk-systems.pages.dev`, quebras públicas sobem o MAJOR.
 
 Quem calcula a versão é o [release-please](https://github.com/googleapis/release-please), a cada push em `develop`:
 
@@ -83,7 +91,7 @@ Quem calcula a versão é o [release-please](https://github.com/googleapis/relea
 2. O merge desse PR em `develop` cria a tag e a release no GitHub.
 3. Logo depois, sem nada entrar em `develop` no meio, um PR de `develop` para `main`, com merge commit, leva a versão para produção.
 
-Não edite à mão o `CHANGELOG.md`, o `.release-please-manifest.json` nem o campo `version` do `package.json`. A configuração fica em `release-please-config.json`.
+Não edite à mão o `CHANGELOG.md`, o `.release-please-manifest.json` nem o campo `version` do `package.json`. A configuração fica em `release-please-config.json`. Nunca deixe `"release-as"` fixo em `release-please-config.json` após o merge da versão correspondente (isso trava o bot repetindo a mesma versão); quando precisar forçar uma versão pontual, prefira o rodapé `Release-As: X.Y.Z` em um commit.
 
 ## Dependências
 
