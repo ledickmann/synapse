@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState, type MouseEvent } from 'react'
+import dynamic from 'next/dynamic'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   OPCOES_ASSUNTO_WHATSAPP,
   OPCOES_FORMATO_WHATSAPP,
@@ -24,10 +25,19 @@ import {
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
-import { AcenoDende } from './mascote/AcenoDende'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+import { dividirTrechoAlterado } from './pixel/trecho'
 import { useRevelar } from './revelar'
+
+const AcenoDende = dynamic(() => import('./mascote/AcenoDende').then((m) => m.AcenoDende), {
+  ssr: false,
+  loading: () => (
+    <span className="sinapse-aceno" aria-hidden="true">
+      <span className="sinapse-aceno-btn" />
+    </span>
+  ),
+})
 
 function LinkRodape({ href, rotulo }: { readonly href: string; readonly rotulo: string }) {
   const { ativo, props } = useAtivo()
@@ -163,12 +173,50 @@ export function Contato({
   const [formato, setFormato] = useState<FormatoWhatsApp>('qualquer')
   const [botaoAtivo, setBotaoAtivo] = useState(false)
   const [pulsoLocal, setPulsoLocal] = useState(0)
+  const [digitacao, setDigitacao] = useState<{
+    readonly prefixo: string
+    readonly alterado: string
+    readonly visiveis: number
+  } | null>(null)
   const previaRef = useRef<HTMLDivElement>(null)
+  const timerDigRef = useRef(0)
 
   const assunto = assuntoControlado ?? assuntoLocal
   const pulsoDende = pulsoLocal + pulsoAssuntoExterno
   const mensagem = montarMensagemWhatsApp(assunto, formato)
   const hrefWhatsApp = linkWhatsApp(mensagem)
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(timerDigRef.current)
+    }
+  }, [])
+
+  const iniciarRedigitacao = (anterior: string, proxima: string) => {
+    window.clearTimeout(timerDigRef.current)
+    if (!movimento || anterior === proxima) {
+      setDigitacao(null)
+      return
+    }
+    const { prefixo, alterado } = dividirTrechoAlterado(anterior, proxima)
+    if (!alterado) {
+      setDigitacao(null)
+      return
+    }
+    const totalPassos = 8
+    let passo = 1
+    const avancar = () => {
+      const visiveis = Math.min(alterado.length, Math.ceil((alterado.length * passo) / totalPassos))
+      setDigitacao({ prefixo, alterado, visiveis })
+      if (passo >= totalPassos) {
+        timerDigRef.current = window.setTimeout(() => setDigitacao(null), 90)
+        return
+      }
+      passo++
+      timerDigRef.current = window.setTimeout(avancar, 36)
+    }
+    avancar()
+  }
 
   const pulsarPrevia = () => {
     if (!movimento) return
@@ -183,20 +231,26 @@ export function Contato({
   }
 
   const escolherAssunto = (proximo: AssuntoWhatsApp) => {
+    const proximaMsg = montarMensagemWhatsApp(proximo, formato)
     if (aoMudarAssunto) {
       aoMudarAssunto(proximo)
     } else {
       setAssuntoLocal(proximo)
       setPulsoLocal((n) => n + 1)
     }
+    iniciarRedigitacao(mensagem, proximaMsg)
     pulsarPrevia()
   }
 
   const escolherFormato = (proximo: FormatoWhatsApp) => {
+    const proximaMsg = montarMensagemWhatsApp(assunto, proximo)
     setFormato(proximo)
     setPulsoLocal((n) => n + 1)
+    iniciarRedigitacao(mensagem, proximaMsg)
     pulsarPrevia()
   }
+
+  const emDigitacao = movimento && digitacao !== null
 
   return (
     <section
@@ -256,11 +310,26 @@ export function Contato({
             </div>
           </div>
 
-          <div ref={previaRef} className="sinapse-montador-previa">
+          <div ref={previaRef} className="sinapse-montador-previa" data-digitando={emDigitacao ? 'true' : undefined}>
             <span className="sinapse-montador-previa-rotulo">{CONTATO_MONTADOR_PREVIA_ROTULO}</span>
-            <p className="sinapse-montador-mensagem" role="status" aria-live="polite">
-              {mensagem}
-            </p>
+            <div className="sinapse-montador-visor">
+              <p
+                className={
+                  emDigitacao ? 'sinapse-montador-mensagem sinapse-montador-mensagem-real' : 'sinapse-montador-mensagem'
+                }
+                role="status"
+                aria-live="polite"
+              >
+                {mensagem}
+              </p>
+              {emDigitacao && (
+                <span className="sinapse-montador-camada" aria-hidden="true">
+                  {digitacao.prefixo}
+                  <span className="sinapse-montador-trecho">{digitacao.alterado.slice(0, digitacao.visiveis)}</span>
+                  <span className="sinapse-montador-cursor" />
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

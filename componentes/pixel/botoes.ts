@@ -2,13 +2,8 @@
 // Permitem validar dimensões, limites, paleta, contraste, fases `curvaAcao` e folhas de contato PNG no Node
 // usando exatamente os mesmos sprites `SpritePixel` renderizados em `<PixelSpriteAnimado>` (0 B JS extra).
 
-import {
-  SPRITE_JANELA_SAIDA,
-  SPRITE_LED_SMD,
-  SPRITE_MINI_NEURONIO,
-  SPRITE_PAUSA_RETOMAR,
-  SPRITE_WA_ANTENA,
-} from '@/lib/sprites/catalogo'
+import { SPRITE_JANELA_SAIDA, SPRITE_LED_SMD, SPRITE_MINI_NEURONIO, SPRITE_PAUSA_RETOMAR } from '@/lib/sprites/catalogo'
+import { SPRITE_WA_ANTENA } from '@/lib/sprites/whatsapp'
 import type { SpritePixel } from '@/lib/sprites/tipos'
 import type { QuadroDual } from './buffer'
 import type { NomeCorPixel, PaletaPixel } from './paleta'

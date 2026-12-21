@@ -7,7 +7,7 @@ import {
   SPRITE_ETAPA_CONVERSA,
   SPRITE_ETAPA_PROPOSTA,
   SPRITE_ETAPA_PUBLICACAO,
-} from '@/lib/sprites/catalogo'
+} from '@/lib/sprites/extras'
 import { BOOT_TEXTO, SERVICOS_PROCESSO_SUBTITULO, SERVICOS_PROCESSO_TITULO } from '@/lib/texto'
 import { Mascote } from './Mascote'
 import { PixelSprite } from './pixel/PixelSprite'

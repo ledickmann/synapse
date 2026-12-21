@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type MouseEvent, type PointerEvent } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
-import { SPRITE_WA_ANTENA } from '@/lib/sprites/catalogo'
+import { SPRITE_WA_ANTENA } from '@/lib/sprites/whatsapp'
 import { BOTAO_WHATSAPP } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import { emitirFx } from './pixel/fx'
@@ -14,6 +14,8 @@ export type PropsBotaoWhatsApp = {
   readonly className?: string
   readonly href?: string
   readonly aoMudarAtivo?: (ativo: boolean) => void
+  /** Controla a emissão do PixelFX `selo` (`+WHATSAPP`) no clique; desligue em rotas sem `CamadaFx` (ex.: 404). */
+  readonly emitirSelo?: boolean
 }
 
 /** Ícone pixelado 12x12 do WhatsApp com antena de transmissão 16x10 em tira SVG (B-01=B, G26). */
@@ -48,7 +50,13 @@ function IconeWhatsAppPixel() {
  * ergue a antena pixelada com arco sináptico, percorre o potencial de ação na base, pulsa vesículas
  * e dispara PixelFX `selo` (`+WHATSAPP`) no clique sem bloquear a navegação.
  */
-export function BotaoWhatsApp({ testid, className = '', href = linkWhatsApp(), aoMudarAtivo }: PropsBotaoWhatsApp) {
+export function BotaoWhatsApp({
+  testid,
+  className = '',
+  href = linkWhatsApp(),
+  aoMudarAtivo,
+  emitirSelo = true,
+}: PropsBotaoWhatsApp) {
   const { ativo, props } = useAtivo()
   const { onPointerLeave: sairAtivo, onBlur: desfocarAtivo, ...restoProps } = props
   const [segurando, setSegurando] = useState(false)
@@ -79,6 +87,7 @@ export function BotaoWhatsApp({ testid, className = '', href = linkWhatsApp(), a
 
   const aoClicar = (e: MouseEvent<HTMLAnchorElement>) => {
     setSegurando(false)
+    if (!emitirSelo) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2
     const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2

@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ToggleEvent } from 'react'
 import { SPRITE_JANELA_SAIDA, SPRITE_LED_SMD } from '@/lib/sprites/catalogo'
 import type { TokenCorSprite } from '@/lib/sprites/tipos'
@@ -24,11 +25,13 @@ import { desenharDende, type EstadoDende, type ExpressaoDende } from './mascote/
 import { DendeCanvas, type ContextoQuadroDende } from './mascote/DendeCanvas'
 import { limparQuadro, porPixel, somarBrilho, type QuadroDual } from './pixel/buffer'
 import { type CorFendaPrisma } from './pixel/fenda'
-import { FendaPrisma, type PonteiroFenda } from './pixel/FendaPrisma'
+import type { PonteiroFenda } from './pixel/FendaPrisma'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { criarRampaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
+
+const FendaPrisma = dynamic(() => import('./pixel/FendaPrisma').then((m) => m.FendaPrisma), { ssr: false })
 
 const CICLO_DENDE_TRABALHOS_MS = 3600
 const SIZES_TRABALHO = '(max-width: 767px) calc(100vw - 68px), (max-width: 1199px) 46vw, 380px'

@@ -12,6 +12,12 @@ import {
 } from '../componentes/mascote/dende.ts'
 import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
 import {
+  CONTRATOS_ESTADOS_LOTE2,
+  desenharAnimacaoEstado,
+  dividirTrechoAlterado,
+  indiceQuadroEstado,
+} from '../componentes/pixel/estados.ts'
+import {
   aleatorioSemente,
   aplicarContorno1px,
   bayerPassa,
@@ -75,7 +81,7 @@ import {
   janelasDeDuracoes,
   seg,
 } from '../componentes/pixel/tempo.ts'
-import { CATALOGO_SPRITES } from '../lib/sprites/catalogo.ts'
+import { CATALOGO_SPRITES } from '../lib/sprites/extras.ts'
 import { compilarSprite } from '../lib/sprites/compilar.ts'
 import {
   ALTURA_OPERADOR,
@@ -1080,5 +1086,140 @@ test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
     }, seletoresLote1)
     expect(animacoesPausado).toBe(0)
     await ctxNormal.close()
+  })
+})
+
+test.describe('Animações de estados sem retorno do Lote 2 (E-01 a E-07)', () => {
+  test('contratos de estados têm dimensões inteiras, zero vazamento, paleta válida, contraste >= 3:1 e laço coerente', () => {
+    expect(CONTRATOS_ESTADOS_LOTE2.length).toBe(4)
+
+    for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
+      const { sprite, fasesMs, fundo: nomeFundo, coresPermitidas, loop } = contrato
+      expect(Number.isInteger(sprite.largura) && sprite.largura > 0, `${contrato.id}: largura`).toBe(true)
+      expect(Number.isInteger(sprite.altura) && sprite.altura > 0, `${contrato.id}: altura`).toBe(true)
+
+      const fundoRgb = PALETA_TESTE[nomeFundo]
+      const permitidas = new Set(coresPermitidas.map((n) => PALETA_TESTE[n].join(',')))
+      permitidas.add(PALETA_TESTE.texto.join(','))
+
+      const margem = 2
+      const indicesVistos = new Set<number>()
+      let melhorContraste = 0
+
+      for (let passo = 0; passo <= 20; passo++) {
+        const p = passo / 20
+        const idx = indiceQuadroEstado(p, fasesMs, sprite.quadros.length, loop)
+        expect(idx).toBeGreaterThanOrEqual(0)
+        expect(idx).toBeLessThan(sprite.quadros.length)
+        indicesVistos.add(idx)
+
+        const q = criarQuadro(sprite.largura + margem * 2, sprite.altura + margem * 2)
+        limparQuadro(q, fundoRgb, 0)
+        desenharAnimacaoEstado(q, contrato, margem, margem, p, PALETA_TESTE)
+
+        for (let y = 0; y < q.h; y++) {
+          for (let x = 0; x < q.w; x++) {
+            const i = (y * q.w + x) * 4
+            const a = q.col[i + 3] ?? 0
+            const dentro = x >= margem && x < margem + sprite.largura && y >= margem && y < margem + sprite.altura
+            if (!dentro) {
+              expect(a, `${contrato.id} p=${p} vazou em (${x},${y})`).toBe(0)
+            } else if (a > 0) {
+              const cor: Rgb = [q.col[i] ?? 0, q.col[i + 1] ?? 0, q.col[i + 2] ?? 0]
+              expect(permitidas.has(cor.join(',')), `${contrato.id} cor fora da paleta`).toBe(true)
+              melhorContraste = Math.max(melhorContraste, razaoContraste(cor, fundoRgb))
+            }
+          }
+        }
+      }
+
+      if (loop === 'estatico') {
+        expect(indicesVistos.size, `${contrato.id}: estático`).toBe(1)
+      } else {
+        expect(indicesVistos.size, `${contrato.id}: múltiplos quadros`).toBeGreaterThanOrEqual(3)
+      }
+      if (loop === 'ciclico') {
+        expect(indiceQuadroEstado(0, fasesMs, sprite.quadros.length, loop)).toBe(
+          indiceQuadroEstado(1, fasesMs, sprite.quadros.length, loop),
+        )
+      }
+      expect(melhorContraste, `${contrato.id}: contraste >= 3:1`).toBeGreaterThanOrEqual(3)
+
+      // Determinismo e tolerância a entradas degeneradas.
+      const q1 = criarQuadro(sprite.largura, sprite.altura)
+      const q2 = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoEstado(q1, contrato, 0, 0, 0.35, PALETA_TESTE)
+      desenharAnimacaoEstado(q2, contrato, 0, 0, 0.35, PALETA_TESTE)
+      expect(q1.col).toEqual(q2.col)
+
+      const qDeg = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoEstado(qDeg, contrato, Number.NaN, 0, 0.5, PALETA_TESTE)
+      desenharAnimacaoEstado(qDeg, contrato, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
+      expect(indiceQuadroEstado(Number.NaN, fasesMs, 0, loop)).toBe(0)
+    }
+
+    // Prefixo comum de redigitação LCD (E-04=A) nunca fatia no meio de uma palavra.
+    const corte = dividirTrechoAlterado(
+      'Oi Lucas, vi seu site e quero conversar sobre um site novo.',
+      'Oi Lucas, vi seu site e quero conversar sobre um sistema sob medida.',
+    )
+    expect(corte.prefixo).toBe('Oi Lucas, vi seu site e quero conversar sobre um ')
+    expect(corte.alterado).toBe('sistema sob medida.')
+    expect(dividirTrechoAlterado('mesmo', 'mesmo')).toEqual({ prefixo: 'mesmo', alterado: '' })
+  })
+
+  test('X4: animações do Lote 2 (home e página 404) congelam sob movimento reduzido e pausa manual, e <details> funciona sem JS', async ({
+    browser,
+  }) => {
+    const seletoresLote2 = [
+      '.sinapse-copiar-ok-tira',
+      '.sinapse-copiar-erro-tira',
+      '.sinapse-copiar-scan',
+      '.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta',
+      '.sinapse-rede-chuvisco',
+      '.sinapse-rede-restaurar',
+      '.sinapse-404-tira',
+    ].join(', ')
+
+    // 1. Página 404 em movimento reduzido: tira 48x24 congelada (getAnimations() vazio) e Zero Mixels.
+    const ctx404 = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+    const pagina404 = await ctx404.newPage()
+    await pagina404.goto('/nao-existe', { waitUntil: 'networkidle' })
+    const anim404 = await pagina404.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote2)
+    expect(anim404).toBe(0)
+    await ctx404.close()
+
+    // 2. Home em pausa manual: filtrar Perguntas e trocar chip do Montador gera 0 animações CSS e 0 camada digitando.
+    const ctxHome = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' })
+    const paginaHome = await ctxHome.newPage()
+    await paginaHome.goto('/', { waitUntil: 'networkidle' })
+    const botaoPausa = paginaHome.locator('[data-testid="pausar-animacoes"]')
+    await botaoPausa.click()
+    await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
+    await paginaHome.locator('.sinapse-perguntas-filtro[data-categoria="comecar"]').click()
+    await paginaHome.locator('.sinapse-montador-chip[data-grupo="assunto"][data-valor="sistema"]').click()
+    const estadoPausado = await paginaHome.evaluate(
+      (sel) => ({
+        anims: Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0),
+        camadasDigitacao: document.querySelectorAll('.sinapse-montador-camada').length,
+      }),
+      seletoresLote2,
+    )
+    expect(estadoPausado.anims).toBe(0)
+    expect(estadoPausado.camadasDigitacao).toBe(0)
+    await ctxHome.close()
+
+    // 3. Fechamento e abertura de <details> (E-03=A) funcionam sem JavaScript.
+    const ctxSemJs = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })
+    const paginaSemJs = await ctxSemJs.newPage()
+    await paginaSemJs.goto('/', { waitUntil: 'domcontentloaded' })
+    const primeiraPergunta = paginaSemJs.locator('.sinapse-pergunta').first()
+    await primeiraPergunta.locator('summary').click()
+    await expect(primeiraPergunta).toHaveAttribute('open', '')
+    await primeiraPergunta.locator('summary').click()
+    await expect(primeiraPergunta).not.toHaveAttribute('open', '')
+    await ctxSemJs.close()
   })
 })

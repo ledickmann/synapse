@@ -395,13 +395,304 @@
 }
 
 .sinapse-nao-encontrada-arte {
-  width: 144px;
-  height: 72px;
+  display: inline-block;
 }
 
-@media (min-width: 480px) {
-  .sinapse-nao-encontrada-arte {
-    width: 192px;
-    height: 96px;
+/* ---------- E-01=C: Scanner LCD e selo carimbado em "Copiar número" (sucesso e falha) ---------- */
+
+.sinapse-copiar-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sinapse-copiar-btn[data-copiado="true"] .sinapse-copiar-scan {
+  background: var(--color-sinapse-estrela);
+  animation: sinapse-copiar-scan-desce 260ms steps(4, end) forwards;
+}
+
+.sinapse-copiar-btn[data-falhou="true"] .sinapse-copiar-scan {
+  top: 50%;
+  background: repeating-linear-gradient(90deg, var(--color-sinapse-brasa) 0 6px, transparent 6px 10px);
+  animation: sinapse-copiar-scan-trava 360ms steps(3, end) forwards;
+}
+
+.sinapse-copiar-ok-tira,
+.sinapse-copiar-erro-tira {
+  animation: sinapse-copiar-tira-4 420ms steps(1, end) forwards;
+}
+
+@keyframes sinapse-copiar-tira-4 {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-16px);
+  }
+  52% {
+    transform: translateX(-32px);
+  }
+  78%,
+  100% {
+    transform: translateX(-48px);
+  }
+}
+
+@keyframes sinapse-copiar-scan-desce {
+  0% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(38px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(42px);
+  }
+}
+
+@keyframes sinapse-copiar-scan-trava {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- E-02=A: Roteamento PCB em cascata ao filtrar Perguntas (0 B JS extra) ---------- */
+
+.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta {
+  animation: sinapse-pergunta-rotear 220ms steps(4, end) calc(var(--i, 0) * 45ms) both;
+}
+
+@keyframes sinapse-pergunta-rotear {
+  0% {
+    opacity: 0.35;
+    transform: translateX(8px);
+    border-left-color: var(--color-sinapse-estrela);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateX(2px);
+    border-left-color: var(--color-sinapse-dourado);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ---------- E-03=A: Fechamento e abertura de <details> em gaveta de rack 3 degraus (sem JS) ---------- */
+
+@supports (interpolate-size: allow-keywords) {
+  .sinapse-pergunta,
+  .sinapse-trabalho-detalhes-bloco,
+  .sinapse-servico-pratica {
+    interpolate-size: allow-keywords;
+  }
+
+  .sinapse-pergunta::details-content,
+  .sinapse-trabalho-detalhes-bloco::details-content,
+  .sinapse-servico-pratica::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 220ms steps(3, end),
+      content-visibility 220ms allow-discrete;
+  }
+
+  .sinapse-pergunta[open]::details-content,
+  .sinapse-trabalho-detalhes-bloco[open]::details-content,
+  .sinapse-servico-pratica[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* ---------- E-04=A: Redigitação LCD focal na prévia do Montador (camada aria-hidden — X3) ---------- */
+
+.sinapse-montador-visor {
+  position: relative;
+}
+
+.sinapse-montador-mensagem-real {
+  opacity: 0;
+}
+
+.sinapse-montador-camada {
+  position: absolute;
+  inset: 0;
+  font-size: 15px;
+  line-height: 1.48;
+  color: var(--color-sinapse-texto);
+  pointer-events: none;
+}
+
+.sinapse-montador-trecho {
+  color: var(--color-sinapse-dourado);
+  border-bottom: 2px solid var(--color-sinapse-whatsapp);
+}
+
+.sinapse-montador-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--color-sinapse-whatsapp);
+  box-shadow: 0 0 0 1px var(--color-sinapse-estrela);
+}
+
+/* ---------- E-05=A: Chuvisco no sensor 12x12 e encaixe em slot PCB de "Restaurar" ---------- */
+
+.sinapse-rede-chuvisco {
+  position: absolute;
+  left: var(--sensor-x, 0px);
+  top: var(--sensor-y, 0px);
+  width: var(--sensor-w, 0px);
+  height: var(--sensor-h, 0px);
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    repeating-conic-gradient(color-mix(in srgb, var(--color-sinapse-rosa) 48%, transparent) 0 25%, transparent 0 50%),
+    repeating-conic-gradient(color-mix(in srgb, var(--color-sinapse-estrela) 42%, transparent) 0 25%, transparent 0 50%);
+  background-size:
+    8px 8px,
+    12px 12px;
+  background-position:
+    0 0,
+    4px 2px;
+  animation: sinapse-chuvisco-cair 420ms steps(5, end) forwards;
+}
+
+.sinapse-rede-restaurar {
+  animation: sinapse-restaurar-slot 260ms steps(4, end) both;
+}
+
+@keyframes sinapse-chuvisco-cair {
+  0% {
+    opacity: 0.9;
+    background-position:
+      0 0,
+      4px 2px;
+  }
+  60% {
+    opacity: 0.65;
+    background-position:
+      4px 12px,
+      0 16px;
+  }
+  100% {
+    opacity: 0;
+    background-position:
+      8px 24px,
+      4px 28px;
+  }
+}
+
+@keyframes sinapse-restaurar-slot {
+  0% {
+    opacity: 0.4;
+    transform: translateY(-6px);
+    border-color: var(--color-sinapse-estrela);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(1px);
+    border-color: var(--color-sinapse-estrela);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    border-color: var(--color-sinapse-azul);
+  }
+}
+
+/* ---------- E-06=A: Placa standby estática no SSR (0 B JS, CLS = 0) ---------- */
+
+.sinapse-rede-standby {
+  display: grid;
+  place-items: center;
+  background-color: var(--color-sinapse-fundo-baixo);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-sinapse-ceu) 26%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--color-sinapse-linha);
+}
+
+.sinapse-rede-standby-placa {
+  display: grid;
+  gap: 10px;
+  width: 96px;
+  padding: 10px;
+  background: var(--color-sinapse-fundo);
+  border: 2px solid var(--color-sinapse-ceu);
+}
+
+.sinapse-rede-standby-led {
+  display: block;
+  width: 10px;
+  height: 4px;
+  background: var(--color-sinapse-dourado);
+}
+
+.sinapse-rede-standby-grade {
+  display: block;
+  width: 64px;
+  height: 44px;
+  margin-inline: auto;
+  background-image: repeating-conic-gradient(var(--color-sinapse-linha) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+}
+
+.sinapse-rede-standby-portas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sinapse-rede-standby-portas i {
+  display: block;
+  height: 6px;
+  background: var(--color-sinapse-ceu);
+}
+
+.sinapse-trilhos-jaco-standby {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 22%,
+    color-mix(in srgb, var(--color-sinapse-linha) 45%, transparent) 22% 23%,
+    transparent 23% 33%
+  );
+}
+
+/* ---------- E-07=A: Cena 404 "Faísca Não Alcança" em 48x24 (3x = 144x72, 0 B JS) ---------- */
+
+.sinapse-404-tira {
+  animation: sinapse-404-faisca 1400ms steps(1, end) infinite;
+}
+
+@keyframes sinapse-404-faisca {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-144px);
+  }
+  42% {
+    transform: translateX(-288px);
+  }
+  64% {
+    transform: translateX(-432px);
+  }
+  84%,
+  100% {
+    transform: translateX(-576px);
   }
 }

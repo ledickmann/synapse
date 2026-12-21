@@ -815,6 +815,8 @@
 }
 
 .sinapse-copiar-btn {
+  position: relative;
+  overflow: hidden;
   flex: 1 1 148px;
 }
 
@@ -828,6 +830,12 @@
   color: var(--color-sinapse-fundo-baixo);
   background: var(--color-sinapse-whatsapp);
   border-color: var(--color-sinapse-whatsapp-escuro);
+}
+
+.sinapse-copiar-btn[data-falhou="true"] {
+  color: var(--color-sinapse-estrela);
+  background: var(--color-sinapse-ferrugem);
+  border-color: var(--color-sinapse-dourado);
 }
 
 .sinapse-acao-icone {

@@ -192,6 +192,7 @@ function Pergunta({
 export function Perguntas({ movimento, raioX = false }: { readonly movimento: boolean; readonly raioX?: boolean }) {
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [filtro, setFiltro] = useState<FiltroPergunta>('todas')
+  const [cicloFiltro, setCicloFiltro] = useState(0)
   const [abertas, setAbertas] = useState(0)
   const filtroRef = useRef<FiltroPergunta>('todas')
   const abertasRef = useRef(0)
@@ -205,6 +206,8 @@ export function Perguntas({ movimento, raioX = false }: { readonly movimento: bo
   const escolherFiltro = useCallback(
     (proximo: FiltroPergunta) => {
       setFiltro(proximo)
+      setCicloFiltro((c) => c + 1)
+      setAbertas(0)
       if (!movimento) return
       const r = listaRef.current?.getBoundingClientRect()
       if (r && r.width > 0 && r.height > 0) {
@@ -313,9 +316,20 @@ export function Perguntas({ movimento, raioX = false }: { readonly movimento: bo
             />
           ))}
         </div>
-        <div ref={listaRef} className="sinapse-perguntas-lista" data-filtro={filtro}>
+        <div
+          ref={listaRef}
+          className="sinapse-perguntas-lista"
+          data-filtro={filtro}
+          data-roteando={cicloFiltro > 0 ? 'true' : undefined}
+        >
           {perguntasVisiveis.map((p, i) => (
-            <Pergunta key={p.pergunta} item={p} indice={i} movimento={movimento} aoMudarAberta={aoMudarAberta} />
+            <Pergunta
+              key={cicloFiltro > 0 ? `${cicloFiltro}-${p.pergunta}` : p.pergunta}
+              item={p}
+              indice={i}
+              movimento={movimento}
+              aoMudarAberta={aoMudarAberta}
+            />
           ))}
         </div>
       </div>

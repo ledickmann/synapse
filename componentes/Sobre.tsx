@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
 import { urlHttpsSegura } from '@/lib/dados-estruturados'
@@ -24,16 +25,32 @@ import {
   coordenadaFormatada,
   numeroFormatado,
 } from '@/lib/texto'
-import { SPRITE_CONVERSA, SPRITE_COPIAR, SPRITE_JANELA_SAIDA, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
+import {
+  SPRITE_CONVERSA,
+  SPRITE_COPIAR,
+  SPRITE_COPIAR_ERRO,
+  SPRITE_COPIAR_OK,
+  SPRITE_JANELA_SAIDA,
+  SPRITE_PINO,
+  SPRITE_SINAL,
+} from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
-import { LeitorDende } from './mascote/LeitorDende'
 import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
+
+const LeitorDende = dynamic(() => import('./mascote/LeitorDende').then((m) => m.LeitorDende), {
+  ssr: false,
+  loading: () => (
+    <span className="sinapse-ram-mascote" aria-hidden="true">
+      <span className="sinapse-ram-mascote-btn" />
+    </span>
+  ),
+})
 
 const COORDENADA_GRAUS = coordenadaFormatada()
 const LINHAS_CONDICIONAIS = linhasCondicionais()
@@ -142,6 +159,7 @@ export function Sobre({
   const [gatilhoCiclo, setGatilhoCiclo] = useState(0)
   const [copiado, setCopiado] = useState(false)
   const [copiaFalhou, setCopiaFalhou] = useState(false)
+  const [falhaAnim, setFalhaAnim] = useState(false)
   const [statusCopia, setStatusCopia] = useState('')
   const seqPulso = useRef(0)
   const timerPulso = useRef(0)
@@ -194,11 +212,13 @@ export function Sobre({
 
     setCopiado(ok)
     setCopiaFalhou(!ok)
+    setFalhaAnim(!ok)
     setStatusCopia(ok ? SOBRE_COPIADO_STATUS : SOBRE_COPIAR_INDISPONIVEL)
     window.clearTimeout(timerCopia.current)
     timerCopia.current = window.setTimeout(() => {
       if (!montadoRef.current) return
       setCopiado(false)
+      setFalhaAnim(false)
     }, 2400)
 
     if (ok) {
@@ -206,6 +226,8 @@ export function Sobre({
       if (movimento && x > 0 && y > 0) {
         emitirFx({ tipo: 'selo', x, y, texto: '+COPIADO', cor: 'whatsapp' })
       }
+    } else if (movimento && x > 0 && y > 0) {
+      emitirFx({ tipo: 'faisca', x, y, cor: 'acento' })
     }
   }
 
@@ -369,11 +391,29 @@ export function Sobre({
                 data-efeito=""
                 data-ativo={copiar.ativo ? 'true' : 'false'}
                 data-copiado={copiado ? 'true' : 'false'}
+                data-falhou={falhaAnim ? 'true' : 'false'}
                 onClick={aoCopiarNumero}
                 {...copiar.props}
               >
-                <IconeCopiar />
+                {copiado ? (
+                  <PixelSpriteAnimado
+                    sprite={SPRITE_COPIAR_OK}
+                    escala={2}
+                    className="sinapse-acao-icone sinapse-copiar-anim"
+                    classeTira="sinapse-copiar-ok-tira"
+                  />
+                ) : falhaAnim ? (
+                  <PixelSpriteAnimado
+                    sprite={SPRITE_COPIAR_ERRO}
+                    escala={2}
+                    className="sinapse-acao-icone sinapse-copiar-anim"
+                    classeTira="sinapse-copiar-erro-tira"
+                  />
+                ) : (
+                  <IconeCopiar />
+                )}
                 <span>{SOBRE_BOTAO_COPIAR}</span>
+                <span className="sinapse-copiar-scan" aria-hidden="true" />
               </button>
 
               <button

@@ -31,11 +31,23 @@ import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import type { AcaoRede, TelemetriaRede } from './Rede'
 import { useProgresso, useRevelar } from './revelar'
 
-// Carrega os motores canvas da rede neural sob demanda (ssr: false) preservando alturas fixas (CLS = 0)
-// e liberando ~30 kB do chunk inicial de JS (G10).
+// Carrega os motores canvas da rede neural sob demanda (ssr: false) com placeholder estático SSR
+// de placa desligada (E-06=A, 0 B JS, CLS = 0) liberando ~30 kB do chunk inicial de JS (G10).
 const Rede = dynamic(() => import('./Rede').then((m) => m.Rede), {
   ssr: false,
-  loading: () => <canvas className="sinapse-rede" aria-hidden="true" />,
+  loading: () => (
+    <div className="sinapse-rede sinapse-rede-standby" aria-hidden="true">
+      <div className="sinapse-rede-standby-placa">
+        <span className="sinapse-rede-standby-led" />
+        <span className="sinapse-rede-standby-grade" />
+        <span className="sinapse-rede-standby-portas">
+          <i />
+          <i />
+          <i />
+        </span>
+      </div>
+    </div>
+  ),
 })
 const Operador = dynamic(() => import('./Operador').then((m) => m.Operador), {
   ssr: false,
@@ -54,7 +66,7 @@ const Operador = dynamic(() => import('./Operador').then((m) => m.Operador), {
 const TrilhosEscadaJaco = dynamic(() => import('./rede/TrilhosEscadaJaco').then((m) => m.TrilhosEscadaJaco), {
   ssr: false,
   loading: () => (
-    <div className="sinapse-trilhos-jaco-caixa" aria-hidden="true">
+    <div className="sinapse-trilhos-jaco-caixa sinapse-trilhos-jaco-standby" aria-hidden="true">
       <canvas className="sinapse-trilhos-jaco" width={320} height={44} aria-hidden="true" />
     </div>
   ),
@@ -299,9 +311,11 @@ export function Servicos({
   const [ligada, setLigada] = useState(false)
   const [telemetria, setTelemetria] = useState<TelemetriaRede | null>(null)
   const [pulsoTrilhos, setPulsoTrilhos] = useState(0)
+  const [ruidoAtivo, setRuidoAtivo] = useState(false)
   const seqAcao = useRef(0)
   const seqOperador = useRef(0)
   const ultimoExternoRef = useRef(0)
+  const timerRuidoRef = useRef(0)
   const palcoRef = useRef<HTMLDivElement>(null)
   const gradeRef = useRef<HTMLDivElement>(null)
   const titulo = useProgresso<HTMLHeadingElement>(movimento, 0.4)
@@ -322,13 +336,40 @@ export function Servicos({
     return () => cancelAnimationFrame(rafId)
   }, [servicoExterno, dispararServico])
 
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(timerRuidoRef.current)
+    }
+  }, [])
+
   const dispararRuido = useCallback(() => {
     setAcao({ id: ++seqAcao.current, tipo: 'ruido' })
-  }, [])
+    if (!movimento) return
+    setRuidoAtivo(true)
+    window.clearTimeout(timerRuidoRef.current)
+    timerRuidoRef.current = window.setTimeout(() => setRuidoAtivo(false), 440)
+    const alvo = palcoRef.current?.querySelector('.sinapse-sensor-toque') ?? palcoRef.current
+    const r = alvo?.getBoundingClientRect()
+    if (r && r.width > 0 && r.height > 0) {
+      emitirFx({ tipo: 'faisca', x: r.left + r.width / 2, y: r.top + r.height / 2, cor: 'rosa' })
+    }
+  }, [movimento])
 
   const dispararRestaurar = useCallback(() => {
     setAcao({ id: ++seqAcao.current, tipo: 'restaurar' })
-  }, [])
+    window.clearTimeout(timerRuidoRef.current)
+    setRuidoAtivo(false)
+    if (!movimento) return
+    const alvo = palcoRef.current?.querySelector('.sinapse-sensor-toque') ?? palcoRef.current
+    const r = alvo?.getBoundingClientRect()
+    if (r && r.width > 0 && r.height > 0) {
+      emitirFx({
+        tipo: 'varredura',
+        rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+        cor: 'azul',
+      })
+    }
+  }, [movimento])
 
   const pedirOperador = useCallback((rapido: boolean, servico: Servico, aoEncostar: () => void) => {
     setPedidoOperador({ id: ++seqOperador.current, rapido, servico, aoEncostar })
@@ -391,7 +432,11 @@ export function Servicos({
                 <BotaoRuido aoClicar={dispararRuido} />
               </div>
             </div>
-            <div ref={palcoRef} className="sinapse-rede-palco">
+            <div
+              ref={palcoRef}
+              className="sinapse-rede-palco"
+              data-ruido={movimento && ruidoAtivo ? 'true' : undefined}
+            >
               <Rede
                 ativo={movimento}
                 acao={acao}
@@ -404,6 +449,7 @@ export function Servicos({
                 aoTelemetriaMudar={aoTelemetriaMudar}
                 aoPulsoSaida={aoPulsoSaida}
               />
+              {movimento && ruidoAtivo && <span className="sinapse-rede-chuvisco" aria-hidden="true" />}
               <Operador ativo={mascote} movimento={movimento} pedido={pedidoOperador} />
             </div>
             <p

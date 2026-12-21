@@ -168,102 +168,6 @@ export const SPRITE_SERVICO_MANUTENCAO: SpritePixel = {
   ],
 }
 
-/** Etapa 1 do Processo (12x12 -> 24x24): conversa inicial sem compromisso. */
-export const SPRITE_ETAPA_CONVERSA: SpritePixel = {
-  id: 'etapa-conversa',
-  largura: 12,
-  altura: 12,
-  paleta: { '@': 'azul', '*': 'estrela', s: 'ceu', o: 'fundoBaixo' },
-  quadros: [
-    [
-      '.@@@@@@@@@@.',
-      '@@@@@@@@@@@@',
-      '@@oooooooo@s',
-      '@@o**o**o*@s',
-      '@@oooooooo@s',
-      '@@o*****oo@s',
-      '@@oooooooo@s',
-      '@@@@@@@@@@@s',
-      '.ss@@@sssss.',
-      '...@@s......',
-      '..@@s.......',
-      '..ss........',
-    ],
-  ],
-}
-
-/** Etapa 2 do Processo (12x12 -> 24x24): proposta clara com escopo e prazo. */
-export const SPRITE_ETAPA_PROPOSTA: SpritePixel = {
-  id: 'etapa-proposta',
-  largura: 12,
-  altura: 12,
-  paleta: { '@': 'dourado', '*': 'estrela', s: 'acento', o: 'fundoBaixo' },
-  quadros: [
-    [
-      '..@@@@@@@...',
-      '.@ooooooo@..',
-      '.@o*****o@@.',
-      '.@oooooooo@s',
-      '.@o@@@@@oo@s',
-      '.@oooooooo@s',
-      '.@o@@oo*oo@s',
-      '.@oooo*o*@s.',
-      '.@oo*o*oo@s.',
-      '.@ooo*ooo@s.',
-      '.@ooooooo@s.',
-      '..ssssssss..',
-    ],
-  ],
-}
-
-/** Etapa 3 do Processo (12x12 -> 24x24): construção com prévia navegável (`</>`). */
-export const SPRITE_ETAPA_CONSTRUCAO: SpritePixel = {
-  id: 'etapa-construcao',
-  largura: 12,
-  altura: 12,
-  paleta: { '@': 'pessego', '*': 'estrela', s: 'acento', o: 'fundoBaixo' },
-  quadros: [
-    [
-      '.@@@@@@@@@@.',
-      '@oooooooooos',
-      '@o@@oooo@@os',
-      '@oooooooooos',
-      '@o*oo@@oo*os',
-      '@*oo@@oooo*s',
-      '@o*o@@ooo*os',
-      '@oo*oooo*oos',
-      '@oooooooooos',
-      '@o********os',
-      '@oooooooooos',
-      '.ssssssssss.',
-    ],
-  ],
-}
-
-/** Etapa 4 do Processo (12x12 -> 24x24): publicação no ar com sinal ativo. */
-export const SPRITE_ETAPA_PUBLICACAO: SpritePixel = {
-  id: 'etapa-publicacao',
-  largura: 12,
-  altura: 12,
-  paleta: { '@': 'whatsapp', '*': 'estrela', s: 'whatsappEscuro', h: 'dourado' },
-  quadros: [
-    [
-      '.....**.....',
-      '....*@@*....',
-      '...@@@@@@...',
-      '...@@**@@...',
-      '..@@@@@@@@..',
-      '..@@@**@@@..',
-      '.s@@@@@@@@s.',
-      '.s@@ssss@@s.',
-      '..ss.hh.ss..',
-      '....hhhh....',
-      '.....hh.....',
-      '.....*......',
-    ],
-  ],
-}
-
 /** Filtro FAQ "Todas" (10x10 -> 20x20): grade 2x2 equilibrada. */
 export const SPRITE_FAQ_TODAS: SpritePixel = {
   id: 'faq-todas',
@@ -348,127 +252,6 @@ export const SPRITE_FAQ_TECNICO: SpritePixel = {
       '.@@@@@@@@.',
       '..@@@@@@..',
       '...@..@...',
-    ],
-  ],
-}
-
-/**
- * Ilustração estática 404 (48x24 -> 192x96 em 4x, Server Component 0 B JS):
- * mini-Dendê piramidal curioso à esquerda diante de uma trilha sináptica partida com faísca central.
- */
-export const SPRITE_SINAPSE_404: SpritePixel = {
-  id: 'sinapse-404',
-  largura: 48,
-  altura: 24,
-  paleta: {
-    '@': 'acento',
-    s: 'brasa',
-    h: 'dourado',
-    '*': 'estrela',
-    o: 'azul',
-    c: 'ceu',
-    l: 'linha',
-    p: 'fundoBaixo',
-  },
-  quadros: [
-    [
-      '................................................',
-      '.....*....*....*................................',
-      '......@...@...@.........hhh.....................',
-      '.......@..@..@.........h...h....................',
-      '........@@@@@..............h....................',
-      '..........@...............h.....................',
-      '.........@@@.............h......................',
-      '........@@@@@...................................',
-      '.......@@@@@@@...........*......................',
-      '......@@p@@@p@@.................................',
-      '......@@*@@@*@@.................................',
-      '.....@@@@@@@@@@@................................',
-      '....@@@@@hhh@@@@@................*..............',
-      '...s@@@@h***h@@@@s..............*h*.............',
-      '...s@@@@@hhh@@@@@s.............*h*h*............',
-      '..ss@@@@@@@@@@@@@ss..llcccoo...*@*@*..ooocccll..',
-      '..ss@@@@@@@@@@@@@ss..lcooooo....*h*...ooooocl...',
-      '..s..ss.......ss..s..lcooooo.....*....ooooocl...',
-      '.....ss.......ss.....llcccoo..........ooocccll..',
-      '.....ss.......ss.......l...................l....',
-      '....sss.......sss......l...................l....',
-      '......................lll.................lll...',
-      '................................................',
-      '................................................',
-    ],
-  ],
-}
-
-/**
- * Antena e arcos concêntricos de transmissão do Farol WhatsApp (16x10 -> 32x20 em 2x, 5 quadros).
- * Quadros: 0 = mastro iniciando, 1 = mastro + 1º arco, 2 = hit-stop com 2 arcos, 3 = queda ditherizada, 4 = mastro recolhido.
- */
-export const SPRITE_WA_ANTENA: SpritePixel = {
-  id: 'wa-antena',
-  largura: 16,
-  altura: 10,
-  paleta: { '@': 'whatsapp', s: 'whatsappEscuro', '*': 'estrela', a: 'azul' },
-  quadros: [
-    [
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '.......*........',
-      '.......@........',
-      '......s@s.......',
-      '......s@s.......',
-    ],
-    [
-      '................',
-      '................',
-      '................',
-      '.....*****......',
-      '....*.....*.....',
-      '...*...*...*....',
-      '.......*........',
-      '.......*........',
-      '......s@s.......',
-      '......s@s.......',
-    ],
-    [
-      '....aaaaaaa.....',
-      '..aa.......aa...',
-      '.a...........a..',
-      '.....*****......',
-      '....*.....*.....',
-      '...*...*...*....',
-      '.......*........',
-      '.......*........',
-      '......s@s.......',
-      '......s@s.......',
-    ],
-    [
-      '.....a.a.a......',
-      '..a.........a...',
-      '................',
-      '.....@.@.@......',
-      '....@.....@.....',
-      '.......*........',
-      '.......@........',
-      '.......@........',
-      '......s@s.......',
-      '......s@s.......',
-    ],
-    [
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '.......@........',
-      '......s@s.......',
-      '......s@s.......',
     ],
   ],
 }
@@ -616,31 +399,36 @@ export const SPRITE_JANELA_SAIDA: SpritePixel = {
   ],
 }
 
-/** Lista completa do catálogo para validação automatizada em testes unitários e folhas de contato. */
-export const CATALOGO_SPRITES: readonly SpritePixel[] = [
-  SPRITE_PINO,
-  SPRITE_SINAL,
-  SPRITE_CONVERSA,
-  SPRITE_COPIAR,
-  SPRITE_PAUSA,
-  SPRITE_REPRODUZIR,
-  SPRITE_SERVICO_SITE,
-  SPRITE_SERVICO_SISTEMA,
-  SPRITE_SERVICO_MANUTENCAO,
-  SPRITE_ETAPA_CONVERSA,
-  SPRITE_ETAPA_PROPOSTA,
-  SPRITE_ETAPA_CONSTRUCAO,
-  SPRITE_ETAPA_PUBLICACAO,
-  SPRITE_FAQ_TODAS,
-  SPRITE_FAQ_COMECAR,
-  SPRITE_FAQ_ATENDIMENTO,
-  SPRITE_FAQ_TECNICO,
-  SPRITE_SINAPSE_404,
-  SPRITE_WA_ANTENA,
-  SPRITE_LED_SMD,
-  SPRITE_PAUSA_RETOMAR,
-  SPRITE_MINI_NEURONIO,
-  SPRITE_LOSANGO_REPLAY,
-  SPRITE_FAISCA_TOPO,
-  SPRITE_JANELA_SAIDA,
-]
+/**
+ * Scanner LCD e selo carimbado de cópia bem-sucedida (8x8 em 16x16 no 2x, 4 quadros — E-01=C).
+ * Quadros: 0 = varredura no topo, 1 = varredura no meio, 2 = selo estrela + tique, 3 = selo whatsapp assentado.
+ */
+export const SPRITE_COPIAR_OK: SpritePixel = {
+  id: 'copiar-ok',
+  largura: 8,
+  altura: 8,
+  paleta: { '@': 'whatsapp', '*': 'estrela', p: 'fundoBaixo' },
+  quadros: [
+    ['********', '@@@@@@@@', '@......@', '@......@', '@......@', '@......@', '@......@', '@@@@@@@@'],
+    ['@@@@@@@@', '@......@', '@......@', '********', '@@@@@@@@', '@......@', '@......@', '@@@@@@@@'],
+    ['********', '*@@@@@@*', '*@@@@p@*', '*@@@p@@*', '*@pp@@@*', '*@@p@@@*', '*@@@@@@*', '********'],
+    ['@@@@@@@@', '@@@@@@@@', '@@@@@p@@', '@@@@p@@@', '@@pp@@@@', '@@@p@@@@', '@@@@@@@@', '@@@@@@@@'],
+  ],
+}
+
+/**
+ * Scanner LCD travado e selo de alerta de falha ao copiar (8x8 em 16x16 no 2x, 4 quadros — E-01=C).
+ * Quadros: 0 = barra travada, 1 = moldura alerta, 2 = pico estrela + !, 3 = selo brasa/dourado assentado.
+ */
+export const SPRITE_COPIAR_ERRO: SpritePixel = {
+  id: 'copiar-erro',
+  largura: 8,
+  altura: 8,
+  paleta: { s: 'brasa', h: 'dourado', '*': 'estrela' },
+  quadros: [
+    ['hhhhhhhh', 'h......h', 'h......h', 's.s.s.s.', 'h......h', 'h......h', 'h......h', 'hhhhhhhh'],
+    ['hhhhhhhh', 'hssssssh', 'hss**ssh', 'hss**ssh', 'hssssssh', 'hss**ssh', 'hssssssh', 'hhhhhhhh'],
+    ['********', '*ssssss*', '*ss**ss*', '*ss**ss*', '*ssssss*', '*ss**ss*', '*ssssss*', '********'],
+    ['hhhhhhhh', 'hssssssh', 'hss**ssh', 'hss**ssh', 'hssssssh', 'hss**ssh', 'hssssssh', 'hhhhhhhh'],
+  ],
+}

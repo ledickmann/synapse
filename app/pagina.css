@@ -1551,7 +1551,12 @@ main#conteudo-principal:focus {
   display: block;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: var(--color-sinapse-fundo-alto);
+  background-color: var(--color-sinapse-fundo-alto);
+  background-image: repeating-conic-gradient(
+    color-mix(in srgb, var(--color-sinapse-ceu) 24%, transparent) 0 25%,
+    transparent 0 50%
+  );
+  background-size: 8px 8px;
   border: 1px solid var(--color-sinapse-linha);
 }
 
@@ -2360,8 +2365,21 @@ main#conteudo-principal:focus {
   .sinapse-nav-neuronio-tira,
   .sinapse-rodape-topo-tira,
   .sinapse-rodape-replay-tira,
-  .sinapse-saida-janela-tira {
+  .sinapse-saida-janela-tira,
+  .sinapse-copiar-ok-tira,
+  .sinapse-copiar-erro-tira,
+  .sinapse-copiar-scan,
+  .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
+  .sinapse-rede-chuvisco,
+  .sinapse-rede-restaurar,
+  .sinapse-404-tira {
     animation: none !important;
+    transition: none !important;
+  }
+
+  .sinapse-pergunta::details-content,
+  .sinapse-trabalho-detalhes-bloco::details-content,
+  .sinapse-servico-pratica::details-content {
     transition: none !important;
   }
 
@@ -2399,8 +2417,21 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-nav-neuronio-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rodape-topo-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rodape-replay-tira,
-.sinapse-invol[data-motion="reduzido"] .sinapse-saida-janela-tira {
+.sinapse-invol[data-motion="reduzido"] .sinapse-saida-janela-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-copiar-ok-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-copiar-erro-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-copiar-scan,
+.sinapse-invol[data-motion="reduzido"] .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rede-chuvisco,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rede-restaurar,
+.sinapse-invol[data-motion="reduzido"] .sinapse-404-tira {
   animation: none !important;
+  transition: none !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-pergunta::details-content,
+.sinapse-invol[data-motion="reduzido"] .sinapse-trabalho-detalhes-bloco::details-content,
+.sinapse-invol[data-motion="reduzido"] .sinapse-servico-pratica::details-content {
   transition: none !important;
 }
 

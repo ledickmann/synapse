@@ -14,12 +14,13 @@ registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
 const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
+const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../componentes/pixel/estados.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
 const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/pixel/efeitos.ts')
 const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
 const { desenharSpriteNoQuadro } = await import('../componentes/pixel/spriteQuadro.ts')
 const { ALTURA_OPERADOR, desenharAtuacaoOperador, LARGURA_OPERADOR } = await import('../componentes/rede/atuacao.ts')
-const { CATALOGO_SPRITES } = await import('../lib/sprites/catalogo.ts')
+const { CATALOGO_SPRITES } = await import('../lib/sprites/extras.ts')
 
 type Paleta = PaletaPixel
 
@@ -189,7 +190,7 @@ const itensDende: ItemFolha[] = variantesDende.map((v) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'dende-variantes.png'), montarFolha5Colunas(itensDende, paleta))
 
-// 2. Folha completa do catálogo declarativo `lib/sprites/catalogo.ts`.
+// 2. Folha completa do catálogo declarativo `lib/sprites/` (home + servidor/404).
 const itensSprites: ItemFolha[] = CATALOGO_SPRITES.map((sprite) => {
   const q = criarQuadro(sprite.largura, sprite.altura)
   limparQuadro(q, paleta.fundoBaixo, 0)
@@ -257,4 +258,21 @@ for (const contrato of CONTRATOS_BOTOES_LOTE1) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'botoes-ctas.png'), montarFolha5Colunas(itensBotoes, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (5 arquivos).`)
+// 6. Folha das animações de estados sem retorno do Lote 2 (E-01 ok/erro, E-06 standby, E-07 404).
+const pontosEstado = [0, 0.3, 0.55, 0.82] as const
+const itensEstados: ItemFolha[] = []
+for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
+  const fundo = paleta[contrato.fundo]
+  const amostras = contrato.loop === 'estatico' ? ([0] as const) : pontosEstado
+  for (const p of amostras) {
+    const q = criarQuadro(contrato.sprite.largura, contrato.sprite.altura)
+    limparQuadro(q, fundo, 0)
+    desenharAnimacaoEstado(q, contrato, 0, 0, p, paleta)
+    const rgba = new Uint8ClampedArray(q.col.length)
+    descarregarQuadro(q, rgba)
+    itensEstados.push({ w: q.w, h: q.h, rgba, fundo })
+  }
+}
+writeFileSync(path.join(PASTA_SAIDA, 'estados-retorno.png'), montarFolha5Colunas(itensEstados, paleta))
+
+console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (6 arquivos).`)

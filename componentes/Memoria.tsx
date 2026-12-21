@@ -1,10 +1,15 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useAtivo } from './ativo'
 import { emitirFx } from './pixel/fx'
 import type { LetraHolograma } from './pixel/holograma'
-import { HologramaRam } from './pixel/HologramaRam'
+
+const HologramaRam = dynamic(() => import('./pixel/HologramaRam').then((m) => m.HologramaRam), {
+  ssr: false,
+  loading: () => <canvas className="sinapse-ram-holograma" width={120} height={27} aria-hidden="true" />,
+})
 
 // Memória RAM em slot DIMM: 8 chips clicáveis de 16 células que guardam "DLK" em ASCII repetido
 // (16 bytes, 2 por chip: 0x44, 0x4C, 0x4B). Sem laço infinito nem animação CSS nas células:
