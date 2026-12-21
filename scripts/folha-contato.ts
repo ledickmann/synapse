@@ -13,6 +13,7 @@ const PASTA_SAIDA = path.join(RAIZ, 'verificacao', 'folhas-contato')
 registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
+const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
 const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/pixel/efeitos.ts')
 const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
@@ -240,4 +241,20 @@ const itensFx: ItemFolha[] = amostrasFx.map((inst) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'efeitos-fx.png'), montarFolha5Colunas(itensFx, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (4 arquivos).`)
+// 5. Folha das animações de botões e CTAs do Lote 1 (repouso/subida, pico, pausa e queda de B-01..B-05).
+const pontosBotao = [0, 0.32, 0.56, 0.84] as const
+const itensBotoes: ItemFolha[] = []
+for (const contrato of CONTRATOS_BOTOES_LOTE1) {
+  const fundo = paleta[contrato.fundo]
+  for (const p of pontosBotao) {
+    const q = criarQuadro(contrato.sprite.largura, contrato.sprite.altura)
+    limparQuadro(q, fundo, 0)
+    desenharAnimacaoBotao(q, contrato, 0, 0, p, paleta)
+    const rgba = new Uint8ClampedArray(q.col.length)
+    descarregarQuadro(q, rgba)
+    itensBotoes.push({ w: q.w, h: q.h, rgba, fundo })
+  }
+}
+writeFileSync(path.join(PASTA_SAIDA, 'botoes-ctas.png'), montarFolha5Colunas(itensBotoes, paleta))
+
+console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (5 arquivos).`)

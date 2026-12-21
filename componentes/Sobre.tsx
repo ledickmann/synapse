@@ -24,7 +24,7 @@ import {
   coordenadaFormatada,
   numeroFormatado,
 } from '@/lib/texto'
-import { SPRITE_CONVERSA, SPRITE_COPIAR, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
+import { SPRITE_CONVERSA, SPRITE_COPIAR, SPRITE_JANELA_SAIDA, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { LeitorDende } from './mascote/LeitorDende'
@@ -32,6 +32,7 @@ import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 
 const COORDENADA_GRAUS = coordenadaFormatada()
@@ -293,8 +294,13 @@ export function Sobre({
                 data-ativo={linkedin.ativo ? 'true' : 'false'}
                 {...linkedin.props}
               >
-                <span className="sinapse-sobre-linkedin-ponto" aria-hidden="true" />
                 <span>{SOBRE_LINKEDIN_ROTULO}</span>
+                <PixelSpriteAnimado
+                  sprite={SPRITE_JANELA_SAIDA}
+                  escala={2}
+                  className="sinapse-saida-janela"
+                  classeTira="sinapse-saida-janela-tira"
+                />
                 <span className="sinapse-so-leitor">{` ${AVISO_NOVA_ABA}`}</span>
               </a>
             )}
@@ -372,7 +378,7 @@ export function Sobre({
 
               <button
                 type="button"
-                className="sinapse-dip-btn"
+                className="sinapse-dip-btn sinapse-chave-tactil"
                 aria-pressed={raioX}
                 aria-describedby="sinapse-dip-desc"
                 data-efeito=""

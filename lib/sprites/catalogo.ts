@@ -400,6 +400,222 @@ export const SPRITE_SINAPSE_404: SpritePixel = {
   ],
 }
 
+/**
+ * Antena e arcos concêntricos de transmissão do Farol WhatsApp (16x10 -> 32x20 em 2x, 5 quadros).
+ * Quadros: 0 = mastro iniciando, 1 = mastro + 1º arco, 2 = hit-stop com 2 arcos, 3 = queda ditherizada, 4 = mastro recolhido.
+ */
+export const SPRITE_WA_ANTENA: SpritePixel = {
+  id: 'wa-antena',
+  largura: 16,
+  altura: 10,
+  paleta: { '@': 'whatsapp', s: 'whatsappEscuro', '*': 'estrela', a: 'azul' },
+  quadros: [
+    [
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '.......*........',
+      '.......@........',
+      '......s@s.......',
+      '......s@s.......',
+    ],
+    [
+      '................',
+      '................',
+      '................',
+      '.....*****......',
+      '....*.....*.....',
+      '...*...*...*....',
+      '.......*........',
+      '.......*........',
+      '......s@s.......',
+      '......s@s.......',
+    ],
+    [
+      '....aaaaaaa.....',
+      '..aa.......aa...',
+      '.a...........a..',
+      '.....*****......',
+      '....*.....*.....',
+      '...*...*...*....',
+      '.......*........',
+      '.......*........',
+      '......s@s.......',
+      '......s@s.......',
+    ],
+    [
+      '.....a.a.a......',
+      '..a.........a...',
+      '................',
+      '.....@.@.@......',
+      '....@.....@.....',
+      '.......*........',
+      '.......@........',
+      '.......@........',
+      '......s@s.......',
+      '......s@s.......',
+    ],
+    [
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '.......@........',
+      '......s@s.......',
+      '......s@s.......',
+    ],
+  ],
+}
+
+/**
+ * LED SMD chanfrado 6x6 (-> 12x12 em 2x, 4 quadros) para a linguagem única de teclas táteis.
+ * Quadros: 0 = repouso, 1 = ativo/hover com especular, 2 = pico pressionado branco-estrela, 3 = travado ligado.
+ */
+export const SPRITE_LED_SMD: SpritePixel = {
+  id: 'led-smd',
+  largura: 6,
+  altura: 6,
+  paleta: { o: 'fundoBaixo', l: 'linha', '@': 'dourado', '*': 'estrela', s: 'brasa' },
+  quadros: [
+    ['oooooo', 'ollllo', 'ollllo', 'ollllo', 'ollllo', 'oooooo'],
+    ['oooooo', 'o*@@@o', 'o@@@@o', 'o@@@@o', 'o@@@lo', 'oooooo'],
+    ['oooooo', 'o****o', 'o****o', 'o****o', 'o***@o', 'oooooo'],
+    ['oooooo', 'o*@@@o', 'o@@@@o', 'o@@@@o', 'o@@@so', 'oooooo'],
+  ],
+}
+
+/**
+ * Metamorfose de retorno do controle "Pausar animações" (8x8 -> 16x16 em 2x, 5 quadros, one-shot).
+ * Parte de `SPRITE_REPRODUZIR` (quadro 0) e assenta em `SPRITE_PAUSA` (quadro 4) conservando volume.
+ */
+export const SPRITE_PAUSA_RETOMAR: SpritePixel = {
+  id: 'pausa-retomar',
+  largura: 8,
+  altura: 8,
+  paleta: { '@': 'current', h: 'dourado', '*': 'estrela' },
+  quadros: [
+    ['.@@.....', '.@@@@...', '.@@@@@..', '.@@@@@@@', '.@@@@@@@', '.@@@@@..', '.@@@@...', '.@@.....'],
+    ['.hhh....', '.hhhh...', '.hhhhh..', '.hhhhhh.', '.hhhhhh.', '.hhhhh..', '.hhhh...', '.hhh....'],
+    ['.hh.hh..', '.hh.hhh.', '.hh*hhh.', '.hh*hhh.', '.hh*hhh.', '.hh*hhh.', '.hh.hhh.', '.hh.hh..'],
+    ['**....**', '**....**', '**....**', '**....**', '**....**', '**....**', '**....**', '**....**'],
+    ['.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.'],
+  ],
+}
+
+/**
+ * Mini-neurônio de navegação (7x7 -> 14x14 em 2x, 4 quadros) para os links do cabeçalho e do rodapé.
+ * Quadros: 0 = núcleo compacto, 1 = dendritos brotando, 2 = pico branco-estrela, 3 = sinapse acesa.
+ */
+export const SPRITE_MINI_NEURONIO: SpritePixel = {
+  id: 'mini-neuronio',
+  largura: 7,
+  altura: 7,
+  paleta: { '@': 'dourado', a: 'acento', '*': 'estrela' },
+  quadros: [
+    ['.......', '.......', '..@@@..', '..@@@..', '..@@@..', '.......', '.......'],
+    ['.......', '.a.a.a.', '..@@@..', '..@*@..', '..@@@..', '...a...', '.......'],
+    ['*..*..*', '.a.a.a.', '..***..', '..***..', '..@@@..', '...a...', '...a...'],
+    ['*..*..*', '.a.a.a.', '..@@@..', '..@*@..', '..@@@..', '...a...', '...a...'],
+  ],
+}
+
+/**
+ * Losango Diamond Wipe (7x7 -> 14x14 em 2x, 3 quadros) para o atalho "Rever abertura" no rodapé.
+ */
+export const SPRITE_LOSANGO_REPLAY: SpritePixel = {
+  id: 'losango-replay',
+  largura: 7,
+  altura: 7,
+  paleta: { '@': 'dourado', a: 'acento', '*': 'estrela' },
+  quadros: [
+    ['.......', '.......', '...a...', '..a@a..', '...a...', '.......', '.......'],
+    ['...*...', '..*@*..', '.*@*@*.', '*@***@*', '.*@*@*.', '..*@*..', '...*...'],
+    ['...a...', '..a@a..', '.a@*@a.', 'a@***@a', '.a@*@a.', '..a@a..', '...a...'],
+  ],
+}
+
+/**
+ * Faísca ascendente (7x7 -> 14x14 em 2x, 3 quadros) para o link "Voltar ao topo" no rodapé.
+ */
+export const SPRITE_FAISCA_TOPO: SpritePixel = {
+  id: 'faisca-topo',
+  largura: 7,
+  altura: 7,
+  paleta: { '@': 'dourado', a: 'acento', '*': 'estrela' },
+  quadros: [
+    ['.......', '.......', '.......', '...a...', '..a@a..', '...a...', '.......'],
+    ['...*...', '..*@*..', '.*@*@*.', '...*...', '...@...', '...a...', '.......'],
+    ['...*...', '..*@*..', '...@...', '...a...', '.......', '.......', '.......'],
+  ],
+}
+
+/**
+ * Micro-janela de saída (12x10 -> 24x20 em 2x, 4 quadros) para links externos e ponte `#contato`.
+ * Diagonal pixel-perfect 1:1 para cima-direita sem usar caractere proibido (G22).
+ */
+export const SPRITE_JANELA_SAIDA: SpritePixel = {
+  id: 'janela-saida',
+  largura: 12,
+  altura: 10,
+  paleta: { c: 'ceu', b: 'azul', '@': 'dourado', a: 'acento', '*': 'estrela' },
+  quadros: [
+    [
+      '............',
+      '............',
+      '.ccccc..@@@.',
+      '.c.......@@.',
+      '.c......@.@.',
+      '.c.....@...c',
+      '.c....@....c',
+      '.c.........c',
+      '.c.........c',
+      '.ccccccccccc',
+    ],
+    [
+      '............',
+      '.........@@@',
+      '.bbbbb....@@',
+      '.b.......@.@',
+      '.b......@...',
+      '.b.....@...b',
+      '.b.........b',
+      '.b.........b',
+      '.b.........b',
+      '.bbbbbbbbbbb',
+    ],
+    [
+      '.........***',
+      '..........**',
+      '.@@@@@...*.*',
+      '.@a.....*...',
+      '.@.....*....',
+      '.@....*....@',
+      '.@.........@',
+      '.@.........@',
+      '.@.........@',
+      '.@@@@@@@@@@@',
+    ],
+    [
+      '.........***',
+      '..........**',
+      '.@@@@@...@.*',
+      '.@a.....@...',
+      '.@.....@....',
+      '.@.........@',
+      '.@.........@',
+      '.@.........@',
+      '.@.........@',
+      '.@@@@@@@@@@@',
+    ],
+  ],
+}
+
 /** Lista completa do catálogo para validação automatizada em testes unitários e folhas de contato. */
 export const CATALOGO_SPRITES: readonly SpritePixel[] = [
   SPRITE_PINO,
@@ -420,4 +636,11 @@ export const CATALOGO_SPRITES: readonly SpritePixel[] = [
   SPRITE_FAQ_ATENDIMENTO,
   SPRITE_FAQ_TECNICO,
   SPRITE_SINAPSE_404,
+  SPRITE_WA_ANTENA,
+  SPRITE_LED_SMD,
+  SPRITE_PAUSA_RETOMAR,
+  SPRITE_MINI_NEURONIO,
+  SPRITE_LOSANGO_REPLAY,
+  SPRITE_FAISCA_TOPO,
+  SPRITE_JANELA_SAIDA,
 ]

@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -21,13 +22,14 @@ import {
   PAPEIS_ATALHOS,
   type AtalhoPapel,
 } from '@/lib/texto'
-import { SPRITE_PAUSA, SPRITE_REPRODUZIR } from '@/lib/sprites/catalogo'
+import { SPRITE_PAUSA, SPRITE_PAUSA_RETOMAR, SPRITE_REPRODUZIR } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Decodificar } from './Decodificar'
 import { PousoDende } from './mascote/PousoDende'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 
 const CORES_PAPEL: readonly CorTokenFx[] = ['acento', 'dourado', 'azul', 'pessego', 'rosa']
 const COOLDOWN_REDECOD_MS = 450
@@ -151,6 +153,32 @@ function LinkPapel({
 
 function BotaoPausarAnimacoes({ pausado, aoAlternar }: { readonly pausado: boolean; readonly aoAlternar: () => void }) {
   const { ativo, props } = useAtivo()
+  const [retomando, setRetomando] = useState(false)
+  const timerRetomarRef = useRef(0)
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(timerRetomarRef.current)
+    }
+  }, [])
+
+  const aoClicar = () => {
+    window.clearTimeout(timerRetomarRef.current)
+    if (pausado) {
+      // Somente o retorno ("retomar") roda a metamorfose one-shot (B-03=A); pausar congela no ato (X4).
+      setRetomando(true)
+      timerRetomarRef.current = window.setTimeout(() => setRetomando(false), 460)
+    } else {
+      setRetomando(false)
+    }
+    aoAlternar()
+  }
+
+  const encerrarMetamorfose = () => {
+    window.clearTimeout(timerRetomarRef.current)
+    setRetomando(false)
+  }
+
   return (
     <button
       type="button"
@@ -159,14 +187,25 @@ function BotaoPausarAnimacoes({ pausado, aoAlternar }: { readonly pausado: boole
       aria-pressed={pausado}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
-      onClick={aoAlternar}
+      data-retomando={retomando && !pausado ? 'true' : undefined}
+      onClick={aoClicar}
       {...props}
     >
-      <PixelSprite
-        sprite={pausado ? SPRITE_REPRODUZIR : SPRITE_PAUSA}
-        escala={2}
-        className="sinapse-marquee-pausa-icone"
-      />
+      {retomando && !pausado ? (
+        <PixelSpriteAnimado
+          sprite={SPRITE_PAUSA_RETOMAR}
+          escala={2}
+          className="sinapse-marquee-pausa-icone sinapse-pausa-metamorfose"
+          classeTira="sinapse-pausa-metamorfose-tira"
+          aoTerminarAnimacao={encerrarMetamorfose}
+        />
+      ) : (
+        <PixelSprite
+          sprite={pausado ? SPRITE_REPRODUZIR : SPRITE_PAUSA}
+          escala={2}
+          className="sinapse-marquee-pausa-icone"
+        />
+      )}
       <span>{HERO_PAUSAR_CURTO}</span>
       <span className="sinapse-marquee-pausa-ext">{HERO_PAUSAR_COMPLEMENTO}</span>
     </button>

@@ -215,21 +215,10 @@
     color var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
-.sinapse-sobre-linkedin-ponto {
-  width: 8px;
-  height: 8px;
-  background: var(--color-sinapse-azul);
-  flex: 0 0 auto;
-}
-
 .sinapse-sobre-linkedin[data-ativo="true"] {
   color: var(--color-sinapse-fundo-baixo);
   background: var(--color-sinapse-azul);
   border-color: var(--color-sinapse-azul);
-}
-
-.sinapse-sobre-linkedin[data-ativo="true"] .sinapse-sobre-linkedin-ponto {
-  background: var(--color-sinapse-fundo-baixo);
 }
 
 /* Bloco direito: placa de hardware com furos nos cantos, grade de pontos e trilhas em ângulo reto. */
@@ -847,6 +836,7 @@
 
 /* Micro-chave DIP física de PCB para alternar Bastidores técnicos. */
 .sinapse-dip-btn {
+  --chave-sombra: var(--color-sinapse-linha);
   flex: 1 1 176px;
   padding-inline: 10px 12px;
   text-align: left;

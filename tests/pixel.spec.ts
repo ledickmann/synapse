@@ -10,6 +10,7 @@ import {
   type ExpressaoDende,
   type OpcoesDende,
 } from '../componentes/mascote/dende.ts'
+import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
 import {
   aleatorioSemente,
   aplicarContorno1px,
@@ -959,5 +960,125 @@ test.describe('Catálogo declarativo de sprites (lib/sprites/)', () => {
         escala: Number.NaN,
       })
     }
+  })
+})
+
+test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
+  test('contratos têm dimensões inteiras, zero vazamento, paleta válida, contraste >= 3:1 e fases determinísticas', () => {
+    expect(CONTRATOS_BOTOES_LOTE1.length).toBe(5)
+
+    for (const contrato of CONTRATOS_BOTOES_LOTE1) {
+      const { sprite, fasesMs, fundo: nomeFundo, coresPermitidas } = contrato
+      expect(Number.isInteger(sprite.largura) && sprite.largura > 0, `${contrato.id}: largura`).toBe(true)
+      expect(Number.isInteger(sprite.altura) && sprite.altura > 0, `${contrato.id}: altura`).toBe(true)
+      expect(sprite.quadros.length, `${contrato.id}: multi-quadro`).toBeGreaterThanOrEqual(3)
+
+      const fundoRgb = PALETA_TESTE[nomeFundo]
+      const permitidas = new Set(coresPermitidas.map((n) => PALETA_TESTE[n].join(',')))
+      permitidas.add(PALETA_TESTE.texto.join(','))
+
+      const margem = 2
+      const indicesVistos = new Set<number>()
+      let melhorContraste = 0
+
+      for (let passo = 0; passo <= 20; passo++) {
+        const p = passo / 20
+        const idx = indiceQuadroBotao(p, fasesMs, sprite.quadros.length)
+        expect(idx).toBeGreaterThanOrEqual(0)
+        expect(idx).toBeLessThan(sprite.quadros.length)
+        indicesVistos.add(idx)
+
+        const q = criarQuadro(sprite.largura + margem * 2, sprite.altura + margem * 2)
+        limparQuadro(q, fundoRgb, 0)
+        desenharAnimacaoBotao(q, contrato, margem, margem, p, PALETA_TESTE)
+
+        const dest = new Uint8ClampedArray(q.col.length)
+        descarregarQuadro(q, dest)
+
+        // Verifica zero vazamento na moldura de 2 px ao redor e aderência estrita à paleta.
+        for (let y = 0; y < q.h; y++) {
+          for (let x = 0; x < q.w; x++) {
+            const i = (y * q.w + x) * 4
+            const a = q.col[i + 3] ?? 0
+            const dentro = x >= margem && x < margem + sprite.largura && y >= margem && y < margem + sprite.altura
+            if (!dentro) {
+              expect(a, `${contrato.id} p=${p} vazou em (${x},${y})`).toBe(0)
+            } else if (a > 0) {
+              const cor: Rgb = [q.col[i] ?? 0, q.col[i + 1] ?? 0, q.col[i + 2] ?? 0]
+              expect(permitidas.has(cor.join(',')), `${contrato.id} cor fora da paleta`).toBe(true)
+              melhorContraste = Math.max(melhorContraste, razaoContraste(cor, fundoRgb))
+            }
+          }
+        }
+      }
+
+      // Garante progressão real entre quadros e contraste WCAG >= 3:1 sobre o fundo da seção.
+      expect(indicesVistos.size, `${contrato.id}: múltiplos quadros ativos`).toBeGreaterThanOrEqual(3)
+      expect(melhorContraste, `${contrato.id}: contraste >= 3:1`).toBeGreaterThanOrEqual(3)
+
+      // Determinismo exato no pico (mesmo buffer em duas execuções).
+      const q1 = criarQuadro(sprite.largura, sprite.altura)
+      const q2 = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoBotao(q1, contrato, 0, 0, 0.35, PALETA_TESTE)
+      desenharAnimacaoBotao(q2, contrato, 0, 0, 0.35, PALETA_TESTE)
+      expect(q1.col).toEqual(q2.col)
+      expect(q1.lit).toEqual(q2.lit)
+
+      // Resiliência a entradas degeneradas (NaN, Infinity, negativas e > 1).
+      const qDeg = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoBotao(qDeg, contrato, Number.NaN, 0, 0.5, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, Number.POSITIVE_INFINITY, 0.5, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, 0, Number.NaN, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, 0, -5, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, 0, 99, PALETA_TESTE)
+      expect(indiceQuadroBotao(Number.NaN, fasesMs, 0)).toBe(0)
+      expect(indiceQuadroBotao(0.5, fasesMs, Number.NaN)).toBe(0)
+    }
+  })
+
+  test('X4: animações de botões e CTAs ficam totalmente paradas em movimento reduzido e pausa manual', async ({
+    browser,
+  }) => {
+    const seletoresLote1 = [
+      '.sinapse-wa-antena-tira',
+      '.sinapse-wa-pulso-crista',
+      '.sinapse-wa-vesiculas i',
+      '.sinapse-led-smd-tira',
+      '.sinapse-pausa-metamorfose-tira',
+      '.sinapse-nav-neuronio-tira',
+      '.sinapse-rodape-topo-tira',
+      '.sinapse-rodape-replay-tira',
+      '.sinapse-saida-janela-tira',
+    ].join(', ')
+
+    // 1. Movimento reduzido do sistema: mesmo com hover/foco nos botões, zero animações CSS ativas.
+    const ctxReduzido = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const paginaReduzida = await ctxReduzido.newPage()
+    await paginaReduzida.goto('/', { waitUntil: 'networkidle' })
+    await paginaReduzida.locator('[data-testid="whatsapp-hero"]').hover()
+    await paginaReduzida.locator('.sinapse-nav-link').first().hover()
+    const animacoesReduzido = await paginaReduzida.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote1)
+    expect(animacoesReduzido).toBe(0)
+    await ctxReduzido.close()
+
+    // 2. Pausa manual no modo normal: clicar em "Pausar animações" congela todas as tiras imediatamente.
+    const ctxNormal = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'no-preference',
+    })
+    const paginaNormal = await ctxNormal.newPage()
+    await paginaNormal.goto('/', { waitUntil: 'networkidle' })
+    const botaoPausa = paginaNormal.locator('[data-testid="pausar-animacoes"]')
+    await botaoPausa.click()
+    await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
+    await paginaNormal.locator('[data-testid="whatsapp-hero"]').hover()
+    await paginaNormal.locator('.sinapse-nav-link').first().hover()
+    const animacoesPausado = await paginaNormal.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote1)
+    expect(animacoesPausado).toBe(0)
+    await ctxNormal.close()
   })
 })

@@ -4,7 +4,8 @@
 import { camadasDoQuadro } from '@/lib/sprites/compilar'
 import type { SpritePixel, TokenCorSprite } from '@/lib/sprites/tipos'
 
-const TOKEN_CSS: Readonly<Record<TokenCorSprite, string>> = {
+/** Mapa fechado de `TokenCorSprite` para variáveis CSS `--color-sinapse-*` (G26). */
+export const TOKEN_CSS_SPRITE: Readonly<Record<TokenCorSprite, string>> = {
   current: 'currentColor',
   fundoBaixo: 'var(--color-sinapse-fundo-baixo)',
   fundo: 'var(--color-sinapse-fundo)',
@@ -60,7 +61,7 @@ export function PixelSprite({ sprite, escala = 2, quadro = 0, className, cores }
     >
       {camadas.map((camada) => {
         const token = cores?.[camada.simbolo] ?? camada.token
-        return <path key={camada.simbolo} d={camada.d} fill={TOKEN_CSS[token]} />
+        return <path key={camada.simbolo} d={camada.d} fill={TOKEN_CSS_SPRITE[token]} />
       })}
     </svg>
   )

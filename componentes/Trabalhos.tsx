@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ToggleEvent } from 'react'
+import { SPRITE_JANELA_SAIDA, SPRITE_LED_SMD } from '@/lib/sprites/catalogo'
+import type { TokenCorSprite } from '@/lib/sprites/tipos'
 import {
   AVISO_NOVA_ABA,
   TRABALHOS_APOIO,
@@ -25,6 +27,7 @@ import { type CorFendaPrisma } from './pixel/fenda'
 import { FendaPrisma, type PonteiroFenda } from './pixel/FendaPrisma'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { criarRampaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 
 const CICLO_DENDE_TRABALHOS_MS = 3600
@@ -37,6 +40,13 @@ const COR_CATEGORIA: Readonly<Record<CategoriaTrabalho, CorFendaPrisma>> = {
 }
 
 const COR_FILTRO_FX: Readonly<Record<'todos' | CategoriaTrabalho, CorTokenFx>> = {
+  todos: 'dourado',
+  site: 'azul',
+  sistema: 'dourado',
+  loja: 'pessego',
+}
+
+const COR_LED_FILTRO: Readonly<Record<'todos' | CategoriaTrabalho, TokenCorSprite>> = {
   todos: 'dourado',
   site: 'azul',
   sistema: 'dourado',
@@ -90,7 +100,7 @@ function BotaoFiltro({
   return (
     <button
       type="button"
-      className="sinapse-trabalhos-filtro"
+      className="sinapse-trabalhos-filtro sinapse-chave-tactil"
       data-categoria={id}
       aria-pressed={selecionado}
       data-efeito=""
@@ -98,7 +108,13 @@ function BotaoFiltro({
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-trabalhos-filtro-ponto" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        cores={{ '@': COR_LED_FILTRO[id] }}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {rotulo}
     </button>
   )
@@ -221,7 +237,15 @@ function CartaoTrabalho({
           </h3>
           <p className="sinapse-trabalho-tipo">{trabalho.tipo}</p>
           {trabalho.destaque && <p className="sinapse-trabalho-destaque">{trabalho.destaque}</p>}
-          <span className="sinapse-trabalho-link">{TRABALHOS_LINK_POR_CATEGORIA[trabalho.categoria]}</span>
+          <span className="sinapse-trabalho-link">
+            <span>{TRABALHOS_LINK_POR_CATEGORIA[trabalho.categoria]}</span>
+            <PixelSpriteAnimado
+              sprite={SPRITE_JANELA_SAIDA}
+              escala={2}
+              className="sinapse-saida-janela"
+              classeTira="sinapse-saida-janela-tira"
+            />
+          </span>
         </div>
       </div>
       <div className="sinapse-trabalho-rodape">
@@ -249,7 +273,13 @@ function CartaoTrabalho({
             data-ativo={codigoAtivo ? 'true' : 'false'}
             {...codigoProps}
           >
-            {TRABALHOS_LINK_CODIGO}
+            <span>{TRABALHOS_LINK_CODIGO}</span>
+            <PixelSpriteAnimado
+              sprite={SPRITE_JANELA_SAIDA}
+              escala={2}
+              className="sinapse-saida-janela"
+              classeTira="sinapse-saida-janela-tira"
+            />
             <span className="sinapse-so-leitor">{` de ${trabalho.nome} ${AVISO_NOVA_ABA}`}</span>
           </a>
         )}

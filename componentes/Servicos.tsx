@@ -3,8 +3,13 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { SERVICOS, SERVICOS_PRATICA, type Servico } from '@/lib/oferta'
-import { SPRITE_SERVICO_MANUTENCAO, SPRITE_SERVICO_SITE, SPRITE_SERVICO_SISTEMA } from '@/lib/sprites/catalogo'
-import type { SpritePixel } from '@/lib/sprites/tipos'
+import {
+  SPRITE_LED_SMD,
+  SPRITE_SERVICO_MANUTENCAO,
+  SPRITE_SERVICO_SITE,
+  SPRITE_SERVICO_SISTEMA,
+} from '@/lib/sprites/catalogo'
+import type { SpritePixel, TokenCorSprite } from '@/lib/sprites/tipos'
 import {
   FRASE_GIGANTE,
   REDE_BOTAO_RESTAURAR,
@@ -22,6 +27,7 @@ import { useAtivo } from './ativo'
 import type { PedidoOperador } from './Operador'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import type { AcaoRede, TelemetriaRede } from './Rede'
 import { useProgresso, useRevelar } from './revelar'
 
@@ -69,6 +75,12 @@ const COR_FX_SERVICO: Readonly<Record<Servico, CorTokenFx>> = {
   manutencao: 'pessego',
 }
 
+const COR_LED_SERVICO: Readonly<Record<Servico, TokenCorSprite>> = {
+  site: 'azul',
+  sistema: 'dourado',
+  manutencao: 'pessego',
+}
+
 function formatarTelemetria(t: TelemetriaRede | null): string {
   if (t === null) return REDE_TELEMETRIA_PADRAO
   const base = ROTULOS_SERVICOS_CURTOS[t.servico]
@@ -98,7 +110,7 @@ function ChaveServico({
   return (
     <button
       type="button"
-      className="sinapse-rede-chave"
+      className="sinapse-rede-chave sinapse-chave-tactil"
       data-servico={id}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -113,7 +125,13 @@ function ChaveServico({
       }}
       {...props}
     >
-      <span className="sinapse-rede-chave-led" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        cores={{ '@': COR_LED_SERVICO[id] }}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {ROTULOS_SERVICOS_CURTOS[id]}
     </button>
   )
@@ -124,13 +142,19 @@ function BotaoRuido({ aoClicar }: { aoClicar: () => void }) {
   return (
     <button
       type="button"
-      className="sinapse-rede-acao"
+      className="sinapse-rede-acao sinapse-chave-tactil"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-rede-acao-led" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        cores={{ '@': 'rosa' }}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {REDE_BOTAO_RUIDO}
     </button>
   )
@@ -141,13 +165,19 @@ function BotaoRestaurar({ aoClicar }: { aoClicar: () => void }) {
   return (
     <button
       type="button"
-      className="sinapse-rede-restaurar"
+      className="sinapse-rede-restaurar sinapse-chave-tactil"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-rede-restaurar-led" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        cores={{ '@': 'azul' }}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {REDE_BOTAO_RESTAURAR}
     </button>
   )

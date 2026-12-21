@@ -9,6 +9,7 @@ import {
   type AssuntoWhatsApp,
   type FormatoWhatsApp,
 } from '@/lib/contato'
+import { SPRITE_FAISCA_TOPO, SPRITE_LED_SMD, SPRITE_LOSANGO_REPLAY, SPRITE_MINI_NEURONIO } from '@/lib/sprites/catalogo'
 import {
   CONTATO_CARGA_DICA,
   CONTATO_MONTADOR_ASSUNTO,
@@ -25,14 +26,22 @@ import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { AcenoDende } from './mascote/AcenoDende'
 import { emitirFx } from './pixel/fx'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 
 function LinkRodape({ href, rotulo }: { readonly href: string; readonly rotulo: string }) {
   const { ativo, props } = useAtivo()
+  const ehTopo = href === '#topo'
   return (
     <a href={href} className="sinapse-rodape-link" data-efeito="" data-ativo={ativo ? 'true' : 'false'} {...props}>
-      <span className="sinapse-nav-pixel" aria-hidden="true" />
-      {rotulo}
+      <PixelSpriteAnimado
+        sprite={ehTopo ? SPRITE_FAISCA_TOPO : SPRITE_MINI_NEURONIO}
+        escala={2}
+        className="sinapse-nav-neuronio sinapse-rodape-icone"
+        classeTira={ehTopo ? 'sinapse-rodape-topo-tira' : 'sinapse-nav-neuronio-tira'}
+      />
+      <span>{rotulo}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
     </a>
   )
 }
@@ -48,8 +57,14 @@ function BotaoReverAbertura({ aoClicar }: { readonly aoClicar: () => void }) {
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-nav-pixel" aria-hidden="true" />
-      {RODAPE_REVER_ABERTURA}
+      <PixelSpriteAnimado
+        sprite={SPRITE_LOSANGO_REPLAY}
+        escala={2}
+        className="sinapse-nav-neuronio sinapse-rodape-icone"
+        classeTira="sinapse-rodape-replay-tira"
+      />
+      <span>{RODAPE_REVER_ABERTURA}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
     </button>
   )
 }
@@ -83,7 +98,7 @@ function ChipMontador({
   return (
     <button
       type="button"
-      className="sinapse-montador-chip"
+      className="sinapse-montador-chip sinapse-chave-tactil"
       data-grupo={grupo}
       data-valor={valor}
       aria-pressed={selecionado}
@@ -92,7 +107,12 @@ function ChipMontador({
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-montador-chip-ponto" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {rotulo}
     </button>
   )

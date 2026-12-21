@@ -7,6 +7,7 @@ import {
   SPRITE_FAQ_COMECAR,
   SPRITE_FAQ_TECNICO,
   SPRITE_FAQ_TODAS,
+  SPRITE_JANELA_SAIDA,
 } from '@/lib/sprites/catalogo'
 import type { SpritePixel } from '@/lib/sprites/tipos'
 import {
@@ -23,6 +24,7 @@ import { limparQuadro, type QuadroDual } from './pixel/buffer'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { criarRampaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
 import { PixelSprite } from './pixel/PixelSprite'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 
 type FiltroPergunta = 'todas' | CategoriaPergunta
@@ -83,7 +85,7 @@ function BotaoFiltroPergunta({
   return (
     <button
       type="button"
-      className="sinapse-perguntas-filtro"
+      className="sinapse-perguntas-filtro sinapse-chave-tactil"
       data-categoria={id}
       aria-pressed={selecionado}
       data-efeito=""
@@ -167,7 +169,13 @@ function Pergunta({
             data-ativo={ponte.ativo ? 'true' : 'false'}
             {...ponte.props}
           >
-            {PERGUNTAS_PONTE_CONTATO}
+            <span>{PERGUNTAS_PONTE_CONTATO}</span>
+            <PixelSpriteAnimado
+              sprite={SPRITE_JANELA_SAIDA}
+              escala={2}
+              className="sinapse-saida-janela"
+              classeTira="sinapse-saida-janela-tira"
+            />
           </a>
         )}
       </div>

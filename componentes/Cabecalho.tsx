@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
 import { NOME_COMPLETO } from '@/lib/marca'
+import { SPRITE_MINI_NEURONIO } from '@/lib/sprites/catalogo'
 import {
   CABECALHO_MENU_ABRIR,
   CABECALHO_MENU_FECHAR,
@@ -15,6 +16,7 @@ import {
 import { useAtivo } from './ativo'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 
 // Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
 const PasseioDende = dynamic(() => import('./mascote/PasseioDende').then((m) => m.PasseioDende), { ssr: false })
@@ -99,6 +101,24 @@ function detectarSecaoAtiva(
   return { id: ativa, topo: topoAtiva }
 }
 
+function LinkMarca() {
+  const { ativo, props } = useAtivo()
+  return (
+    <a
+      href="#topo"
+      className="sinapse-marca"
+      aria-label={`${NOME_COMPLETO}, início da página`}
+      data-efeito=""
+      data-ativo={ativo ? 'true' : 'false'}
+      {...props}
+    >
+      <Monograma />
+      <span className="sinapse-marca-nome">{NOME_COMPLETO}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
+    </a>
+  )
+}
+
 function LinkNav({ href, rotulo, atual }: { readonly href: string; readonly rotulo: string; readonly atual: boolean }) {
   const { ativo, props } = useAtivo()
   return (
@@ -110,8 +130,14 @@ function LinkNav({ href, rotulo, atual }: { readonly href: string; readonly rotu
       data-ativo={ativo ? 'true' : 'false'}
       {...props}
     >
-      <span className="sinapse-nav-pixel" aria-hidden="true" />
-      {rotulo}
+      <PixelSpriteAnimado
+        sprite={SPRITE_MINI_NEURONIO}
+        escala={2}
+        className="sinapse-nav-neuronio"
+        classeTira="sinapse-nav-neuronio-tira"
+      />
+      <span>{rotulo}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
     </a>
   )
 }
@@ -141,7 +167,12 @@ function LinkGaveta({
       {...props}
     >
       <span className="sinapse-gaveta-rotulo">
-        <span className="sinapse-nav-pixel" aria-hidden="true" />
+        <PixelSpriteAnimado
+          sprite={SPRITE_MINI_NEURONIO}
+          escala={2}
+          className="sinapse-nav-neuronio"
+          classeTira="sinapse-nav-neuronio-tira"
+        />
         {rotulo}
       </span>
       {descricao && <span className="sinapse-gaveta-desc">{descricao}</span>}
@@ -355,10 +386,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
 
   return (
     <header ref={headerRef} className="sinapse-cabecalho">
-      <a href="#topo" className="sinapse-marca" aria-label={`${NOME_COMPLETO}, início da página`}>
-        <Monograma />
-        <span className="sinapse-marca-nome">{NOME_COMPLETO}</span>
-      </a>
+      <LinkMarca />
 
       {ehDesktopLargo && <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} />}
 
