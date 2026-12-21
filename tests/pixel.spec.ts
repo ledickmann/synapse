@@ -12,11 +12,19 @@ import {
 } from '../componentes/mascote/dende.ts'
 import {
   aleatorioSemente,
+  aplicarContorno1px,
+  bayerPassa,
   criarQuadro,
   descarregarQuadro,
+  descarregarRegiao,
+  desenharAnelElipse,
+  desenharDisco,
   desenharLinha,
+  limiarBayer,
   limparQuadro,
+  limparRegiao,
   MATRIZ_BAYER_4,
+  misturarPixel,
   porPixel,
   somarBrilho,
   somarLuz,
@@ -27,7 +35,12 @@ import {
   DURACAO_CORTINA_MS,
   LARGURA_CORTINA,
 } from '../componentes/pixel/cortina.ts'
-import { criarInstanciaFx, desenharInstanciaFx } from '../componentes/pixel/efeitos.ts'
+import {
+  calcularCaixaSujaFx,
+  criarInstanciaFx,
+  desenharInstanciaFx,
+  unirCaixasSujas,
+} from '../componentes/pixel/efeitos.ts'
 import { ALTURA_FENDA, desenharFendaPrisma, LARGURA_FENDA, type CorFendaPrisma } from '../componentes/pixel/fenda.ts'
 import { assinarFx, emitirFx, type EventoFx } from '../componentes/pixel/fx.ts'
 import {
@@ -37,7 +50,25 @@ import {
   type LetraHolograma,
 } from '../componentes/pixel/holograma.ts'
 import { comporFaiscasNebulosa, gerarNebulosaBase } from '../componentes/pixel/nebulosa.ts'
-import { hexParaRgb, misturarRgb, sombrearRgb, type PaletaPixel, type Rgb } from '../componentes/pixel/paleta.ts'
+import {
+  criarRampaPixel,
+  deslocarTom,
+  escolherDegrauRampa,
+  garantirContrasteMinimo,
+  hexParaRgb,
+  hsvParaRgb,
+  luminanciaRelativa,
+  misturarRgb,
+  razaoContraste,
+  rgbParaHsv,
+  sombrearRgb,
+  type PaletaPixel,
+  type Rgb,
+} from '../componentes/pixel/paleta.ts'
+import { desenharSpriteNoQuadro } from '../componentes/pixel/spriteQuadro.ts'
+import { curvaAcao, easeInOutQuad, easeOutBack, easeOutCubic, seg } from '../componentes/pixel/tempo.ts'
+import { CATALOGO_SPRITES } from '../lib/sprites/catalogo.ts'
+import { compilarSprite } from '../lib/sprites/compilar.ts'
 import {
   ALTURA_OPERADOR,
   desenharAtuacaoOperador,
@@ -698,5 +729,195 @@ test.describe('Montador de WhatsApp e categorias de Perguntas (lib/contato.ts e 
     expect(PERGUNTAS.filter((p) => p.categoria === 'atendimento').length).toBe(2)
     expect(PERGUNTAS.filter((p) => p.categoria === 'tecnico').length).toBe(3)
     expect(PERGUNTAS.filter((p) => p.ponteContato === true).length).toBe(3)
+  })
+})
+
+test.describe('Rampas hue-shifted e contraste perceptual (componentes/pixel/paleta.ts)', () => {
+  test('luminanciaRelativa, razaoContraste, HSV round-trip e criarRampaPixel evitam deriva para verde e preservam CR', () => {
+    expect(luminanciaRelativa([0, 0, 0])).toBeCloseTo(0, 5)
+    expect(luminanciaRelativa([255, 255, 255])).toBeCloseTo(1, 5)
+    expect(razaoContraste([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 1)
+
+    for (const cor of [
+      PALETA_TESTE.dourado,
+      PALETA_TESTE.acento,
+      PALETA_TESTE.pessego,
+      PALETA_TESTE.rosa,
+      PALETA_TESTE.azul,
+      PALETA_TESTE.whatsapp,
+    ]) {
+      const hsv = rgbParaHsv(cor)
+      const volta = hsvParaRgb(hsv)
+      expect(Math.abs(volta[0] - cor[0])).toBeLessThanOrEqual(1)
+      expect(Math.abs(volta[1] - cor[1])).toBeLessThanOrEqual(1)
+      expect(Math.abs(volta[2] - cor[2])).toBeLessThanOrEqual(1)
+
+      const rampa = criarRampaPixel(cor, PALETA_TESTE, { fundo: PALETA_TESTE.fundo })
+      expect(razaoContraste(rampa.sombra, PALETA_TESTE.fundo)).toBeGreaterThanOrEqual(2.45)
+      expect(razaoContraste(rampa.profunda, PALETA_TESTE.fundo)).toBeGreaterThanOrEqual(1.75)
+      expect(luminanciaRelativa(rampa.profunda)).toBeLessThanOrEqual(luminanciaRelativa(rampa.sombra) + 0.01)
+      expect(luminanciaRelativa(rampa.sombra)).toBeLessThan(luminanciaRelativa(rampa.base))
+      expect(luminanciaRelativa(rampa.base)).toBeLessThan(luminanciaRelativa(rampa.pico))
+      expect(escolherDegrauRampa(rampa.degraus, 0)).toEqual(rampa.profunda)
+      expect(escolherDegrauRampa(rampa.degraus, 1)).toEqual(PALETA_TESTE.estrela)
+    }
+
+    // Tons quentes sombreados giram para âmbar/vinho (jamais entram na faixa verde 70..160°).
+    for (const quente of [PALETA_TESTE.dourado, PALETA_TESTE.acento, PALETA_TESTE.pessego]) {
+      const sombra = deslocarTom(quente, PALETA_TESTE, -0.5)
+      const [h] = rgbParaHsv(sombra)
+      expect(h < 60 || h > 240, `matiz de sombra quente (${h.toFixed(1)}°) não cruza o verde`).toBe(true)
+    }
+
+    const ajustada = garantirContrasteMinimo(PALETA_TESTE.fundoAlto, PALETA_TESTE.fundoBaixo, 3, PALETA_TESTE.estrela)
+    expect(razaoContraste(ajustada, PALETA_TESTE.fundoBaixo)).toBeGreaterThanOrEqual(2.95)
+  })
+})
+
+test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit-stop real', () => {
+  test('limiarBayer centrado, misturarPixel, pré-multiplicação, dirty-rect, disco e Midpoint elíptico', () => {
+    expect(limiarBayer(0, 0)).toBeCloseTo(0.5 / 16, 6)
+    expect(limiarBayer(-4.3, 12.9)).toBeGreaterThan(0)
+    expect(bayerPassa(0, 0, 0.0001)).toBe(false)
+    expect(bayerPassa(0, 0, 1)).toBe(true)
+
+    const q = criarQuadro(24, 24)
+    const dest = new Uint8ClampedArray(q.col.length)
+    limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+
+    // Porter-Duff source-over jamais rebaixa o alfa de um pixel opaco subjacente.
+    porPixel(q, 5, 5, [200, 100, 50], 255)
+    misturarPixel(q, 5, 5, [20, 40, 220], 128)
+    expect(q.col[(5 * q.w + 5) * 4 + 3]).toBe(255)
+
+    // Pré-multiplicação em 0 < ca < 255 evita vazamento de 100% da cor base quando luz forte incide.
+    porPixel(q, 10, 10, [255, 0, 0], 15)
+    somarLuz(q, 10, 10, [0, 0, 200], 0.8)
+    descarregarQuadro(q, dest)
+    const idxSemi = (10 * q.w + 10) * 4
+    expect(dest[idxSemi]).toBeLessThan(40)
+    expect(dest[idxSemi + 2]).toBeGreaterThan(200)
+
+    // Midpoint elíptico, disco, contorno e limpeza/descarga por região suja.
+    limparRegiao(q, 0, 0, 24, 24)
+    desenharDisco(q, 12, 12, 4, PALETA_TESTE.azul)
+    desenharAnelElipse(q, 12, 12, 9, 5, PALETA_TESTE.dourado, 255, PALETA_TESTE.dourado, 0.4)
+    const masc = new Uint8Array(9)
+    masc[4] = 1
+    aplicarContorno1px(q, masc, 3, 3, 1, 1, () => ({ rgb: PALETA_TESTE.estrela, alfa: 220 }), 4)
+    dest.fill(0)
+    descarregarRegiao(q, dest, 0, 0, 24, 24)
+    expect(contarPixelsVisiveis(dest)).toBeGreaterThan(60)
+  })
+
+  test('curvaAcao, faisca, varredura, dirty-rect de PixelFX, hit-stop congelado do Operador e wave=3 sob flip', () => {
+    expect(curvaAcao(0, { subida: 0.2, pico: 0.3, pausa: 0.4 }).fase).toBe('subida')
+    expect(curvaAcao(0.25, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emPico).toBe(true)
+    expect(curvaAcao(0.35, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emHitStop).toBe(true)
+    expect(curvaAcao(1, { subida: 0.2, pico: 0.3, pausa: 0.4 }).forca).toBe(0)
+    expect(easeOutCubic(1)).toBe(1)
+    expect(easeInOutQuad(0.5)).toBe(0.5)
+    expect(easeOutBack(0.5)).toBeGreaterThan(0.9)
+    expect(seg(0.5, 0.2, 0.8)).toBeCloseTo(0.5, 5)
+
+    const novosEventos: readonly EventoFx[] = [
+      { tipo: 'faisca', x: 100, y: 80, cor: 'whatsapp' },
+      { tipo: 'varredura', rect: { left: 40, top: 30, width: 120, height: 60 }, cor: 'azul' },
+    ]
+    for (const ev of novosEventos) {
+      const q = criarQuadro(120, 80)
+      const dest = new Uint8ClampedArray(q.col.length)
+      const inst = criarInstanciaFx(ev, 0, 7)
+      limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+      expect(desenharInstanciaFx(q, inst, inst.duracaoMs * 0.35, 2, PALETA_TESTE)).toBe(true)
+      descarregarQuadro(q, dest)
+      expect(contarPixelsVisiveis(dest), `pixels visíveis em ${ev.tipo}`).toBeGreaterThan(10)
+
+      limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+      expect(desenharInstanciaFx(q, inst, inst.duracaoMs, 2, PALETA_TESTE)).toBe(false)
+      descarregarQuadro(q, dest)
+      expect(contarPixelsVisiveis(dest), `zero pixels no encerramento de ${ev.tipo}`).toBe(0)
+
+      const caixa = calcularCaixaSujaFx(ev, 2, q.w, q.h)
+      expect(caixa).not.toBeNull()
+      expect(unirCaixasSujas(caixa, null)).toEqual(caixa)
+    }
+
+    // Durante o hit-stop (progresso < 90/340), a geometria do arco do Operador permanece congelada mesmo mudando tempoMs.
+    const qA = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
+    const qB = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
+    desenharAtuacaoOperador(qA, PALETA_TESTE, {
+      estagio: 'disparando',
+      progresso: 0.1,
+      tempoMs: 10,
+      servico: 'site',
+      lookX: 1,
+      lookY: 0,
+      movimento: true,
+    })
+    desenharAtuacaoOperador(qB, PALETA_TESTE, {
+      estagio: 'disparando',
+      progresso: 0.1,
+      tempoMs: 65,
+      servico: 'site',
+      lookX: 1,
+      lookY: 0,
+      movimento: true,
+    })
+    expect(qA.col).toEqual(qB.col)
+    expect(qA.lit).toEqual(qB.lit)
+
+    // Dendê wave=3 com flip=true nunca escreve fora de [ox..ox+LARGURA_DENDE_32-1].
+    const qFlip = criarQuadro(LARGURA_DENDE_32 + 4, ALTURA_DENDE_32 + 4)
+    limparQuadro(qFlip, PALETA_TESTE.fundoBaixo, 0)
+    desenharDende(qFlip, 2, 2, {
+      body: PALETA_TESTE.pessego,
+      tip: PALETA_TESTE.whatsapp,
+      core: PALETA_TESTE.whatsapp,
+      fundo: PALETA_TESTE.marrom,
+      estrela: PALETA_TESTE.estrela,
+      wave: 3,
+      flip: true,
+    })
+    // Coluna x=0 (2 px à esquerda de ox=2) deve continuar limpa (zero vazamento em x = ox - 1).
+    for (let y = 0; y < qFlip.h; y++) {
+      expect(qFlip.col[(y * qFlip.w + 0) * 4 + 3]).toBe(0)
+    }
+  })
+})
+
+test.describe('Catálogo declarativo de sprites (lib/sprites/)', () => {
+  test('todos os sprites têm dimensões inteiras consistentes, zero "#" e compilam para paths não vazios', () => {
+    expect(CATALOGO_SPRITES.length).toBeGreaterThanOrEqual(15)
+    for (const sprite of CATALOGO_SPRITES) {
+      expect(Number.isInteger(sprite.largura) && sprite.largura > 0, `${sprite.id}: largura`).toBe(true)
+      expect(Number.isInteger(sprite.altura) && sprite.altura > 0, `${sprite.id}: altura`).toBe(true)
+      expect(sprite.quadros.length, `${sprite.id}: ao menos 1 quadro`).toBeGreaterThan(0)
+      for (const quadro of sprite.quadros) {
+        expect(quadro.length, `${sprite.id}: linhas == altura`).toBe(sprite.altura)
+        for (const linha of quadro) {
+          expect(linha.length, `${sprite.id}: colunas == largura`).toBe(sprite.largura)
+          expect(linha.includes('#'), `${sprite.id}: sem '#' que colida com G26`).toBe(false)
+        }
+      }
+      const compilado = compilarSprite(sprite)
+      expect(compilado[0]?.length ?? 0, `${sprite.id}: camadas compiladas > 0`).toBeGreaterThan(0)
+
+      const q = criarQuadro(sprite.largura, sprite.altura)
+      const dest = new Uint8ClampedArray(q.col.length)
+      limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+      desenharSpriteNoQuadro(q, sprite, 0, 0, PALETA_TESTE)
+      descarregarQuadro(q, dest)
+      expect(contarPixelsVisiveis(dest), `${sprite.id}: desenha no QuadroDual`).toBeGreaterThan(0)
+    }
+
+    // Resiliência a entradas degeneradas em desenharSpriteNoQuadro.
+    const primeiro = CATALOGO_SPRITES[0]
+    if (primeiro) {
+      const qDeg = criarQuadro(12, 12)
+      desenharSpriteNoQuadro(qDeg, primeiro, Number.NaN, Number.POSITIVE_INFINITY, PALETA_TESTE, {
+        escala: Number.NaN,
+      })
+    }
   })
 })

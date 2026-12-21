@@ -2065,3 +2065,242 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
     await expect(ctaFinal).toHaveAttribute('href', linkWhatsApp(msgManutencao))
   })
 })
+
+test.describe('Zero Mixels e Orçamento de rAF (rigor gráfico e desempenho)', () => {
+  test('Zero Mixels: todo <canvas> e <svg> pixel art renderiza em escala inteira exata em 375, 390 e 1440', async ({
+    browser,
+  }) => {
+    for (const [rotulo, opcoes] of [
+      ['375x667', CELULAR_375],
+      ['390x844', CELULAR],
+      ['1440x900', DESKTOP],
+    ] as const) {
+      const contexto = await browser.newContext(opcoes)
+      const page = await contexto.newPage()
+      try {
+        await page.goto('/')
+        await esperarEntrada(page)
+        await page.waitForFunction(
+          () => {
+            const f = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
+            return f !== null && f.width > 1
+          },
+          undefined,
+          { timeout: 3000 },
+        )
+
+        // Percorre a página para montar os canvases lazy e verificar todos os elementos visíveis.
+        for (const seletor of ['#servicos', '#trabalhos', '#quem', '#perguntas', '#contato']) {
+          const el = page.locator(seletor)
+          await el.scrollIntoViewIfNeeded()
+          if (seletor === '#servicos') {
+            const rede = page.locator('canvas.sinapse-rede')
+            await rede.waitFor({ state: 'attached', timeout: 5000 })
+            await rede.scrollIntoViewIfNeeded()
+            await page.waitForFunction(
+              () => {
+                const c = document.querySelector<HTMLCanvasElement>('canvas.sinapse-rede')
+                return c !== null && (c.width !== 300 || c.height !== 150)
+              },
+              undefined,
+              { timeout: 5000 },
+            )
+            const trilhos = page.locator('canvas.sinapse-trilhos-jaco')
+            if ((await trilhos.count()) > 0) await trilhos.scrollIntoViewIfNeeded()
+          }
+          await page.waitForTimeout(250)
+        }
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(200)
+
+        const violacoes = await page.evaluate(() => {
+          const erros: string[] = []
+          const dprEfetivo = Math.min(window.devicePixelRatio || 1, 2)
+
+          for (const canvas of document.querySelectorAll('canvas')) {
+            const r = canvas.getBoundingClientRect()
+            const cs = getComputedStyle(canvas)
+            if (r.width <= 0 || r.height <= 0 || cs.display === 'none' || cs.visibility === 'hidden') continue
+
+            if (canvas.classList.contains('sinapse-rede')) {
+              const rx = canvas.width / r.width
+              const ry = canvas.height / r.height
+              if (Math.abs(rx - dprEfetivo) > 0.03 || Math.abs(ry - dprEfetivo) > 0.03) {
+                erros.push(`canvas.sinapse-rede DPR fora de 1:1 (${rx.toFixed(3)}x${ry.toFixed(3)})`)
+              }
+              continue
+            }
+
+            const lw = canvas.width
+            const lh = canvas.height
+            if (lw < 1 || lh < 1) {
+              erros.push(`canvas.${canvas.className} dimensão lógica inválida ${lw}x${lh}`)
+              continue
+            }
+            if (cs.imageRendering !== 'pixelated' && cs.imageRendering !== 'crisp-edges') {
+              erros.push(`canvas.${canvas.className} sem image-rendering pixelated (${cs.imageRendering})`)
+            }
+            const rx = r.width / lw
+            const ry = r.height / lh
+            const kx = Math.round(rx)
+            const ky = Math.round(ry)
+            const erroPxW = Math.abs(r.width - lw * kx)
+            const erroPxH = Math.abs(r.height - lh * ky)
+            if (
+              kx < 1 ||
+              ky < 1 ||
+              kx !== ky ||
+              erroPxW > 0.5 ||
+              erroPxH > 0.5 ||
+              Math.abs(rx - kx) > 0.01 ||
+              Math.abs(ry - ky) > 0.01
+            ) {
+              erros.push(
+                `canvas.${canvas.className} mixel: logical=${lw}x${lh} css=${r.width.toFixed(2)}x${r.height.toFixed(2)} ratio=${rx.toFixed(3)}x${ry.toFixed(3)}`,
+              )
+            }
+          }
+
+          for (const svg of document.querySelectorAll('svg')) {
+            const r = svg.getBoundingClientRect()
+            const cs = getComputedStyle(svg)
+            if (r.width <= 0 || r.height <= 0 || cs.display === 'none' || cs.visibility === 'hidden') continue
+
+            if (svg.hasAttribute('data-monograma') || svg.closest('.ldk-story') !== null) {
+              continue
+            }
+            if (svg.hasAttribute('data-dither-pattern')) {
+              if (Math.abs(r.height - 12) > 0.5) {
+                erros.push(`svg[data-dither-pattern] altura != 12 (${r.height.toFixed(2)})`)
+              }
+              continue
+            }
+
+            const vb = svg.getAttribute('viewBox')
+            if (!vb) {
+              erros.push(`svg.${svg.className.baseVal} sem viewBox`)
+              continue
+            }
+            const partes = vb
+              .trim()
+              .split(/[\s,]+/)
+              .map(Number)
+            const lw = partes[2] ?? 0
+            const lh = partes[3] ?? 0
+            const rx = lw > 0 ? r.width / lw : 0
+            const ry = lh > 0 ? r.height / lh : 0
+            const kx = Math.round(rx)
+            const ky = Math.round(ry)
+            const erroPxW = Math.abs(r.width - lw * kx)
+            const erroPxH = Math.abs(r.height - lh * ky)
+            if (
+              kx < 1 ||
+              ky < 1 ||
+              kx !== ky ||
+              erroPxW > 0.5 ||
+              erroPxH > 0.5 ||
+              Math.abs(rx - kx) > 0.01 ||
+              Math.abs(ry - ky) > 0.01
+            ) {
+              erros.push(
+                `svg.${svg.className.baseVal || svg.getAttribute('data-sprite') || 'sem-classe'} mixel: viewBox=${lw}x${lh} css=${r.width.toFixed(2)}x${r.height.toFixed(2)} ratio=${rx.toFixed(3)}x${ry.toFixed(3)}`,
+              )
+            }
+          }
+
+          return erros
+        })
+
+        expect(violacoes, `Zero Mixels em ${rotulo}`).toEqual([])
+      } finally {
+        await contexto.close()
+      }
+    }
+  })
+
+  test('Orçamento rAF: relógio compartilhado reduz rAF ocioso (<= 40 / 2s) e zera em pausa e movimento reduzido', async ({
+    browser,
+  }) => {
+    const contexto = await browser.newContext(CELULAR)
+    const page = await contexto.newPage()
+    try {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __rafCount: number; __longTasks: number[] }
+        w.__rafCount = 0
+        w.__longTasks = []
+        const orig = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = (cb) => {
+          w.__rafCount += 1
+          return orig(cb)
+        }
+        try {
+          const po = new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) {
+              w.__longTasks.push(e.duration)
+            }
+          })
+          po.observe({ type: 'longtask', buffered: true })
+        } catch {
+          // PerformanceObserver indisponível
+        }
+      })
+
+      await page.goto('/')
+      await esperarEntrada(page)
+      await page.waitForTimeout(750)
+
+      await page.evaluate(() => {
+        const w = window as unknown as { __rafCount: number; __longTasks: number[] }
+        w.__rafCount = 0
+        w.__longTasks = []
+      })
+      await page.waitForTimeout(2000)
+
+      const medicaoNormal = await page.evaluate(() => {
+        const w = window as unknown as { __rafCount: number; __longTasks: number[] }
+        return {
+          raf: w.__rafCount,
+          longTasks100: w.__longTasks.filter((d) => d > 100).length,
+        }
+      })
+      expect(medicaoNormal.raf, 'rAF em 2s no topo com relógio compartilhado').toBeLessThanOrEqual(40)
+      expect(medicaoNormal.longTasks100, 'zero long tasks > 100ms em repouso').toBe(0)
+
+      await page.getByTestId('pausar-animacoes').click()
+      await page.waitForTimeout(250)
+      await page.evaluate(() => {
+        ;(window as unknown as { __rafCount: number }).__rafCount = 0
+      })
+      await page.waitForTimeout(2000)
+      const rafPausado = await page.evaluate(() => (window as unknown as { __rafCount: number }).__rafCount)
+      expect(rafPausado, 'zero rAF após Pausar animações').toBe(0)
+    } finally {
+      await contexto.close()
+    }
+
+    // Sob prefers-reduced-motion: reduce também deve registrar 0 chamadas de rAF em repouso.
+    const ctxRed = await browser.newContext({ ...CELULAR, reducedMotion: 'reduce' })
+    const pageRed = await ctxRed.newPage()
+    try {
+      await pageRed.addInitScript(() => {
+        const w = window as unknown as { __rafCount: number }
+        w.__rafCount = 0
+        const orig = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = (cb) => {
+          w.__rafCount += 1
+          return orig(cb)
+        }
+      })
+      await pageRed.goto('/')
+      await esperarEntrada(pageRed)
+      await pageRed.evaluate(() => {
+        ;(window as unknown as { __rafCount: number }).__rafCount = 0
+      })
+      await pageRed.waitForTimeout(2000)
+      const rafRed = await pageRed.evaluate(() => (window as unknown as { __rafCount: number }).__rafCount)
+      expect(rafRed, 'zero rAF sob prefers-reduced-motion: reduce').toBe(0)
+    } finally {
+      await ctxRed.close()
+    }
+  })
+})
