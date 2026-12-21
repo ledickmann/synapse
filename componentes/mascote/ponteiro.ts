@@ -1,5 +1,6 @@
-// Rastreador singleton leve do ponteiro com contagem de assinantes para eye-tracking do Dendê.
-// Registra `pointermove` e `pointerdown` passivos em `window` só enquanto houver >= 1 assinante (StrictMode-safe).
+// Rastreador singleton leve do ponteiro com contagem de assinantes e cache de caixas para eye-tracking.
+// Evita chamar `getBoundingClientRect()` dentro de `rAF` (layout thrashing) invalidando o cache apenas
+// em `scroll` ou `resize` passivos (G15, StrictMode-safe).
 
 /** Fotografia imutável da posição mais recente do ponteiro e do instante da última interação. */
 export type EstadoPonteiro = {
@@ -14,6 +15,12 @@ export type DirecaoOlhar = {
   readonly lookY: -1 | 0 | 1
 }
 
+type CentroCache = {
+  cx: number
+  cy: number
+  versao: number
+}
+
 const ZONA_MORTA_PX = 28
 
 let assinantes = 0
@@ -21,12 +28,18 @@ let temPosicao = false
 let posX = -1
 let posY = -1
 let ultimaAtividadeMs = 0
+let versaoLayout = 1
+const cacheCentros = new WeakMap<HTMLElement, CentroCache>()
 
 function aoPonteiro(e: PointerEvent): void {
   posX = e.clientX
   posY = e.clientY
   ultimaAtividadeMs = performance.now()
   temPosicao = true
+}
+
+function aoMudarLayout(): void {
+  versaoLayout += 1
 }
 
 /**
@@ -41,6 +54,8 @@ export function assinarPonteiro(): () => void {
     if (ultimaAtividadeMs === 0) ultimaAtividadeMs = performance.now()
     window.addEventListener('pointermove', aoPonteiro, { passive: true })
     window.addEventListener('pointerdown', aoPonteiro, { passive: true })
+    window.addEventListener('scroll', aoMudarLayout, { passive: true })
+    window.addEventListener('resize', aoMudarLayout, { passive: true })
   }
 
   let ativo = true
@@ -51,6 +66,8 @@ export function assinarPonteiro(): () => void {
     if (assinantes === 0) {
       window.removeEventListener('pointermove', aoPonteiro)
       window.removeEventListener('pointerdown', aoPonteiro)
+      window.removeEventListener('scroll', aoMudarLayout)
+      window.removeEventListener('resize', aoMudarLayout)
     }
   }
 }
@@ -64,14 +81,27 @@ export function lerPonteiro(): EstadoPonteiro {
   }
 }
 
-/** Calcula a direção discreta (`-1 | 0 | 1`) do olhar de `el` em direção ao ponteiro atual. */
+/**
+ * Calcula a direção discreta (`-1 | 0 | 1`) do olhar de `el` em direção ao ponteiro atual,
+ * reutilizando o centro cacheado entre quadros enquanto não houver scroll/resize.
+ */
 export function calcularOlhar(el: HTMLElement | null): DirecaoOlhar {
   if (!el || !temPosicao) return { lookX: 0, lookY: 0 }
-  const rect = el.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) return { lookX: 0, lookY: 0 }
 
-  const dx = posX - (rect.left + rect.width / 2)
-  const dy = posY - (rect.top + rect.height / 2)
+  let centro = cacheCentros.get(el)
+  if (centro === undefined || centro.versao !== versaoLayout) {
+    const rect = el.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return { lookX: 0, lookY: 0 }
+    centro = {
+      cx: rect.left + rect.width / 2,
+      cy: rect.top + rect.height / 2,
+      versao: versaoLayout,
+    }
+    cacheCentros.set(el, centro)
+  }
+
+  const dx = posX - centro.cx
+  const dy = posY - centro.cy
   const lookX: -1 | 0 | 1 = dx < -ZONA_MORTA_PX ? -1 : dx > ZONA_MORTA_PX ? 1 : 0
   const lookY: -1 | 0 | 1 = dy < -ZONA_MORTA_PX ? -1 : dy > ZONA_MORTA_PX ? 1 : 0
   return { lookX, lookY }

@@ -228,7 +228,8 @@ export function calcularGeometria(
  */
 export function calcularPistaOperador(geo: GeometriaRede): PistaOperador {
   const destinoX = Math.max(MARGEM_ESQ_OPERADOR, Math.round(geo.conector.x - LARGURA_MASCOTE - ALCANCE_AXONIO))
-  const percurso = geo.celular ? 42 : 112
+  // Percursos múltiplos exatos dos `steps(20/10)` (mobile: 2/4 px) e `steps(22/10)` (desktop: 5/11 px).
+  const percurso = geo.celular ? 40 : 110
   const inicioX = Math.max(MARGEM_ESQ_OPERADOR, Math.min(destinoX, destinoX - percurso))
   const destinoY = Math.max(geo.barraTopoH + 2, Math.round(geo.conector.y - 35))
   return { inicioX, destinoX, destinoY }

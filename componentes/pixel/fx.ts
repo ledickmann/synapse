@@ -15,7 +15,7 @@ export type CorTokenFx = 'azul' | 'acento' | 'dourado' | 'pessego' | 'rosa' | 'e
 /** Selos textuais pixelados permitidos no efeito `selo` (fechados para manter bitmap compacto). */
 export type TextoSeloFx = '+WHATSAPP' | '+COPIADO'
 
-/** União discriminada dos 6 efeitos semânticos globais e das brasas do Hero. */
+/** União discriminada dos 8 efeitos semânticos globais e das brasas do Hero. */
 export type EventoFx =
   | { readonly tipo: 'mira'; readonly rect: RetanguloFx; readonly cor?: CorTokenFx }
   | { readonly tipo: 'ondas'; readonly x: number; readonly y: number; readonly cor?: CorTokenFx }
@@ -30,6 +30,8 @@ export type EventoFx =
     }
   | { readonly tipo: 'ignicao'; readonly y: number; readonly cor?: CorTokenFx }
   | { readonly tipo: 'brasas'; readonly rect: RetanguloFx; readonly cor?: CorTokenFx }
+  | { readonly tipo: 'faisca'; readonly x: number; readonly y: number; readonly cor?: CorTokenFx }
+  | { readonly tipo: 'varredura'; readonly rect: RetanguloFx; readonly cor?: CorTokenFx }
 
 /** Assinatura de um ouvinte registrado no barramento de PixelFX. */
 export type OuvinteFx = (evento: EventoFx) => void

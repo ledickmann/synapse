@@ -2,8 +2,8 @@
 // Expande a silhueta canônica `SPRITE_DENDE` (13x14) com chanfros orgânicos, sombreamento multi-tom,
 // sel-out nas diagonais, olhos 2x4 com brilho duplo e halos volumétricos — zero literais de cor (G26).
 
-import { porPixel, somarBrilho, somarLuz, type QuadroDual } from '../pixel/buffer'
-import { misturarRgb, sombrearRgb, type Rgb } from '../pixel/paleta'
+import { aplicarContorno1px, misturarPixel, porPixel, somarBrilho, somarLuz, type QuadroDual } from '../pixel/buffer'
+import { garantirContrasteMinimo, hsvParaRgb, misturarRgb, rgbParaHsv, sombrearRgb, type Rgb } from '../pixel/paleta'
 import { SPRITE_DENDE } from './sprite'
 
 /** Largura lógica da grade 32-bit do mascote Dendê em pixels do `QuadroDual`. */
@@ -79,8 +79,28 @@ export function expressaoDoEstado(estado: EstadoDende): ExpressaoDende {
   }
 }
 
-function chavePos(x: number, y: number): string {
-  return `${x}:${y}`
+const MASCARA_OCUPADOS = new Uint8Array(LARGURA_DENDE_32 * ALTURA_DENDE_32)
+
+function indiceMascara(x: number, y: number): number {
+  return y * LARGURA_DENDE_32 + x
+}
+
+function ocupadoNaMascara(x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= LARGURA_DENDE_32 || y >= ALTURA_DENDE_32) return false
+  return (MASCARA_OCUPADOS[indiceMascara(x, y)] ?? 0) !== 0
+}
+
+function sombraHueShifted(base: Rgb, fundo: Rgb, forca: number): Rgb {
+  const [hb, sb, vb] = rgbParaHsv(base)
+  const [hf, sf, vf] = rgbParaHsv(fundo)
+  // Polo frio ligeiramente deslocado para índigo-violeta (~+30° de fundoBaixo) evitando deriva para verde.
+  const poloFrio = (hf + 30) % 360
+  const arco = ((poloFrio - hb + 540) % 360) - 180
+  const passoH = Math.sign(arco) * Math.min(Math.abs(arco), 34 * forca)
+  const novoH = (((hb + passoH) % 360) + 360) % 360
+  const novoS = Math.min(1, sb + (Math.max(sb, sf) - sb) * 0.5 * forca + 0.14 * forca)
+  const novoV = Math.max(vf + 0.14, vb * (1 - 0.52 * forca))
+  return misturarRgb(hsvParaRgb([novoH, novoS, novoV]), fundo, 0.1 * forca * forca)
 }
 
 function brilhoBaseDoEstado(estado: EstadoDende): number {
@@ -110,15 +130,18 @@ function celulaSolidaSprite(r: number, c: number): boolean {
 }
 
 function montarRampa(opcoes: OpcoesDende, rim: number): RampaDende {
-  const sombra = opcoes.shadow ?? sombrearRgb(opcoes.body, 0.54)
+  const sombraBruta = opcoes.shadow ?? sombraHueShifted(opcoes.body, opcoes.fundo, 0.52)
+  const sombra = garantirContrasteMinimo(sombraBruta, opcoes.fundo, 2.2, opcoes.body)
   const luzAlta = opcoes.hi ?? misturarRgb(opcoes.body, opcoes.estrela, 0.42)
-  const profunda = misturarRgb(sombra, opcoes.fundo, 0.36)
+  const profundaBruta = sombraHueShifted(sombra, opcoes.fundo, 0.45)
+  const profunda = garantirContrasteMinimo(profundaBruta, opcoes.fundo, 1.75, opcoes.body)
   const sombraSuave = misturarRgb(sombra, opcoes.body, 0.52)
   const luzMedia = misturarRgb(opcoes.body, luzAlta, 0.48)
   const rimCor = misturarRgb(luzAlta, opcoes.estrela, 0.25 + rim * 0.45)
   const especular = misturarRgb(luzAlta, opcoes.estrela, 0.72)
-  const selOutQuente = misturarRgb(opcoes.body, opcoes.fundo, 0.54)
-  const selOutFrio = misturarRgb(profunda, opcoes.fundo, 0.48)
+  // Contorno sel-out 1 px: escuro hue-shifted sem dupla atenuação para separar o mascote de estrelas/nebulosa.
+  const selOutQuente = misturarRgb(profunda, opcoes.fundo, 0.42)
+  const selOutFrio = misturarRgb(opcoes.fundo, profunda, 0.28)
   return {
     profunda,
     sombra,
@@ -137,15 +160,14 @@ function escolherCorCelula(
   x: number,
   y: number,
   tipo: TipoCelula,
-  ocupados: ReadonlySet<string>,
   rampa: RampaDende,
   rim: number,
   flip: boolean,
 ): { readonly cor: Rgb; readonly luzRim: number } {
-  const semTopo = !ocupados.has(chavePos(x, y - 1))
-  const semEsq = !ocupados.has(chavePos(x - 1, y))
-  const semBase = !ocupados.has(chavePos(x, y + 1))
-  const semDir = !ocupados.has(chavePos(x + 1, y))
+  const semTopo = !ocupadoNaMascara(x, y - 1)
+  const semEsq = !ocupadoNaMascara(x - 1, y)
+  const semBase = !ocupadoNaMascara(x, y + 1)
+  const semDir = !ocupadoNaMascara(x + 1, y)
 
   // Iluminação direcional consistente vindo do topo-esquerda (inverte lado especular se `flip`).
   const ladoLuz = flip ? semDir : semEsq
@@ -190,59 +212,39 @@ function desenharSombraContato(f: QuadroDual, baseX: number, baseY: number, crou
     const dist = Math.abs(sx - cx) / raioX
     const alfa = Math.round((1 - dist * dist) * 168)
     if (alfa > 24) {
-      porPixel(f, baseX + sx, yLinha, dist < 0.65 ? corCentro : corBorda, alfa)
+      misturarPixel(f, baseX + sx, yLinha, dist < 0.65 ? corCentro : corBorda, alfa)
     }
     if (dist < 0.72) {
       const alfaSup = Math.round((1 - (dist / 0.72) * (dist / 0.72)) * 78)
       if (alfaSup > 16) {
-        porPixel(f, baseX + sx, yLinha - 1, corBorda, alfaSup)
+        misturarPixel(f, baseX + sx, yLinha - 1, corBorda, alfaSup)
       }
     }
   }
 }
 
-function desenharSelOut(
-  f: QuadroDual,
-  baseX: number,
-  baseY: number,
-  celulas: readonly CelulaPos[],
-  ocupados: ReadonlySet<string>,
-  rampa: RampaDende,
-  flip: boolean,
-): void {
-  const visitados = new Set<string>()
-  const vizinhos: readonly (readonly [number, number])[] = [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
-  ]
-
-  for (const { x, y } of celulas) {
-    for (const [dx, dy] of vizinhos) {
-      const nx = x + dx
-      const ny = y + dy
-      if (nx < 0 || nx >= LARGURA_DENDE_32 || ny < 1 || ny >= ALTURA_DENDE_32) continue
-      const k = chavePos(nx, ny)
-      if (ocupados.has(k) || visitados.has(k)) continue
-      visitados.add(k)
-
-      const temEsq = ocupados.has(chavePos(nx - 1, ny))
-      const temDir = ocupados.has(chavePos(nx + 1, ny))
-      const temTopo = ocupados.has(chavePos(nx, ny - 1))
-      const temBase = ocupados.has(chavePos(nx, ny + 1))
-
-      // Anti-aliasing seletivo apenas em chanfros côncavos (>= 2 vizinhos ortogonais).
+function desenharSelOut(f: QuadroDual, baseX: number, baseY: number, rampa: RampaDende, flip: boolean): void {
+  // Contorno 1 px completo (4-vizinhos) sobre a máscara binária reutilizável (zero strings alocadas).
+  // Separa a silhueta do Dendê de estrelas/nebulosa mantendo chanfros côncavos levemente mais suaves.
+  aplicarContorno1px(
+    f,
+    MASCARA_OCUPADOS,
+    LARGURA_DENDE_32,
+    ALTURA_DENDE_32,
+    baseX,
+    baseY,
+    (nx, ny, temTopo, temBase, temEsq, temDir) => {
+      if (ny < 0 || ny >= ALTURA_DENDE_32 || nx < 0 || nx >= LARGURA_DENDE_32) return null
       const adjH = (temEsq ? 1 : 0) + (temDir ? 1 : 0)
       const adjV = (temTopo ? 1 : 0) + (temBase ? 1 : 0)
-      if (adjH === 0 || adjV === 0) continue
-
+      const concavo = adjH > 0 && adjV > 0
       const ladoLuz = (flip ? temEsq : temDir) || temBase
-      const corAa = ladoLuz ? rampa.selOutQuente : rampa.selOutFrio
-      const alfa = adjH + adjV >= 3 ? 132 : 96
-      porPixel(f, baseX + nx, baseY + ny, corAa, alfa)
-    }
-  }
+      const rgb = ladoLuz ? rampa.selOutQuente : rampa.selOutFrio
+      const alfa = concavo ? 215 : 185
+      return { rgb, alfa }
+    },
+    4,
+  )
 }
 
 function desenharOlhos32(
@@ -409,12 +411,13 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
 
   // 2. Expande a silhueta canônica SPRITE_DENDE (13x14) para grade 32-bit (26x28) com chanfros orgânicos.
   const celulas: CelulaPos[] = []
-  const ocupados = new Set<string>()
+  MASCARA_OCUPADOS.fill(0)
   const adicionar = (lx: number, ly: number, tipo: TipoCelula) => {
     const mx = tx(lx)
-    const k = chavePos(mx, ly)
-    if (ocupados.has(k)) return
-    ocupados.add(k)
+    if (mx < 0 || mx >= LARGURA_DENDE_32 || ly < 0 || ly >= ALTURA_DENDE_32) return
+    const idx = indiceMascara(mx, ly)
+    if ((MASCARA_OCUPADOS[idx] ?? 0) !== 0) return
+    MASCARA_OCUPADOS[idx] = 1
     celulas.push({ x: mx, y: ly, tipo })
   }
 
@@ -565,11 +568,12 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
       adicionar(23, 15 + crouch, 'membro')
       adicionar(24, 15 + crouch, 'membro')
     } else {
+      // Mantém o 3º quadro do aceno estritamente dentro de [0..25] inclusive sob `flip: true`.
+      adicionar(23, 18 + crouch, 'membro')
       adicionar(24, 18 + crouch, 'membro')
-      adicionar(25, 18 + crouch, 'membro')
+      adicionar(24, 17 + crouch, 'membro')
       adicionar(25, 17 + crouch, 'membro')
-      adicionar(26, 17 + crouch, 'membro')
-      adicionar(26, 16 + crouch, 'membro')
+      adicionar(25, 16 + crouch, 'membro')
     }
   }
 
@@ -578,7 +582,7 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
   const centroNucY = 20.5 + crouch
 
   for (const { x, y, tipo } of celulas) {
-    const { cor: corBase, luzRim } = escolherCorCelula(x, y, tipo, ocupados, rampa, rim, flip)
+    const { cor: corBase, luzRim } = escolherCorCelula(x, y, tipo, rampa, rim, flip)
     let corFinal = corBase
 
     // Luz refletida sutil do núcleo aquecendo os pixels do soma em volta.
@@ -611,8 +615,8 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
     }
   }
 
-  // 4. Anti-aliasing seletivo (sel-out) nos chanfros côncavos externos.
-  desenharSelOut(f, baseX, baseY, celulas, ocupados, rampa, flip)
+  // 4. Contorno 1 px (sel-out) ao redor da silhueta sem alocação de strings.
+  desenharSelOut(f, baseX, baseY, rampa, flip)
 
   // 5. Três pontas luminosas da copa (`*` na linha 0 do sprite) com joia 2x2 e halo volumétrico.
   const linhaPontas = SPRITE_DENDE[0] ?? ''

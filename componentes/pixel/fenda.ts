@@ -2,7 +2,7 @@
 // Sem dependência de DOM ou React: testável direto no Node (tests/pixel.spec.ts).
 // Todas as cores vêm de `PaletaPixel` lida em runtime de `app/tokens.css` (G26).
 
-import { MATRIZ_BAYER_4, limparQuadro, porPixel, somarBrilho, somarLuz, type QuadroDual } from './buffer'
+import { limiarBayer, limparQuadro, porPixel, somarBrilho, somarLuz, type QuadroDual } from './buffer'
 import { misturarRgb, type PaletaPixel, type Rgb } from './paleta'
 
 /** Largura lógica 32-bit da Fenda de Prisma (razão exata 4:3 com as prévias 1200x900). */
@@ -29,12 +29,6 @@ export type EstadoFendaPrisma = {
 function limitar(valor: number, min: number, max: number): number {
   if (!Number.isFinite(valor)) return min
   return Math.min(max, Math.max(min, valor))
-}
-
-function bayer(x: number, y: number): number {
-  const linha = MATRIZ_BAYER_4[y & 3]
-  const celula = linha?.[x & 3] ?? 0
-  return (celula + 0.5) / 16
 }
 
 type CoresFenda = {
@@ -107,7 +101,7 @@ export function desenharFendaPrisma(quadro: QuadroDual, paleta: PaletaPixel, est
       const dist = Math.abs(u)
       if (dist > raioBanda) continue
 
-      const limiar = bayer(x, y)
+      const limiar = limiarBayer(x, y)
 
       // 1. Núcleo especular estreito no eixo exato da fenda.
       if (dist <= 2.4) {
