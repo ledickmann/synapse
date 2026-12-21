@@ -32,6 +32,8 @@ export type PropsDendeCanvas = {
   readonly estado: EstadoDende
   readonly desenhar: (quadro: QuadroDual, paleta: PaletaPixel, contexto: ContextoQuadroDende) => void
   readonly cicloMs?: number
+  /** Callback opcional acionado quando o canvas entra ou sai da viewport (reaproveita o mesmo observer). */
+  readonly aoMudarVisibilidade?: (visivel: boolean, canvas: HTMLCanvasElement | null) => void
 }
 
 /**
@@ -50,12 +52,14 @@ export function DendeCanvas({
   estado,
   desenhar,
   cicloMs = CICLO_PADRAO_MS,
+  aoMudarVisibilidade,
 }: PropsDendeCanvas) {
   const ref = useRef<HTMLCanvasElement>(null)
   const desenhoRef = useRef(desenhar)
   const estadoRef = useRef(estado)
   const movimentoRef = useRef(movimento)
   const cicloRef = useRef(cicloMs)
+  const visibilidadeRef = useRef(aoMudarVisibilidade)
   const sincronizarRef = useRef<(() => void) | null>(null)
 
   const larguraSegura = Number.isFinite(largura) ? Math.max(1, Math.floor(largura)) : 1
@@ -67,8 +71,9 @@ export function DendeCanvas({
     estadoRef.current = estado
     movimentoRef.current = movimento
     cicloRef.current = cicloSeguro
+    visibilidadeRef.current = aoMudarVisibilidade
     sincronizarRef.current?.()
-  }, [desenhar, estado, movimento, cicloSeguro])
+  }, [desenhar, estado, movimento, cicloSeguro, aoMudarVisibilidade])
 
   useEffect(() => {
     const canvas = ref.current
@@ -155,12 +160,14 @@ export function DendeCanvas({
           const primeira = entradas[0]
           if (!primeira) return
           visivel = primeira.isIntersecting
+          visibilidadeRef.current?.(visivel, canvas)
           sincronizarCiclo()
         },
         { rootMargin: '40px 0px', threshold: 0 },
       )
       observador.observe(canvas)
     } else {
+      visibilidadeRef.current?.(true, canvas)
       sincronizarCiclo()
     }
 
@@ -171,6 +178,7 @@ export function DendeCanvas({
 
     return () => {
       sincronizarRef.current = null
+      visibilidadeRef.current?.(false, null)
       tarefa?.destruir()
       tarefa = null
       desassinarPonteiro?.()

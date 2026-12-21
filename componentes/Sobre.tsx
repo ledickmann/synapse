@@ -161,7 +161,9 @@ export function Sobre({
   const [copiaFalhou, setCopiaFalhou] = useState(false)
   const [falhaAnim, setFalhaAnim] = useState(false)
   const [statusCopia, setStatusCopia] = useState('')
+  const [sinalCopia, setSinalCopia] = useState<{ readonly id: number; readonly ok: boolean } | null>(null)
   const seqPulso = useRef(0)
+  const seqCopia = useRef(0)
   const timerPulso = useRef(0)
   const timerCopia = useRef(0)
   const montadoRef = useRef(true)
@@ -213,6 +215,7 @@ export function Sobre({
     setCopiado(ok)
     setCopiaFalhou(!ok)
     setFalhaAnim(!ok)
+    setSinalCopia({ id: ++seqCopia.current, ok })
     setStatusCopia(ok ? SOBRE_COPIADO_STATUS : SOBRE_COPIAR_INDISPONIVEL)
     window.clearTimeout(timerCopia.current)
     timerCopia.current = window.setTimeout(() => {
@@ -355,7 +358,7 @@ export function Sobre({
               <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" aria-hidden="true" />
             </div>
 
-            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
+            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} sinalCopia={sinalCopia} />
           </div>
 
           <Memoria

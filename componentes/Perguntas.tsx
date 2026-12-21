@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ToggleEvent } from 'react'
 import { PERGUNTAS, type CategoriaPergunta, type Pergunta as ItemPergunta } from '@/lib/oferta'
 import {
@@ -18,18 +19,25 @@ import {
   PERGUNTAS_XRAY_TEXTO,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
-import { desenharDende, type EstadoDende, type ExpressaoDende } from './mascote/dende'
-import { DendeCanvas, type ContextoQuadroDende } from './mascote/DendeCanvas'
-import { limparQuadro, type QuadroDual } from './pixel/buffer'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { criarRampaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 
-type FiltroPergunta = 'todas' | CategoriaPergunta
+const PerguntasDende = dynamic(() => import('./mascote/PerguntasDende').then((m) => m.PerguntasDende), {
+  ssr: false,
+  loading: () => (
+    <canvas
+      className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-perguntas"
+      width={40}
+      height={40}
+      data-mascote=""
+      aria-hidden="true"
+    />
+  ),
+})
 
-const CICLO_DENDE_PERGUNTAS_MS = 3800
+type FiltroPergunta = 'todas' | CategoriaPergunta
 
 const COR_FILTRO: Readonly<Record<FiltroPergunta, CorTokenFx>> = {
   todas: 'dourado',
@@ -43,19 +51,6 @@ const SPRITE_FILTRO: Readonly<Record<FiltroPergunta, SpritePixel>> = {
   comecar: SPRITE_FAQ_COMECAR,
   atendimento: SPRITE_FAQ_ATENDIMENTO,
   tecnico: SPRITE_FAQ_TECNICO,
-}
-
-function pontaDoFiltro(paleta: PaletaPixel, filtro: FiltroPergunta): Rgb {
-  switch (filtro) {
-    case 'comecar':
-      return paleta.acento
-    case 'atendimento':
-      return paleta.azul
-    case 'tecnico':
-      return paleta.pessego
-    case 'todas':
-      return paleta.dourado
-  }
 }
 
 function BotaoFiltroPergunta({
@@ -194,14 +189,7 @@ export function Perguntas({ movimento, raioX = false }: { readonly movimento: bo
   const [filtro, setFiltro] = useState<FiltroPergunta>('todas')
   const [cicloFiltro, setCicloFiltro] = useState(0)
   const [abertas, setAbertas] = useState(0)
-  const filtroRef = useRef<FiltroPergunta>('todas')
-  const abertasRef = useRef(0)
   const listaRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    filtroRef.current = filtro
-    abertasRef.current = abertas
-  }, [filtro, abertas])
 
   const escolherFiltro = useCallback(
     (proximo: FiltroPergunta) => {
@@ -225,57 +213,6 @@ export function Perguntas({ movimento, raioX = false }: { readonly movimento: bo
     setAbertas((n) => Math.max(0, n + (aberta ? 1 : -1)))
   }, [])
 
-  const desenharDendePerguntas = useCallback((quadro: QuadroDual, paleta: PaletaPixel, ctx: ContextoQuadroDende) => {
-    limparQuadro(quadro, paleta.fundoBaixo, 0)
-    const filtroAtual = filtroRef.current
-    const temAberta = abertasRef.current > 0
-    const rampaAzul = criarRampaPixel(paleta.azul, paleta, { fundo: paleta.fundoBaixo })
-    const tip = pontaDoFiltro(paleta, filtroAtual)
-
-    if (!ctx.movimento) {
-      desenharDende(quadro, 7, 8, {
-        body: paleta.azul,
-        shadow: rampaAzul.sombra,
-        hi: rampaAzul.claro,
-        tip,
-        core: paleta.dourado,
-        fundo: paleta.fundoBaixo,
-        estrela: paleta.estrela,
-        estado: temAberta ? 'focus' : 'idle',
-        expr: temAberta ? 'focus' : 'normal',
-        spark: temAberta ? 0.6 : 0.25,
-        groundShadow: true,
-      })
-      return
-    }
-
-    const fase = (ctx.tempoMs % ctx.cicloMs) / ctx.cicloMs
-    const crownSway: -1 | 0 | 1 = fase < 0.25 ? 0 : fase < 0.5 ? 1 : fase < 0.75 ? 0 : -1
-    const blink = fase > 0.92
-    const estado: EstadoDende = temAberta ? 'focus' : filtroAtual !== 'todas' ? 'attention' : 'idle'
-    const expr: ExpressaoDende = temAberta ? 'focus' : 'normal'
-    const pulseY = fase > 0.56 && fase < 0.72 ? 22 - ((fase - 0.56) / 0.16) * 22 : undefined
-
-    desenharDende(quadro, 7, 8, {
-      body: paleta.azul,
-      shadow: rampaAzul.sombra,
-      hi: rampaAzul.claro,
-      tip,
-      core: paleta.dourado,
-      fundo: paleta.fundoBaixo,
-      estrela: paleta.estrela,
-      estado,
-      crownSway,
-      blink,
-      expr,
-      lookX: ctx.lookX,
-      lookY: ctx.lookY,
-      spark: temAberta ? 0.68 : 0.32,
-      pulseY,
-      groundShadow: true,
-    })
-  }, [])
-
   const perguntasVisiveis = filtro === 'todas' ? PERGUNTAS : PERGUNTAS.filter((p) => p.categoria === filtro)
 
   return (
@@ -292,15 +229,7 @@ export function Perguntas({ movimento, raioX = false }: { readonly movimento: bo
             {PERGUNTAS_TITULO}
           </h2>
           <span className="sinapse-perguntas-mascote" aria-hidden="true">
-            <DendeCanvas
-              largura={40}
-              altura={40}
-              className="sinapse-mascote-perguntas"
-              movimento={movimento}
-              estado={abertas > 0 ? 'focus' : 'idle'}
-              cicloMs={CICLO_DENDE_PERGUNTAS_MS}
-              desenhar={desenharDendePerguntas}
-            />
+            <PerguntasDende movimento={movimento} filtro={filtro} abertas={abertas} />
           </span>
         </div>
         {raioX && <p className="sinapse-xray-chip">{PERGUNTAS_XRAY_TEXTO}</p>}

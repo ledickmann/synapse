@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import {
   useCallback,
   useEffect,
@@ -26,10 +27,25 @@ import { SPRITE_PAUSA, SPRITE_PAUSA_RETOMAR, SPRITE_REPRODUZIR } from '@/lib/spr
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Decodificar } from './Decodificar'
-import { PousoDende } from './mascote/PousoDende'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+
+const PousoDende = dynamic(() => import('./mascote/PousoDende').then((m) => m.PousoDende), {
+  ssr: false,
+  loading: () => (
+    <span className="sinapse-pouso" aria-hidden="true">
+      <span className="sinapse-pouso-btn">
+        <canvas
+          className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-pousado"
+          width={48}
+          height={48}
+          data-mascote=""
+        />
+      </span>
+    </span>
+  ),
+})
 
 const CORES_PAPEL: readonly CorTokenFx[] = ['acento', 'dourado', 'azul', 'pessego', 'rosa']
 const COOLDOWN_REDECOD_MS = 450

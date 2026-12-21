@@ -173,6 +173,7 @@ export function Contato({
   const [formato, setFormato] = useState<FormatoWhatsApp>('qualquer')
   const [botaoAtivo, setBotaoAtivo] = useState(false)
   const [pulsoLocal, setPulsoLocal] = useState(0)
+  const [direcaoChip, setDirecaoChip] = useState<-1 | 0 | 1>(0)
   const [digitacao, setDigitacao] = useState<{
     readonly prefixo: string
     readonly alterado: string
@@ -232,6 +233,8 @@ export function Contato({
 
   const escolherAssunto = (proximo: AssuntoWhatsApp) => {
     const proximaMsg = montarMensagemWhatsApp(proximo, formato)
+    const dir: -1 | 0 | 1 = proximo === 'site' ? -1 : proximo === 'sistema' ? 0 : 1
+    setDirecaoChip(dir)
     if (aoMudarAssunto) {
       aoMudarAssunto(proximo)
     } else {
@@ -244,6 +247,8 @@ export function Contato({
 
   const escolherFormato = (proximo: FormatoWhatsApp) => {
     const proximaMsg = montarMensagemWhatsApp(assunto, proximo)
+    const dir: -1 | 0 | 1 = proximo === 'qualquer' ? -1 : proximo === 'presencial' ? 0 : 1
+    setDirecaoChip(dir)
     setFormato(proximo)
     setPulsoLocal((n) => n + 1)
     iniciarRedigitacao(mensagem, proximaMsg)
@@ -265,7 +270,12 @@ export function Contato({
           <h2 id="sinapse-contato-titulo" className="sinapse-titulo-gigante sinapse-contato-titulo">
             {CONTATO_TITULO}
           </h2>
-          <AcenoDende movimento={movimento} botaoAtivo={botaoAtivo} pulsoExterno={pulsoDende} />
+          <AcenoDende
+            movimento={movimento}
+            botaoAtivo={botaoAtivo}
+            pulsoExterno={pulsoDende}
+            direcaoChip={direcaoChip}
+          />
         </div>
 
         <p className="sinapse-contato-texto">{CONTATO_TEXTO}</p>

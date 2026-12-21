@@ -9,7 +9,15 @@ import {
   type EstadoDende,
   type ExpressaoDende,
   type OpcoesDende,
+  type PoseExtraDende,
 } from '../componentes/mascote/dende.ts'
+import {
+  CONTRATOS_CENAS_DENDE,
+  desenharCenaDendeLote3,
+  MICROACOES_POUSO,
+  sortearMicroacaoPouso,
+} from '../componentes/mascote/cenas.ts'
+import { limparRedeDende, notificarReacaoDende, registrarDendeVisivel } from '../componentes/mascote/rede.ts'
 import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
 import {
   CONTRATOS_ESTADOS_LOTE2,
@@ -352,6 +360,31 @@ test.describe('Renderizador Dendê 32-bit 26x28 (componentes/mascote/dende.ts)',
     }
     expect(coresOpacas.size, 'sombreamento multi-tom 32-bit (>= 7 tons)').toBeGreaterThanOrEqual(7)
     expect(pixelsSelOut, 'anti-aliasing seletivo (sel-out) presente nas diagonais').toBeGreaterThan(4)
+
+    // Todas as 4 poses novas do Lote 3 permanecem estritamente dentro de 26x28 em `col` e geram quadros distintos.
+    const POSES_NOVAS: readonly PoseExtraDende[] = ['padrao', 'espreguicar', 'polir', 'tropeco', 'carimbo']
+    const quadrosPose: Uint8ClampedArray[] = []
+    for (const pose of POSES_NOVAS) {
+      const qPose = criarQuadro(44, 42)
+      limparQuadro(qPose, PALETA_TESTE.fundoBaixo, 0)
+      desenharDende(qPose, ox, oy, opcoesBase({ estado: 'idle', pose, groundShadow: false }))
+      for (let y = 0; y < qPose.h; y++) {
+        for (let x = 0; x < qPose.w; x++) {
+          const a = qPose.col[(y * qPose.w + x) * 4 + 3] ?? 0
+          if (a === 0) continue
+          expect(x >= ox && x < ox + LARGURA_DENDE_32, `pose ${pose} col x=${x} dentro de 26`).toBe(true)
+          expect(y >= oy && y < oy + ALTURA_DENDE_32, `pose ${pose} col y=${y} dentro de 28`).toBe(true)
+        }
+      }
+      const destPose = new Uint8ClampedArray(qPose.col.length)
+      descarregarQuadro(qPose, destPose)
+      quadrosPose.push(destPose)
+    }
+    for (let i = 0; i < quadrosPose.length; i++) {
+      for (let j = i + 1; j < quadrosPose.length; j++) {
+        expect(quadrosPose[i], `poses ${POSES_NOVAS[i]} vs ${POSES_NOVAS[j]}`).not.toEqual(quadrosPose[j])
+      }
+    }
   })
 
   test('suporta wave em 3 quadros, flip no axônio 32-bit e combinações extremas sem erro', () => {
@@ -1221,5 +1254,166 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-01 a E-07)', () =
     await primeiraPergunta.locator('summary').click()
     await expect(primeiraPergunta).not.toHaveAttribute('open', '')
     await ctxSemJs.close()
+  })
+})
+
+test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
+  test('contratos D-01..D-04 têm dimensões inteiras, 0 vazamento em col, determinismo, fechamento de laço e toleram degeneradas', () => {
+    const margem = 8
+    for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
+      const { id, largura, altura, loop, fps, fasesMs } = contrato
+      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
+      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
+      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
+      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
+
+      // Sem vazamento fora da caixa lógica em `col` ao longo de p em 0..1 (passos de 0,1).
+      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
+      let vazamento: string | null = null
+      for (let k = 0; k <= 10 && vazamento === null; k++) {
+        const p = k / 10
+        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
+        desenharCenaDendeLote3(id, qMaior, margem, margem, p, PALETA_TESTE)
+        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
+          const foraY = y < margem || y >= margem + altura
+          for (let x = 0; x < qMaior.w; x++) {
+            const foraX = x < margem || x >= margem + largura
+            if (!foraX && !foraY) continue
+            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
+            if (a !== 0) {
+              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p} a=${a}`
+              break
+            }
+          }
+        }
+      }
+      expect(vazamento, `${id} sem vazamento col`).toBeNull()
+
+      // Fechamento de laço (ciclico: p=0 == p=1; one-shot: p=1 == p=1.1) e determinismo.
+      const q0 = criarQuadro(largura, altura)
+      const q1 = criarQuadro(largura, altura)
+      const q1b = criarQuadro(largura, altura)
+      const qPicoA = criarQuadro(largura, altura)
+      const qPicoB = criarQuadro(largura, altura)
+      limparQuadro(q0, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qPicoA, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qPicoB, PALETA_TESTE.fundoBaixo, 0)
+      desenharCenaDendeLote3(id, q0, 0, 0, 0, PALETA_TESTE)
+      desenharCenaDendeLote3(id, q1, 0, 0, 1, PALETA_TESTE)
+      desenharCenaDendeLote3(id, q1b, 0, 0, 1.1, PALETA_TESTE)
+      desenharCenaDendeLote3(id, qPicoA, 0, 0, 0.38, PALETA_TESTE)
+      desenharCenaDendeLote3(id, qPicoB, 0, 0, 0.38, PALETA_TESTE)
+
+      expect(qPicoA.col, `${id} determinismo col`).toEqual(qPicoB.col)
+      expect(qPicoA.lit, `${id} determinismo lit`).toEqual(qPicoB.lit)
+      expect(contarPixelsVisiveis(qPicoA.col), `${id} pixels visíveis no pico`).toBeGreaterThan(180)
+      if (loop === 'ciclico') {
+        expect(q0.col, `${id} cíclico fecha col`).toEqual(q1.col)
+        expect(q0.lit, `${id} cíclico fecha lit`).toEqual(q1.lit)
+      } else {
+        expect(q1.col, `${id} one-shot assenta col`).toEqual(q1b.col)
+        expect(q1.lit, `${id} one-shot assenta lit`).toEqual(q1b.lit)
+      }
+
+      // Entradas degeneradas não lançam erro.
+      const qDeg = criarQuadro(largura, altura)
+      desenharCenaDendeLote3(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE)
+      desenharCenaDendeLote3(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
+    }
+  })
+
+  test('sortearMicroacaoPouso (D-03=A) é determinístico, cobre as 4 microações e nunca repete em seguida', () => {
+    expect(sortearMicroacaoPouso(0)).toBeNull()
+    expect(sortearMicroacaoPouso(-2)).toBeNull()
+    expect(sortearMicroacaoPouso(Number.NaN)).toBeNull()
+    expect(sortearMicroacaoPouso(1)).toBeNull()
+    expect(sortearMicroacaoPouso(3)).toBeNull()
+
+    const vistas = new Set<string>()
+    let anterior: string | null = null
+    for (let ciclo = 2; ciclo <= 60; ciclo += 2) {
+      const a = sortearMicroacaoPouso(ciclo, 1337)
+      const b = sortearMicroacaoPouso(ciclo, 1337)
+      expect(a).toBe(b)
+      expect(a).not.toBeNull()
+      expect(a, `não repetir no ciclo ${ciclo}`).not.toBe(anterior)
+      if (a !== null) vistas.add(a)
+      anterior = a
+    }
+    expect(vistas.size).toBe(MICROACOES_POUSO.length)
+  })
+
+  test('Rede de Dendês (D-01=A) aciona apenas o próximo mascote visível mais próximo e limpa no StrictMode', () => {
+    limparRedeDende()
+    const recebidos: Array<{ readonly alvo: string; readonly dx: number; readonly dy: number }> = []
+    const limparPouso = registrarDendeVisivel(
+      'pouso',
+      () => ({ x: 100, y: 200 }),
+      () => recebidos.push({ alvo: 'pouso', dx: 0, dy: 0 }),
+    )
+    const limparPasseio = registrarDendeVisivel(
+      'passeio',
+      () => ({ x: 260, y: 40 }),
+      (eco) => recebidos.push({ alvo: 'passeio', dx: eco.direcaoX, dy: eco.direcaoY }),
+    )
+    const limparAceno = registrarDendeVisivel(
+      'aceno',
+      () => ({ x: 900, y: 2200 }),
+      (eco) => recebidos.push({ alvo: 'aceno', dx: eco.direcaoX, dy: eco.direcaoY }),
+    )
+
+    const escolhido = notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 500)
+    expect(escolhido).toBe('passeio')
+    expect(recebidos).toEqual([{ alvo: 'passeio', dx: -1, dy: 1 }])
+
+    // Entradas degeneradas retornam null sem quebrar.
+    expect(notificarReacaoDende({ origemId: 'pouso', x: Number.NaN, y: 200, cor: 'acento' }, 600)).toBeNull()
+
+    limparPouso()
+    limparPasseio()
+    limparAceno()
+    expect(notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 700)).toBeNull()
+  })
+
+  test('X4: mascotes do Lote 3 congelam com hash de pixels idêntico sob movimento reduzido e pausa manual', async ({
+    browser,
+  }) => {
+    const lerHashesMascotes = () =>
+      Array.from(document.querySelectorAll<HTMLCanvasElement>('canvas[data-mascote]')).map((c) => {
+        const ctx = c.getContext('2d')
+        if (!ctx || c.width === 0 || c.height === 0) return 'vazio'
+        const d = ctx.getImageData(0, 0, c.width, c.height).data
+        let h = 2166136261
+        for (let i = 0; i < d.length; i++) {
+          h = Math.imul(h ^ (d[i] ?? 0), 16777619) >>> 0
+        }
+        return `${c.width}x${c.height}:${h.toString(16)}`
+      })
+
+    // 1. Movimento reduzido nativo (`reducedMotion: 'reduce'`).
+    const ctxRed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const pRed = await ctxRed.newPage()
+    await pRed.goto('/', { waitUntil: 'networkidle' })
+    const h1 = await pRed.evaluate(lerHashesMascotes)
+    expect(h1.length).toBeGreaterThanOrEqual(2)
+    await expect.poll(async () => pRed.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] }).toEqual(h1)
+    await ctxRed.close()
+
+    // 2. Pausa manual via botão "Pausar animações".
+    const ctxPausa = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'no-preference',
+    })
+    const pPausa = await ctxPausa.newPage()
+    await pPausa.goto('/', { waitUntil: 'networkidle' })
+    await pPausa.locator('[data-testid="pausar-animacoes"]').click()
+    await expect(pPausa.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
+    const h2 = await pPausa.evaluate(lerHashesMascotes)
+    await expect
+      .poll(async () => pPausa.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] })
+      .toEqual(h2)
+    await ctxPausa.close()
   })
 })

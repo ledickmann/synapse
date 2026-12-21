@@ -14,6 +14,7 @@ import {
   NAV_DESCRICOES,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import type { EstadoFioPasseio } from './mascote/PasseioDende'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
@@ -266,6 +267,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
   const gavetaRef = useRef<HTMLElement>(null)
   const fioProgressoRef = useRef<HTMLDivElement>(null)
   const fioCometaRef = useRef<HTMLSpanElement>(null)
+  const estadoFioRef = useRef<EstadoFioPasseio>({ progresso: 0, cometaX: 0 })
   const movimentoRef = useRef(movimento)
   const aoMudarSecaoRef = useRef(aoMudarSecao)
   const secaoAnteriorRef = useRef('')
@@ -295,10 +297,13 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
       if (movimentoRef.current) {
         const barra = fioProgressoRef.current
         const cometa = fioCometaRef.current
+        const xCometa =
+          progresso > 0.002 ? Math.max(2, Math.min(larguraHeader - 10, Math.round(progresso * larguraHeader) - 3)) : 0
+        estadoFioRef.current.progresso = progresso
+        estadoFioRef.current.cometaX = xCometa
         if (barra) barra.style.transform = `scaleX(${progresso.toFixed(4)})`
         if (cometa) {
           if (progresso > 0.002) {
-            const xCometa = Math.max(2, Math.min(larguraHeader - 10, Math.round(progresso * larguraHeader) - 3))
             cometa.style.opacity = '1'
             cometa.style.transform = `translateX(${xCometa}px)`
           } else {
@@ -388,7 +393,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
     <header ref={headerRef} className="sinapse-cabecalho">
       <LinkMarca />
 
-      {ehDesktopLargo && <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} />}
+      {ehDesktopLargo && <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} estadoFioRef={estadoFioRef} />}
 
       <nav className="sinapse-nav" aria-label="Seções">
         {NAV.map((item) => (

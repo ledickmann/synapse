@@ -17,6 +17,9 @@ export type EstadoDende = 'idle' | 'attention' | 'focus' | 'charging' | 'firing'
 /** Expressões faciais suportadas pelo renderizador 32-bit de olhos (`2x4`) do Dendê. */
 export type ExpressaoDende = 'normal' | 'happy' | 'focus' | 'surprised' | 'sleepy'
 
+/** Poses corporais extras dentro da grade 26x28 usadas nas microações e atuações do Lote 3. */
+export type PoseExtraDende = 'padrao' | 'espreguicar' | 'polir' | 'tropeco' | 'carimbo'
+
 /** Parâmetros de pose, paleta Carina e micro-detalhes para desenhar um quadro 32-bit do Dendê em `QuadroDual`. */
 export type OpcoesDende = {
   readonly body: Rgb
@@ -27,6 +30,7 @@ export type OpcoesDende = {
   readonly fundo: Rgb
   readonly estrela: Rgb
   readonly estado?: EstadoDende
+  readonly pose?: PoseExtraDende
   readonly crouch?: -1 | 0 | 1
   readonly crownLag?: -1 | 0 | 1
   readonly crownSway?: -1 | 0 | 1
@@ -387,17 +391,19 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
   const rampa = montarRampa(opcoes, rim)
 
   const estado: EstadoDende = opcoes.estado ?? 'idle'
+  const pose: PoseExtraDende = opcoes.pose ?? 'padrao'
   const expr: ExpressaoDende = opcoes.expr ?? expressaoDoEstado(estado)
-  const crouch: -1 | 0 | 1 = opcoes.crouch ?? 0
+  const crouch: -1 | 0 | 1 = opcoes.crouch ?? (pose === 'tropeco' || pose === 'carimbo' ? 1 : 0)
   const crownLag: -1 | 0 | 1 = opcoes.crownLag ?? 0
-  const crownSway: -1 | 0 | 1 = opcoes.crownSway ?? 0
+  const crownSway: -1 | 0 | 1 = opcoes.crownSway ?? (pose === 'tropeco' ? 1 : 0)
   const flip = opcoes.flip === true
   const wave: 0 | 1 | 2 | 3 = opcoes.wave ?? 0
   const step = opcoes.step !== undefined && Number.isFinite(opcoes.step) ? Math.floor(opcoes.step) : 0
-  const spark =
+  const sparkBase =
     opcoes.spark !== undefined && Number.isFinite(opcoes.spark)
       ? Math.min(1, Math.max(0, opcoes.spark))
       : brilhoBaseDoEstado(estado)
+  const spark = pose === 'polir' || pose === 'carimbo' ? Math.max(sparkBase, 0.72) : sparkBase
   const lookX: -1 | 0 | 1 = opcoes.lookX ?? 0
   const lookY: -1 | 0 | 1 = opcoes.lookY ?? 0
   const pulseY = opcoes.pulseY !== undefined && Number.isFinite(opcoes.pulseY) ? opcoes.pulseY : undefined
@@ -485,7 +491,8 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
           if (!(r === 11 && c === 12)) adicionar(x0 + 1, y0 + 1 + crouch, 'corpo')
         }
       } else if (c <= 2) {
-        // Dendrito basal esquerdo afilado.
+        // Dendrito basal esquerdo afilado (substituído no espreguiçar).
+        if (pose === 'espreguicar') continue
         const dx = crouch === 1 ? -1 : 0
         const dy = crouch === -1 ? -1 : 0
         if (r === 12) {
@@ -499,7 +506,7 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
           adicionar(x0 + dx, y0 + 1 + dy, 'membro')
         }
       } else if (c >= 10) {
-        if (wave !== 0) continue
+        if (wave !== 0 || pose === 'espreguicar' || pose === 'polir') continue
         const dx = crouch === 1 ? 1 : 0
         const dy = crouch === -1 ? -1 : 0
         if (r === 12) {
@@ -513,8 +520,8 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
           adicionar(x0 + 1 + dx, y0 + 1 + dy, 'membro')
         }
       } else if (c <= 5) {
-        // Pé esquerdo com ponta superior chanfrada.
-        const dy = crouch === -1 ? -1 : step > 0 && step % 2 === 1 ? -2 : 0
+        // Pé esquerdo com ponta superior chanfrada (erguido no tropeço).
+        const dy = pose === 'tropeco' ? -3 : crouch === -1 ? -1 : step > 0 && step % 2 === 1 ? -2 : 0
         if (r === 13 && c === 3) {
           adicionar(x0 + 1, y0 + dy, 'membro')
           adicionar(x0, y0 + 1 + dy, 'membro')
@@ -546,6 +553,42 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
   if (crownLag === -1) {
     adicionar(12, 9 + crouch, 'pescoco')
     adicionar(13, 9 + crouch, 'pescoco')
+  }
+
+  // Poses extras dentro da grade canônica 26x28 (Lote 3).
+  if (pose === 'espreguicar') {
+    // Ambos os dendritos laterais erguidos em arco de alongamento.
+    for (const [mx, my] of [
+      [1, 21],
+      [2, 21],
+      [1, 20],
+      [2, 20],
+      [0, 19],
+      [1, 19],
+      [0, 18],
+      [23, 21],
+      [24, 21],
+      [23, 20],
+      [24, 20],
+      [24, 19],
+      [25, 19],
+      [25, 18],
+    ] as const) {
+      adicionar(mx, my + crouch, 'membro')
+    }
+  } else if (pose === 'polir' && wave === 0) {
+    // Dendrito direito dobrado até o núcleo para limpar/polir o centro luminoso.
+    for (const [mx, my] of [
+      [22, 22],
+      [21, 22],
+      [20, 21],
+      [19, 21],
+      [18, 21],
+      [17, 20],
+      [16, 20],
+    ] as const) {
+      adicionar(mx, my + crouch, 'membro')
+    }
   }
 
   // Aceno articulado em 3 quadros substituindo o dendrito basal direito.
@@ -621,10 +664,11 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
   // 5. Três pontas luminosas da copa (`*` na linha 0 do sprite) com joia 2x2 e halo volumétrico.
   const linhaPontas = SPRITE_DENDE[0] ?? ''
   const pulsoNaCopa = pulseY !== undefined && pulseY <= 3.2
+  const pyPonta = baseY + Math.max(0, dyCopa)
   for (let c = 0; c < linhaPontas.length; c++) {
     if (linhaPontas[c] !== '*') continue
     const xBase = c * 2 + crownSway
-    const py = baseY + dyCopa
+    const py = pyPonta
     const brilho = Math.min(1, 0.25 + spark * 0.55 + (pulsoNaCopa ? 0.45 : 0))
     const corAro = misturarRgb(opcoes.tip, opcoes.estrela, brilho * 0.5)
     const corCentro = misturarRgb(opcoes.tip, opcoes.estrela, Math.min(1, 0.55 + brilho * 0.45))

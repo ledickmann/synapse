@@ -13,6 +13,7 @@ const PASTA_SAIDA = path.join(RAIZ, 'verificacao', 'folhas-contato')
 registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
+const { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } = await import('../componentes/mascote/cenas.ts')
 const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
 const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../componentes/pixel/estados.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
@@ -160,13 +161,80 @@ function montarFolha5Colunas(itens: readonly ItemFolha[], paleta: Paleta): Buffe
 const paleta = carregarPaleta()
 mkdirSync(PASTA_SAIDA, { recursive: true })
 
-// 1. Folha do Dendê 32-bit em 5 variantes cromáticas hue-shifted + aceno wave=3.
+// 1. Folha do Dendê 32-bit em 5 variantes cromáticas hue-shifted + aceno wave=3 + 4 poses novas do Lote 3.
 const variantesDende = [
-  { body: paleta.acento, tip: paleta.dourado, core: paleta.estrela, fundo: paleta.fundo, wave: 0 as const },
-  { body: paleta.dourado, tip: paleta.azul, core: paleta.acento, fundo: paleta.fundoBaixo, wave: 0 as const },
-  { body: paleta.rosa, tip: paleta.azul, core: paleta.rosa, fundo: paleta.fundoBaixo, wave: 0 as const },
-  { body: paleta.pessego, tip: paleta.whatsapp, core: paleta.whatsapp, fundo: paleta.marrom, wave: 3 as const },
-  { body: paleta.azul, tip: paleta.dourado, core: paleta.dourado, fundo: paleta.fundoBaixo, wave: 0 as const },
+  {
+    body: paleta.acento,
+    tip: paleta.dourado,
+    core: paleta.estrela,
+    fundo: paleta.fundo,
+    wave: 0 as const,
+    pose: 'padrao' as const,
+  },
+  {
+    body: paleta.dourado,
+    tip: paleta.azul,
+    core: paleta.acento,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'padrao' as const,
+  },
+  {
+    body: paleta.rosa,
+    tip: paleta.azul,
+    core: paleta.rosa,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'padrao' as const,
+  },
+  {
+    body: paleta.pessego,
+    tip: paleta.whatsapp,
+    core: paleta.whatsapp,
+    fundo: paleta.marrom,
+    wave: 3 as const,
+    pose: 'padrao' as const,
+  },
+  {
+    body: paleta.azul,
+    tip: paleta.dourado,
+    core: paleta.dourado,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'padrao' as const,
+  },
+  {
+    body: paleta.acento,
+    tip: paleta.dourado,
+    core: paleta.dourado,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'espreguicar' as const,
+  },
+  {
+    body: paleta.acento,
+    tip: paleta.dourado,
+    core: paleta.dourado,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'polir' as const,
+  },
+  {
+    body: paleta.dourado,
+    tip: paleta.estrela,
+    core: paleta.acento,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'tropeco' as const,
+  },
+  {
+    body: paleta.rosa,
+    tip: paleta.whatsapp,
+    core: paleta.whatsapp,
+    fundo: paleta.fundoBaixo,
+    wave: 0 as const,
+    pose: 'carimbo' as const,
+  },
 ]
 const itensDende: ItemFolha[] = variantesDende.map((v) => {
   const q = criarQuadro(40, 40)
@@ -180,7 +248,8 @@ const itensDende: ItemFolha[] = variantesDende.map((v) => {
     core: v.core,
     fundo: v.fundo,
     estrela: paleta.estrela,
-    estado: v.wave === 3 ? 'happy' : 'idle',
+    estado: v.wave === 3 || v.pose === 'espreguicar' ? 'happy' : v.pose === 'tropeco' ? 'attention' : 'idle',
+    pose: v.pose,
     wave: v.wave,
     groundShadow: true,
   })
@@ -275,4 +344,19 @@ for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'estados-retorno.png'), montarFolha5Colunas(itensEstados, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (6 arquivos).`)
+// 7. Folha das cenas vencedoras do Dendê no Lote 3 (D-01..D-04 em antecipação, pico, pausa e queda).
+const pontosDende = [0.1, 0.35, 0.56, 0.8] as const
+const itensCenasDende: ItemFolha[] = []
+for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
+  for (const p of pontosDende) {
+    const q = criarQuadro(contrato.largura, contrato.altura)
+    limparQuadro(q, paleta.fundoBaixo, 0)
+    desenharCenaDendeLote3(contrato.id, q, 0, 0, p, paleta)
+    const rgba = new Uint8ClampedArray(q.col.length)
+    descarregarQuadro(q, rgba)
+    itensCenasDende.push({ w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo })
+  }
+}
+writeFileSync(path.join(PASTA_SAIDA, 'dende-cenas.png'), montarFolha5Colunas(itensCenasDende, paleta))
+
+console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (7 arquivos).`)
