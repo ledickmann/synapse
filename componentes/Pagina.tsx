@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { prefereMovimentoReduzido } from '@/lib/capacidades'
 import type { AssuntoWhatsApp } from '@/lib/contato'
@@ -8,13 +9,17 @@ import { PULAR_CONTEUDO } from '@/lib/texto'
 import { Cabecalho } from './Cabecalho'
 import { Carregamento } from './Carregamento'
 import { Contato, Rodape } from './Contato'
-import { Fundo } from './Fundo'
 import { Hero } from './Hero'
 import { Perguntas } from './Perguntas'
-import { CamadaFx } from './pixel/CamadaFx'
+import { DitherDivider } from './pixel/DitherDivider'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
 import { Trabalhos } from './Trabalhos'
+
+// Camadas canvas puramente visuais carregadas sob demanda pós-hidratação (`ssr: false`),
+// mantendo o JS inicial com folga confortável abaixo dos 200 kB (G10) e evitando baixá-las sob movimento reduzido.
+const Fundo = dynamic(() => import('./Fundo').then((m) => m.Fundo), { ssr: false })
+const CamadaFx = dynamic(() => import('./pixel/CamadaFx').then((m) => m.CamadaFx), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
 export type PedidoServicoExterno = {
@@ -30,20 +35,24 @@ function assinarMovimento(aoMudar: () => void): () => void {
 
 /**
  * Invólucro da página, dono de `data-motion` ("normal" ou "reduzido"), `data-pronto`
- * (true depois da hidratação, quando o canvas das sinapses e os efeitos por JavaScript entram)
- * e dos estados compartilhados (`raioX`, `aberturaSeq`, `servicoExterno`).
- * O HTML do servidor já tem o texto inteiro e o quadriculado em CSS (X3, X4).
- * A `assinatura` chega renderizada de app/page.tsx, de servidor, para não entrar no JS do cliente.
+ * (true depois da hidratação) e dos estados compartilhados (`raioX`, `aberturaSeq`, `servicoExterno`).
+ * O HTML do servidor já traz o texto inteiro, os divisores Bayer 4x4 e os blocos estáticos (X3, X4, G10).
  */
-export function Pagina({ assinatura }: { readonly assinatura: ReactNode }) {
+export function Pagina({
+  assinatura,
+  fallbackBoot,
+  blocoProcesso,
+}: {
+  readonly assinatura: ReactNode
+  readonly fallbackBoot?: ReactNode
+  readonly blocoProcesso?: ReactNode
+}) {
   const [pronto, setPronto] = useState(false)
   const reduzido = useSyncExternalStore(assinarMovimento, prefereMovimentoReduzido, () => false)
   const [pausadoManual, setPausadoManual] = useState(false)
   const animacoesPausadas = reduzido || pausadoManual
   const movimento = pronto && !animacoesPausadas
 
-  // Ativa os efeitos de cliente em transição concorrente no primeiro frame pós-hidratação,
-  // evitando um re-render síncrono bloqueante de toda a página no boot mobile (TBT).
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
       startTransition(() => {
@@ -87,9 +96,9 @@ export function Pagina({ assinatura }: { readonly assinatura: ReactNode }) {
       data-abertura-seq={aberturaSeq}
       data-servico-externo={servicoExterno?.servico}
     >
-      <Carregamento ativo={movimento} sequenciaReplay={aberturaSeq} />
-      <Fundo ativo={movimento} />
-      <CamadaFx ativo={movimento} />
+      <Carregamento ativo={movimento} sequenciaReplay={aberturaSeq} fallbackBoot={fallbackBoot} />
+      {movimento && <Fundo ativo={movimento} />}
+      {movimento && <CamadaFx ativo={movimento} />}
       <a href="#conteudo-principal" className="sinapse-pular-conteudo">
         {PULAR_CONTEUDO}
       </a>
@@ -102,15 +111,20 @@ export function Pagina({ assinatura }: { readonly assinatura: ReactNode }) {
           aoSelecionarServico={selecionarServicoExterno}
           aoAlternarAnimacoes={alternarAnimacoes}
         />
+        <DitherDivider variante="ceu" />
         <Servicos
           movimento={movimento}
           mascote={pronto}
           raioX={raioX}
           servicoExterno={servicoExterno}
           aoEscolherContato={escolherAssuntoContato}
+          blocoProcesso={blocoProcesso}
         />
+        <DitherDivider variante="ceu" />
         <Trabalhos movimento={movimento} raioX={raioX} />
+        <DitherDivider variante="trilha-pcb" />
         <Sobre movimento={movimento} raioX={raioX} aoAlternarRaioX={alternarRaioX} />
+        <DitherDivider variante="crista-suave" />
         <Perguntas movimento={movimento} raioX={raioX} />
         <Contato
           movimento={movimento}

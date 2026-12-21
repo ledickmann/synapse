@@ -2,17 +2,16 @@
 
 import { useEffect, useRef } from 'react'
 import { criarQuadro, descarregarQuadro, type QuadroDual } from './buffer'
-import {
-  ALTURA_HOLOGRAMA,
-  LARGURA_HOLOGRAMA,
-  desenharHologramaRam,
-  type LetraHolograma,
-  type ModoHolograma,
-} from './holograma'
+import type { EstadoHolograma, LetraHolograma, ModoHolograma } from './holograma'
 import { lerPaletaPixel, type PaletaPixel } from './paleta'
+import { registrarTarefaRelogio, type ControleTarefaRelogio } from './relogio'
 
+const LARGURA_HOLOGRAMA = 120
+const ALTURA_HOLOGRAMA = 27
 const PASSO_QUADRO_MS = 45
 const CICLO_VARREDURA_MS = 780
+
+type FnDesenharHolograma = (quadro: QuadroDual, paleta: PaletaPixel, estado: EstadoHolograma) => void
 
 /** Propriedades do canvas holográfico 32-bit `"DLK"` montado sobre os 8 chips DIMM da RAM. */
 export type PropsHologramaRam = {
@@ -23,10 +22,9 @@ export type PropsHologramaRam = {
 }
 
 /**
- * Canvas 2D dual-buffer 32-bit (`120x27`, `aspect-ratio: 120 / 27`, `aria-hidden="true"`)
- * que projeta os glifos `"D"`, `"L"` e `"K"` em cone Bayer 4x4 na cor do modo da RAM.
- * - Anima a linha de varredura somente enquanto `animando && movimento` (rajadas finitas).
- * - Assenta em um quadro estático nítido sem `rAF` ocioso quando a rajada termina ou em movimento reduzido (G7/X4).
+ * Canvas 2D dual-buffer 32-bit (`120x27`, degraus CSS inteiros `1x/2x/3x` — Zero Mixels)
+ * com carregamento lazy do renderizador via `import('./holograma')` sob `IntersectionObserver` (G10)
+ * e varredura finita controlada pelo relógio compartilhado `relogio.ts` (0 `rAF` ocioso / G7 / X4).
  */
 export function HologramaRam({ letra, modo, animando, movimento }: PropsHologramaRam) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -42,39 +40,21 @@ export function HologramaRam({ letra, modo, animando, movimento }: PropsHologram
     const canvas = canvasRef.current
     if (!canvas) return
 
+    let montado = true
     let ctx: CanvasRenderingContext2D | null = null
     let paleta: PaletaPixel | null = null
     let quadro: QuadroDual | null = null
     let imgData: ImageData | null = null
+    let desenharFn: FnDesenharHolograma | null = null
+    let carregando = false
     let pronto = false
-    let rafId = 0
-    let ultimoDesenhoMs = 0
-    let inicioRajadaMs = performance.now()
-
-    const garantirPronto = (): boolean => {
-      if (pronto) return true
-      ctx = canvas.getContext('2d')
-      if (!ctx) return false
-      paleta = lerPaletaPixel(document.documentElement)
-      quadro = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-      imgData = ctx.createImageData(quadro.w, quadro.h)
-      if (canvas.width !== quadro.w) canvas.width = quadro.w
-      if (canvas.height !== quadro.h) canvas.height = quadro.h
-      pronto = true
-      return true
-    }
-
-    const cancelar = () => {
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId)
-        rafId = 0
-      }
-    }
+    let inicioRajadaMs = 0
+    let tarefa: ControleTarefaRelogio | null = null
 
     const pintar = (varredura?: number, tempoMs = 0) => {
-      if (!garantirPronto() || !ctx || !paleta || !quadro || !imgData) return
+      if (!pronto || !ctx || !paleta || !quadro || !imgData || !desenharFn) return
       const atual = estadoRef.current
-      desenharHologramaRam(quadro, paleta, {
+      desenharFn(quadro, paleta, {
         letra: atual.letra,
         modo: atual.modo,
         varredura,
@@ -85,39 +65,55 @@ export function HologramaRam({ letra, modo, animando, movimento }: PropsHologram
       ctx.putImageData(imgData, 0, 0)
     }
 
-    const tique = (agoraMs: number) => {
-      rafId = 0
-      const atual = estadoRef.current
-      if (!atual.animando || !atual.movimento || document.hidden) {
-        pintar(undefined, 0)
-        return
-      }
-      if (ultimoDesenhoMs === 0 || agoraMs - ultimoDesenhoMs >= PASSO_QUADRO_MS) {
-        ultimoDesenhoMs = agoraMs
-        const progresso = ((agoraMs - inicioRajadaMs) % CICLO_VARREDURA_MS) / CICLO_VARREDURA_MS
+    tarefa = registrarTarefaRelogio({
+      intervaloMs: PASSO_QUADRO_MS,
+      aoTique(agoraMs) {
+        const atual = estadoRef.current
+        if (!montado || !atual.animando || !atual.movimento || document.hidden) {
+          tarefa?.pausar()
+          if (montado && pronto) pintar(undefined, 0)
+          return
+        }
+        if (inicioRajadaMs === 0) inicioRajadaMs = agoraMs
+        const progresso = (Math.max(0, agoraMs - inicioRajadaMs) % CICLO_VARREDURA_MS) / CICLO_VARREDURA_MS
         pintar(progresso, agoraMs)
-      }
-      rafId = requestAnimationFrame(tique)
-    }
+      },
+    })
 
     const sincronizar = () => {
+      if (!montado) return
       const atual = estadoRef.current
-      if (!pronto && !atual.animando) return
-      if (atual.animando && atual.movimento && !document.hidden) {
-        if (!garantirPronto()) return
-        if (rafId === 0) {
-          inicioRajadaMs = performance.now()
-          ultimoDesenhoMs = 0
-          rafId = requestAnimationFrame(tique)
-        } else {
-          const agoraMs = performance.now()
-          const progresso = ((agoraMs - inicioRajadaMs) % CICLO_VARREDURA_MS) / CICLO_VARREDURA_MS
-          pintar(progresso, agoraMs)
-        }
-      } else {
-        cancelar()
-        if (pronto) pintar(undefined, 0)
+      if (!pronto) {
+        if (atual.animando) garantirPronto()
+        return
       }
+      if (atual.animando && atual.movimento && !document.hidden) {
+        inicioRajadaMs = performance.now()
+        pintar(0, inicioRajadaMs)
+        tarefa?.retomar(true)
+      } else {
+        tarefa?.pausar()
+        pintar(undefined, 0)
+      }
+    }
+
+    const garantirPronto = () => {
+      if (!montado || pronto || carregando) return
+      carregando = true
+      void import('./holograma').then((mod) => {
+        carregando = false
+        if (!montado) return
+        ctx = canvas.getContext('2d')
+        if (!ctx) return
+        desenharFn = mod.desenharHologramaRam
+        paleta = lerPaletaPixel(document.documentElement)
+        quadro = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
+        imgData = ctx.createImageData(quadro.w, quadro.h)
+        if (canvas.width !== quadro.w) canvas.width = quadro.w
+        if (canvas.height !== quadro.h) canvas.height = quadro.h
+        pronto = true
+        sincronizar()
+      })
     }
 
     redesenharRef.current = sincronizar
@@ -128,24 +124,24 @@ export function HologramaRam({ letra, modo, animando, movimento }: PropsHologram
         (entradas) => {
           if (entradas.some((e) => e.isIntersecting)) {
             observadorProximidade?.disconnect()
-            if (garantirPronto()) sincronizar()
+            garantirPronto()
           }
         },
-        { rootMargin: '250px 0px' },
+        { rootMargin: '160px 0px' },
       )
       observadorProximidade.observe(canvas)
-    } else if (garantirPronto()) {
-      sincronizar()
+    } else {
+      garantirPronto()
     }
 
-    const aoVisibilidade = () => {
-      sincronizar()
-    }
+    const aoVisibilidade = () => sincronizar()
     document.addEventListener('visibilitychange', aoVisibilidade)
 
     return () => {
+      montado = false
       redesenharRef.current = null
-      cancelar()
+      tarefa?.destruir()
+      tarefa = null
       observadorProximidade?.disconnect()
       document.removeEventListener('visibilitychange', aoVisibilidade)
     }

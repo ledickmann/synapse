@@ -5,7 +5,7 @@ import { CONTATO_DENDE_FALAS, CONTATO_DENDE_ROTULO } from '@/lib/texto'
 import { useAtivo } from '../ativo'
 import { limparQuadro, porPixel, somarBrilho, somarLuz, type QuadroDual } from '../pixel/buffer'
 import { emitirFx } from '../pixel/fx'
-import { sombrearRgb, type PaletaPixel } from '../pixel/paleta'
+import { criarRampaPixel, type PaletaPixel } from '../pixel/paleta'
 import { desenharDende, type EstadoDende, type ExpressaoDende } from './dende'
 import { DendeCanvas, type ContextoQuadroDende } from './DendeCanvas'
 
@@ -91,7 +91,8 @@ export function AcenoDende({ movimento, botaoAtivo, pulsoExterno }: PropsAcenoDe
   const desenharAceno = useCallback((quadro: QuadroDual, paleta: PaletaPixel, ctx: ContextoQuadroDende) => {
     limparQuadro(quadro, paleta.marrom, 0)
     const ctaAtivo = botaoAtivoRef.current
-    const sombraPessego = sombrearRgb(paleta.pessego, 0.56)
+    const rampaPessego = criarRampaPixel(paleta.pessego, paleta, { fundo: paleta.marrom })
+    const sombraPessego = rampaPessego.sombra
     const tip = ctaAtivo ? paleta.whatsapp : paleta.dourado
     const core = ctaAtivo ? paleta.whatsapp : paleta.acento
 

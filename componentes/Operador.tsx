@@ -5,11 +5,8 @@ import type { Servico } from '@/lib/oferta'
 import { assinarPonteiro, calcularOlhar } from './mascote/ponteiro'
 import { criarQuadro, descarregarQuadro, type QuadroDual } from './pixel/buffer'
 import { lerPaletaPixel, type PaletaPixel } from './pixel/paleta'
+import { registrarTarefaRelogio, type ControleTarefaRelogio } from './pixel/relogio'
 import { ALTURA_OPERADOR, desenharAtuacaoOperador, LARGURA_OPERADOR, type EstagioOperador } from './rede/atuacao'
-
-// O Dendê Operador 32-bit na pista superior da rede: caminha até o conector de 3 pinos
-// (--leitor-inicio, --leitor-x, --leitor-y publicados pela Rede), agacha carregando energia,
-// dispara com hit-stop + micro-tremor + arco elétrico bifurcado e retorna à doca.
 
 /** Comando de acionamento do Dendê Operador, identificado por `id` crescente para permitir preempção. */
 export type PedidoOperador = {
@@ -27,14 +24,12 @@ const CARREGAR_MS = 180
 const DISPARAR_MS = 340
 const CICLO_OPERADOR_MS = 3600
 const PASSO_ATUACAO_MS = 33
-const PASSO_REPOUSO_MS = 80
+const PASSO_REPOUSO_MS = 125
 
 /**
- * Controla o Dendê Operador 32-bit em canvas (`76x46` lógico) que liga a rede no conector de 3 pinos.
- * - `ativo` controla a hidratação do canvas; com `movimento === false` (movimento reduzido ou pausa
- *   manual — D-05 / WCAG 2.2.2), mantém quadro estático sem timer/rAF e chama `aoEncostar()` de imediato.
- * - `movimento` habilita os 5 estágios de acting completos com preempção sem trava para cumprir
- *   o prazo de `5 s` do X5 (~2,4 s no caminho frio).
+ * Controla o Dendê Operador 32-bit em canvas (`76x46` lógico, 1x inteiro) que liga a rede no conector.
+ * Usa o relógio compartilhado `relogio.ts` (8 fps em repouso, 30 fps em atuação), reutiliza buffers
+ * entre alternâncias de `movimento` e mantém quadro estático sem `rAF` em movimento reduzido (G7/X4).
  */
 export function Operador({
   ativo,
@@ -54,10 +49,11 @@ export function Operador({
   const servicoRef = useRef<Servico>('site')
   const fimCaminhadaRef = useRef(0)
   const movimentoRef = useRef(movimento)
-  const redesenharRef = useRef<(() => void) | null>(null)
+  const sincronizarRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     movimentoRef.current = movimento
+    sincronizarRef.current?.()
   }, [movimento])
 
   useEffect(() => {
@@ -70,8 +66,7 @@ export function Operador({
     let imgData: ImageData | null = null
     let desassinarPonteiro: (() => void) | null = null
     let visivel = typeof IntersectionObserver === 'undefined'
-    let rafId = 0
-    let ultimoPasso = 0
+    let tarefa: ControleTarefaRelogio | null = null
 
     const garantirPronto = (): boolean => {
       if (ctx !== null && paleta !== null && quadro !== null && imgData !== null) return true
@@ -110,38 +105,34 @@ export function Operador({
       ctx.putImageData(imgData, 0, 0)
     }
 
-    const parar = () => {
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId)
-        rafId = 0
-      }
-    }
-
-    const tique = (agora: number) => {
-      rafId = 0
-      if (!visivel || document.hidden || !movimentoRef.current) return
-      const intervalo = estagioRef.current === 'parado' ? PASSO_REPOUSO_MS : PASSO_ATUACAO_MS
-      if (ultimoPasso === 0 || agora - ultimoPasso >= intervalo) {
-        ultimoPasso = agora
+    tarefa = registrarTarefaRelogio({
+      intervaloMs: PASSO_REPOUSO_MS,
+      aoTique(agora) {
+        if (!visivel || document.hidden || !movimentoRef.current) {
+          tarefa?.pausar()
+          return
+        }
         pintar(agora)
-      }
-      rafId = requestAnimationFrame(tique)
-    }
+      },
+    })
 
     const sincronizar = () => {
-      parar()
-      if (!visivel || document.hidden) return
+      if (!visivel || document.hidden) {
+        tarefa?.pausar()
+        return
+      }
       const agora = performance.now()
       pintar(agora)
-      if (movimentoRef.current) {
-        ultimoPasso = agora
-        rafId = requestAnimationFrame(tique)
+      if (!movimentoRef.current) {
+        tarefa?.pausar()
+        return
       }
+      const intervalo = estagioRef.current === 'parado' ? PASSO_REPOUSO_MS : PASSO_ATUACAO_MS
+      tarefa?.definirIntervalo(intervalo)
+      tarefa?.retomar(estagioRef.current !== 'parado')
     }
 
-    redesenharRef.current = () => {
-      if (visivel && !document.hidden) pintar(performance.now())
-    }
+    sincronizarRef.current = sincronizar
 
     let observador: IntersectionObserver | null = null
     if (typeof IntersectionObserver !== 'undefined') {
@@ -163,13 +154,14 @@ export function Operador({
     document.addEventListener('visibilitychange', aoVisibilidade)
 
     return () => {
-      redesenharRef.current = null
-      parar()
+      sincronizarRef.current = null
+      tarefa?.destruir()
+      tarefa = null
       desassinarPonteiro?.()
       observador?.disconnect()
       document.removeEventListener('visibilitychange', aoVisibilidade)
     }
-  }, [ativo, movimento])
+  }, [ativo])
 
   useEffect(() => {
     let vivo = true
@@ -180,7 +172,7 @@ export function Operador({
       inicioEstagioRef.current = performance.now()
       duracaoEstagioRef.current = Math.max(1, duracaoMs)
       setEstagio(proximo)
-      redesenharRef.current?.()
+      sincronizarRef.current?.()
     }
 
     if (!ativo || !movimento) {

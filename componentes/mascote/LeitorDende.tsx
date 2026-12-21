@@ -5,7 +5,7 @@ import { SOBRE_DENDE_FALA_ESCRITA, SOBRE_DENDE_FALA_LEITURA, SOBRE_DENDE_ROTULO 
 import { useAtivo } from '../ativo'
 import type { ModoRam } from '../Memoria'
 import {
-  MATRIZ_BAYER_4,
+  bayerPassa,
   desenharLinha,
   limparQuadro,
   porPixel,
@@ -13,7 +13,7 @@ import {
   somarLuz,
   type QuadroDual,
 } from '../pixel/buffer'
-import { misturarRgb, sombrearRgb, type PaletaPixel } from '../pixel/paleta'
+import { criarRampaPixel, misturarRgb, type PaletaPixel } from '../pixel/paleta'
 import { desenharDende, type EstadoDende, type ExpressaoDende } from './dende'
 import { DendeCanvas, type ContextoQuadroDende } from './DendeCanvas'
 
@@ -26,14 +26,6 @@ export type PropsLeitorDende = {
   readonly movimento: boolean
   readonly modo: ModoRam
   readonly aoAcionar: () => void
-}
-
-function bayerPassa(x: number, y: number, intensidade: number): boolean {
-  if (intensidade <= 0) return false
-  if (intensidade >= 1) return true
-  const linha = MATRIZ_BAYER_4[((y % 4) + 4) % 4]
-  const limiar = linha ? (linha[((x % 4) + 4) % 4] ?? 0) : 0
-  return intensidade * 16 > limiar
 }
 
 /** Desenha o feixe laser descendente 32-bit varrendo os chips da RAM abaixo do Dendê leitor. */
@@ -119,8 +111,9 @@ export function LeitorDende({ movimento, modo, aoAcionar }: PropsLeitorDende) {
   const desenharLeitor = useCallback((quadro: QuadroDual, paleta: PaletaPixel, ctx: ContextoQuadroDende) => {
     limparQuadro(quadro, paleta.fundoBaixo, 0)
     const modoAtual = modoRef.current
-    const sombraRosa = sombrearRgb(paleta.rosa, 0.52)
-    const luzRosa = misturarRgb(paleta.rosa, paleta.estrela, 0.45)
+    const rampaRosa = criarRampaPixel(paleta.rosa, paleta, { fundo: paleta.fundoBaixo })
+    const sombraRosa = rampaRosa.sombra
+    const luzRosa = rampaRosa.claro
     const tip = modoAtual === 'escrita' ? paleta.estrela : paleta.azul
     const core = modoAtual === 'escrita' ? paleta.rosa : paleta.azul
 

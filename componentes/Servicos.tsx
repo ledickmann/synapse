@@ -1,7 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react'
-import { PROCESSO_ATENDIMENTO, SERVICOS, SERVICOS_PRATICA, type Servico } from '@/lib/oferta'
+import dynamic from 'next/dynamic'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { SERVICOS, SERVICOS_PRATICA, type Servico } from '@/lib/oferta'
+import { SPRITE_SERVICO_MANUTENCAO, SPRITE_SERVICO_SITE, SPRITE_SERVICO_SISTEMA } from '@/lib/sprites/catalogo'
+import type { SpritePixel } from '@/lib/sprites/tipos'
 import {
   FRASE_GIGANTE,
   REDE_BOTAO_RESTAURAR,
@@ -12,17 +15,50 @@ import {
   SERVICOS_APOIO,
   SERVICOS_LINHAS,
   SERVICOS_PRATICA_TITULO,
-  SERVICOS_PROCESSO_SUBTITULO,
-  SERVICOS_PROCESSO_TITULO,
   SERVICOS_TITULO,
   SERVICOS_XRAY_TEXTO,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
-import { Operador, type PedidoOperador } from './Operador'
+import type { PedidoOperador } from './Operador'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { Rede, type AcaoRede, type TelemetriaRede } from './Rede'
-import { TrilhosEscadaJaco } from './rede/TrilhosEscadaJaco'
+import { PixelSprite } from './pixel/PixelSprite'
+import type { AcaoRede, TelemetriaRede } from './Rede'
 import { useProgresso, useRevelar } from './revelar'
+
+// Carrega os motores canvas da rede neural sob demanda (ssr: false) preservando alturas fixas (CLS = 0)
+// e liberando ~30 kB do chunk inicial de JS (G10).
+const Rede = dynamic(() => import('./Rede').then((m) => m.Rede), {
+  ssr: false,
+  loading: () => <canvas className="sinapse-rede" aria-hidden="true" />,
+})
+const Operador = dynamic(() => import('./Operador').then((m) => m.Operador), {
+  ssr: false,
+  loading: () => (
+    <span className="sinapse-operador" data-estado="parado" data-mascote="" aria-hidden="true">
+      <canvas
+        className="sinapse-mascote sinapse-operador-canvas"
+        width={76}
+        height={46}
+        data-mascote=""
+        aria-hidden="true"
+      />
+    </span>
+  ),
+})
+const TrilhosEscadaJaco = dynamic(() => import('./rede/TrilhosEscadaJaco').then((m) => m.TrilhosEscadaJaco), {
+  ssr: false,
+  loading: () => (
+    <div className="sinapse-trilhos-jaco-caixa" aria-hidden="true">
+      <canvas className="sinapse-trilhos-jaco" width={320} height={44} aria-hidden="true" />
+    </div>
+  ),
+})
+
+const SPRITE_SERVICO: Readonly<Record<Servico, SpritePixel>> = {
+  site: SPRITE_SERVICO_SITE,
+  sistema: SPRITE_SERVICO_SISTEMA,
+  manutencao: SPRITE_SERVICO_MANUTENCAO,
+}
 
 const LETRAS_TITULO: readonly string[] = [...SERVICOS_TITULO]
 const PALAVRAS_FRASE: readonly string[] = FRASE_GIGANTE.split(' ')
@@ -47,7 +83,17 @@ function formatarTelemetria(t: TelemetriaRede | null): string {
   return REDE_TELEMETRIA_PADRAO
 }
 
-function ChaveServico({ id, ativa, aoClicar }: { id: Servico; ativa: boolean; aoClicar: (id: Servico) => void }) {
+function ChaveServico({
+  id,
+  ativa,
+  movimento,
+  aoClicar,
+}: {
+  id: Servico
+  ativa: boolean
+  movimento: boolean
+  aoClicar: (id: Servico) => void
+}) {
   const { ativo, props } = useAtivo()
   return (
     <button
@@ -57,7 +103,14 @@ function ChaveServico({ id, ativa, aoClicar }: { id: Servico; ativa: boolean; ao
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       aria-pressed={ativa}
-      onClick={() => aoClicar(id)}
+      onClick={(e) => {
+        aoClicar(id)
+        if (!movimento) return
+        const r = e.currentTarget.getBoundingClientRect()
+        const x = e.clientX > 0 ? e.clientX : r.left + r.width / 2
+        const y = e.clientY > 0 ? e.clientY : r.top + r.height / 2
+        if (x > 0 && y > 0) emitirFx({ tipo: 'faisca', x, y, cor: COR_FX_SERVICO[id] })
+      }}
       {...props}
     >
       <span className="sinapse-rede-chave-led" aria-hidden="true" />
@@ -150,11 +203,16 @@ function CartaoServico({
         onClick={() => aoEscolherContato?.(id)}
         {...props}
       >
-        <span className="sinapse-servico-no" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
+        <div className="sinapse-servico-topo" aria-hidden="true">
+          <span className="sinapse-servico-icone">
+            <PixelSprite sprite={SPRITE_SERVICO[id]} escala={2} />
+          </span>
+          <span className="sinapse-servico-no">
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
         <h3 className="sinapse-servico-nome">{nome}</h3>
         <p className="sinapse-servico-linha">{SERVICOS_LINHAS[id]}</p>
       </a>
@@ -195,12 +253,14 @@ export function Servicos({
   raioX = false,
   servicoExterno = null,
   aoEscolherContato,
+  blocoProcesso,
 }: {
   readonly movimento: boolean
   readonly mascote: boolean
   readonly raioX?: boolean
   readonly servicoExterno?: { readonly id: number; readonly servico: Servico } | null
   readonly aoEscolherContato?: (servico: Servico) => void
+  readonly blocoProcesso?: ReactNode
 }) {
   const [lendo, setLendo] = useState<Servico | null>(null)
   const [vencedora, setVencedora] = useState<Servico>('site')
@@ -287,7 +347,13 @@ export function Servicos({
             <div className="sinapse-rede-barra" role="group" aria-label="Testar serviços na rede neural">
               <div className="sinapse-rede-chaves">
                 {SERVICOS.map((s) => (
-                  <ChaveServico key={s.id} id={s.id} ativa={selecionado === s.id} aoClicar={dispararServico} />
+                  <ChaveServico
+                    key={s.id}
+                    id={s.id}
+                    ativa={selecionado === s.id}
+                    movimento={movimento}
+                    aoClicar={dispararServico}
+                  />
                 ))}
               </div>
               <div className="sinapse-rede-acoes">
@@ -334,26 +400,7 @@ export function Servicos({
             ))}
           </div>
         </div>
-        <div className="sinapse-processo" aria-labelledby="sinapse-processo-titulo">
-          <div className="sinapse-processo-topo">
-            <h3 id="sinapse-processo-titulo" className="sinapse-processo-titulo">
-              {SERVICOS_PROCESSO_TITULO}
-            </h3>
-            <p className="sinapse-processo-subtitulo">{SERVICOS_PROCESSO_SUBTITULO}</p>
-          </div>
-          <ol className="sinapse-processo-lista">
-            {PROCESSO_ATENDIMENTO.map((etapa, indice) => (
-              <li key={etapa.titulo} className="sinapse-processo-etapa" data-passo={indice + 1}>
-                <span className="sinapse-processo-indicador" aria-hidden="true">
-                  <i />
-                  <i />
-                </span>
-                <h4 className="sinapse-processo-etapa-titulo">{etapa.titulo}</h4>
-                <p className="sinapse-processo-etapa-texto">{etapa.texto}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
+        {blocoProcesso}
         <p ref={frase} className="sinapse-frase">
           {PALAVRAS_FRASE.map((palavra, i) => (
             <span
