@@ -2372,9 +2372,23 @@ main#conteudo-principal:focus {
   .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
   .sinapse-rede-chuvisco,
   .sinapse-rede-restaurar,
-  .sinapse-404-tira {
+  .sinapse-404-tira,
+  .sinapse-dither-pulso,
+  .sinapse-crista-brasas::before,
+  .sinapse-rodape-placa-chao,
+  .sinapse-titulo-pcb {
     animation: none !important;
     transition: none !important;
+  }
+
+  .sinapse-dither-pulso,
+  .sinapse-crista-brasas::before {
+    opacity: 0 !important;
+  }
+
+  .sinapse-titulo-pcb {
+    transform: scaleX(1) !important;
+    opacity: 0.45 !important;
   }
 
   .sinapse-pergunta::details-content,
@@ -2424,9 +2438,23 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rede-chuvisco,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rede-restaurar,
-.sinapse-invol[data-motion="reduzido"] .sinapse-404-tira {
+.sinapse-invol[data-motion="reduzido"] .sinapse-404-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-dither-pulso,
+.sinapse-invol[data-motion="reduzido"] .sinapse-crista-brasas::before,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rodape-placa-chao,
+.sinapse-invol[data-motion="reduzido"] .sinapse-titulo-pcb {
   animation: none !important;
   transition: none !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-dither-pulso,
+.sinapse-invol[data-motion="reduzido"] .sinapse-crista-brasas::before {
+  opacity: 0 !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-titulo-pcb {
+  transform: scaleX(1) !important;
+  opacity: 0.45 !important;
 }
 
 .sinapse-invol[data-motion="reduzido"] .sinapse-pergunta::details-content,

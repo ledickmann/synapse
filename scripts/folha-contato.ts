@@ -16,6 +16,7 @@ const { desenharDende } = await import('../componentes/mascote/dende.ts')
 const { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } = await import('../componentes/mascote/cenas.ts')
 const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
 const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../componentes/pixel/estados.ts')
+const { CONTRATOS_PASSAGENS_LOTE4, desenharPassagemLote4 } = await import('../componentes/pixel/passagens.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
 const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/pixel/efeitos.ts')
 const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
@@ -359,4 +360,19 @@ for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'dende-cenas.png'), montarFolha5Colunas(itensCenasDende, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (7 arquivos).`)
+// 8. Folha das passagens entre seções do Lote 4 (P-01..P-04 em antecipação, pico, pausa e queda).
+const pontosPassagem = [0.1, 0.36, 0.56, 0.8] as const
+const itensPassagens: ItemFolha[] = []
+for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
+  for (const p of pontosPassagem) {
+    const q = criarQuadro(contrato.largura, contrato.altura)
+    limparQuadro(q, paleta.fundoBaixo, 0)
+    desenharPassagemLote4(contrato.id, q, 0, 0, p, paleta, 1337)
+    const rgba = new Uint8ClampedArray(q.col.length)
+    descarregarQuadro(q, rgba)
+    itensPassagens.push({ w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo })
+  }
+}
+writeFileSync(path.join(PASTA_SAIDA, 'passagens-secoes.png'), montarFolha5Colunas(itensPassagens, paleta))
+
+console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (8 arquivos).`)

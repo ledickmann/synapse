@@ -25,14 +25,25 @@ const CONFIG_VARIANTE: Readonly<
 
 /**
  * Faixa divisória horizontal de `12 px` (3 degraus de 4x4 Bayer) entre seções da página.
- * Compatível com Server Components, sem animação e sem impacto em X3 ou G10.
+ * Compatível com Server Components (0 B JS próprio), dispara potencial de ação uma vez via
+ * `data-passagem="true"` em CSS puro e permanece estático sem o atributo ou sob movimento reduzido.
  */
-export function DitherDivider({ variante }: { readonly variante: VarianteDitherDivider }) {
+export function DitherDivider({
+  variante,
+  passagem = false,
+}: {
+  readonly variante: VarianteDitherDivider
+  readonly passagem?: boolean
+}) {
   const { principal, destaque } = CONFIG_VARIANTE[variante]
   const idBase = `sinapse-bayer-${variante}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   return (
-    <div className={`sinapse-dither-divisor sinapse-dither-${variante}`} aria-hidden="true">
+    <div
+      className={`sinapse-dither-divisor sinapse-dither-${variante}`}
+      data-passagem={passagem ? 'true' : undefined}
+      aria-hidden="true"
+    >
       <svg className="sinapse-dither-svg" data-dither-pattern="" width="100%" height="12" focusable="false">
         <defs>
           {/* Faixa superior: densidade 25% (Bayer 4x4 em blocos de 2x2 px = U). */}
@@ -52,6 +63,7 @@ export function DitherDivider({ variante }: { readonly variante: VarianteDitherD
         <rect x="0" y="4" width="100%" height="4" fill={`url(#${idBase}-50)`} />
         <rect x="0" y="8" width="100%" height="4" fill={`url(#${idBase}-25)`} />
       </svg>
+      <span className="sinapse-dither-pulso" aria-hidden="true" />
     </div>
   )
 }

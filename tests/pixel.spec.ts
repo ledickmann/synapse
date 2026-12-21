@@ -26,6 +26,11 @@ import {
   indiceQuadroEstado,
 } from '../componentes/pixel/estados.ts'
 import {
+  CONTRATOS_PASSAGENS_LOTE4,
+  desenharPassagemLote4,
+  gerarChuvaSinapsesSecao,
+} from '../componentes/pixel/passagens.ts'
+import {
   aleatorioSemente,
   aplicarContorno1px,
   bayerPassa,
@@ -1414,6 +1419,124 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
     await expect
       .poll(async () => pPausa.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] })
       .toEqual(h2)
+    await ctxPausa.close()
+  })
+})
+
+test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
+  test('contratos P-01..P-04 têm dimensões inteiras, 0 vazamento em col, determinismo, assento one-shot e toleram degeneradas', () => {
+    const margem = 6
+    for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
+      const { id, largura, altura, fps, fasesMs } = contrato
+      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
+      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
+      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
+      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
+
+      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
+      let vazamento: string | null = null
+      for (let k = 0; k <= 10 && vazamento === null; k++) {
+        const p = k / 10
+        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
+        desenharPassagemLote4(id, qMaior, margem, margem, p, PALETA_TESTE, 1337)
+        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
+          const foraY = y < margem || y >= margem + altura
+          for (let x = 0; x < qMaior.w; x++) {
+            const foraX = x < margem || x >= margem + largura
+            if (!foraX && !foraY) continue
+            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
+            if (a !== 0) {
+              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p}`
+              break
+            }
+          }
+        }
+      }
+      expect(vazamento, `${id} sem vazamento col`).toBeNull()
+
+      const q1 = criarQuadro(largura, altura)
+      const q1b = criarQuadro(largura, altura)
+      const qA = criarQuadro(largura, altura)
+      const qB = criarQuadro(largura, altura)
+      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qA, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qB, PALETA_TESTE.fundoBaixo, 0)
+      desenharPassagemLote4(id, q1, 0, 0, 1, PALETA_TESTE, 42)
+      desenharPassagemLote4(id, q1b, 0, 0, 1.1, PALETA_TESTE, 42)
+      desenharPassagemLote4(id, qA, 0, 0, 0.4, PALETA_TESTE, 42)
+      desenharPassagemLote4(id, qB, 0, 0, 0.4, PALETA_TESTE, 42)
+
+      expect(qA.col, `${id} determinismo col`).toEqual(qB.col)
+      expect(qA.lit, `${id} determinismo lit`).toEqual(qB.lit)
+      expect(q1.col, `${id} assento one-shot col`).toEqual(q1b.col)
+      expect(q1.lit, `${id} assento one-shot lit`).toEqual(q1b.lit)
+      expect(contarPixelsVisiveis(qA.col), `${id} pixels visíveis`).toBeGreaterThan(80)
+
+      const qDeg = criarQuadro(largura, altura)
+      desenharPassagemLote4(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE, Number.NaN)
+      desenharPassagemLote4(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE, 42)
+    }
+  })
+
+  test('gerarChuvaSinapsesSecao (P-04=A) é determinístico, fica na faixa do céu e diferencia seções', () => {
+    expect(gerarChuvaSinapsesSecao(0, 0, 'servicos', PALETA_TESTE)).toEqual([])
+    expect(gerarChuvaSinapsesSecao(Number.NaN, 50, 'servicos', PALETA_TESTE)).toEqual([])
+
+    const a1 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
+    const a2 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
+    const b1 = gerarChuvaSinapsesSecao(144, 90, 'quem', PALETA_TESTE)
+    expect(a1).toEqual(a2)
+    expect(a1.length).toBe(10)
+    expect(a1).not.toEqual(b1)
+    for (const f of a1) {
+      expect(f.c >= 1 && f.c < 143).toBe(true)
+      expect(f.l >= 1 && f.l < Math.floor(90 * 0.64)).toBe(true)
+      expect(f.vida > 0 && f.vida <= 1).toBe(true)
+    }
+  })
+
+  test('X4: passagens do Lote 4 (P-01..P-03) congelam sem animações CSS e mantêm títulos gigantes 100% visíveis', async ({
+    browser,
+  }) => {
+    const seletoresLote4 = [
+      '.sinapse-dither-pulso',
+      '.sinapse-crista-brasas',
+      '.sinapse-rodape-placa-chao',
+      '.sinapse-titulo-pcb',
+    ].join(', ')
+
+    // 1. Movimento reduzido nativo.
+    const ctxRed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const pRed = await ctxRed.newPage()
+    await pRed.goto('/', { waitUntil: 'networkidle' })
+    await pRed.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const red = await pRed.evaluate((sel) => {
+      const anims = Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+      const titulos = ['#sinapse-trabalhos-titulo', '#sinapse-sobre-titulo', '#sinapse-contato-titulo'].map((id) => {
+        const el = document.querySelector(id)
+        return el ? Number.parseFloat(getComputedStyle(el).opacity) : 0
+      })
+      return { anims, titulos }
+    }, seletoresLote4)
+    expect(red.anims).toBe(0)
+    expect(red.titulos.every((op) => op >= 0.99)).toBe(true)
+    await ctxRed.close()
+
+    // 2. Pausa manual.
+    const ctxPausa = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'no-preference',
+    })
+    const pPausa = await ctxPausa.newPage()
+    await pPausa.goto('/', { waitUntil: 'networkidle' })
+    await pPausa.locator('[data-testid="pausar-animacoes"]').click()
+    await expect(pPausa.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
+    await pPausa.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const animsPausa = await pPausa.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote4)
+    expect(animsPausa).toBe(0)
     await ctxPausa.close()
   })
 })

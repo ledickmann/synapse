@@ -132,9 +132,16 @@ function ChipMontador({
  * Fora de `main`. A assinatura, logo abaixo, já leva o nome, então o rodapé traz a navegação do cabeçalho,
  * o botão de replay da abertura e a volta ao topo.
  */
-export function Rodape({ aoReverAbertura }: { readonly aoReverAbertura?: () => void }) {
+export function Rodape({
+  aoReverAbertura,
+  revelado = false,
+}: {
+  readonly aoReverAbertura?: () => void
+  readonly revelado?: boolean
+}) {
   return (
-    <footer className="sinapse-rodape">
+    <footer className="sinapse-rodape" data-revelado={revelado ? 'true' : undefined}>
+      <span className="sinapse-rodape-placa-chao" aria-hidden="true" />
       <nav className="sinapse-rodape-nav" aria-label="Seções, no rodapé">
         {NAV.map((item) => (
           <LinkRodape key={item.href} {...item} />
@@ -265,10 +272,15 @@ export function Contato({
       aria-labelledby="sinapse-contato-titulo"
       data-visto={visto ? 'true' : 'false'}
     >
+      <span className="sinapse-crista-brasas" aria-hidden="true" />
       <div className="sinapse-conteudo">
         <div className="sinapse-contato-topo">
-          <h2 id="sinapse-contato-titulo" className="sinapse-titulo-gigante sinapse-contato-titulo">
+          <h2
+            id="sinapse-contato-titulo"
+            className="sinapse-titulo-gigante sinapse-contato-titulo sinapse-titulo-trilha"
+          >
             {CONTATO_TITULO}
+            <span className="sinapse-titulo-pcb" aria-hidden="true" />
           </h2>
           <AcenoDende
             movimento={movimento}

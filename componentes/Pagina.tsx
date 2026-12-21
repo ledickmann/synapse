@@ -64,10 +64,18 @@ export function Pagina({
   const [raioX, setRaioX] = useState(false)
   const [aberturaSeq, setAberturaSeq] = useState(0)
   const [secaoAtiva, setSecaoAtiva] = useState('topo')
+  const [secoesVistas, setSecoesVistas] = useState<Readonly<Record<string, boolean>>>({})
   const [servicoExterno, setServicoExterno] = useState<PedidoServicoExterno | null>(null)
   const [assuntoContato, setAssuntoContato] = useState<AssuntoWhatsApp>('site')
   const [pulsoContato, setPulsoContato] = useState(0)
   const seqServicoRef = useRef(0)
+
+  const aoMudarSecao = useCallback((id: string) => {
+    setSecaoAtiva(id)
+    if (id !== 'topo') {
+      setSecoesVistas((atual) => (atual[id] ? atual : { ...atual, [id]: true }))
+    }
+  }, [])
 
   const alternarRaioX = useCallback(() => {
     setRaioX((atual) => !atual)
@@ -97,12 +105,12 @@ export function Pagina({
       data-servico-externo={servicoExterno?.servico}
     >
       <Carregamento ativo={movimento} sequenciaReplay={aberturaSeq} fallbackBoot={fallbackBoot} />
-      {movimento && <Fundo ativo={movimento} />}
+      {movimento && <Fundo ativo={movimento} secaoAtiva={secaoAtiva} />}
       {movimento && <CamadaFx ativo={movimento} />}
       <a href="#conteudo-principal" className="sinapse-pular-conteudo">
         {PULAR_CONTEUDO}
       </a>
-      <Cabecalho movimento={movimento} secaoAtiva={secaoAtiva} aoMudarSecao={setSecaoAtiva} />
+      <Cabecalho movimento={movimento} secaoAtiva={secaoAtiva} aoMudarSecao={aoMudarSecao} />
       <main id="conteudo-principal" tabIndex={-1}>
         <Hero
           movimento={movimento}
@@ -111,7 +119,7 @@ export function Pagina({
           aoSelecionarServico={selecionarServicoExterno}
           aoAlternarAnimacoes={alternarAnimacoes}
         />
-        <DitherDivider variante="ceu" />
+        <DitherDivider variante="ceu" passagem={Boolean(secoesVistas.servicos)} />
         <Servicos
           movimento={movimento}
           mascote={pronto}
@@ -120,11 +128,11 @@ export function Pagina({
           aoEscolherContato={escolherAssuntoContato}
           blocoProcesso={blocoProcesso}
         />
-        <DitherDivider variante="ceu" />
+        <DitherDivider variante="ceu" passagem={Boolean(secoesVistas.trabalhos)} />
         <Trabalhos movimento={movimento} raioX={raioX} />
-        <DitherDivider variante="trilha-pcb" />
+        <DitherDivider variante="trilha-pcb" passagem={Boolean(secoesVistas.quem)} />
         <Sobre movimento={movimento} raioX={raioX} aoAlternarRaioX={alternarRaioX} />
-        <DitherDivider variante="crista-suave" />
+        <DitherDivider variante="crista-suave" passagem={Boolean(secoesVistas.perguntas)} />
         <Perguntas movimento={movimento} raioX={raioX} />
         <Contato
           movimento={movimento}
@@ -135,6 +143,7 @@ export function Pagina({
         />
       </main>
       <Rodape
+        revelado={Boolean(secoesVistas.contato)}
         aoReverAbertura={() => {
           if (!animacoesPausadas) setAberturaSeq((n) => n + 1)
         }}

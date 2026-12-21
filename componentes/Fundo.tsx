@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { comporFaiscasNebulosa, gerarNebulosaBase, type FaiscaNebulosa } from './pixel/nebulosa'
 import { lerPaletaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
+import { gerarChuvaSinapsesSecao } from './pixel/passagens'
 import { registrarTarefaRelogio, type ControleTarefaRelogio } from './pixel/relogio'
 
 // Fundo 32-bit: a nebulosa de Carina em grade inteira exata (10 px CSS por célula lógica, Zero Mixels),
@@ -17,10 +18,21 @@ const PASSO_QUADRO_MS = 66
 /**
  * Fundo 32-bit da nebulosa de Carina em pixels com sinapses em anel (Canvas 2D).
  * Não monta em movimento reduzido (G7/X4), trava a escala em 10x inteiros exatos,
- * usa o relógio compartilhado apenas enquanto há faíscas ativas e reage de forma passiva (G15).
+ * usa o relógio compartilhado apenas enquanto há faíscas ativas, reage à troca de seção
+ * com chuva curta de sinapses (`P-04=A`) sem repintar `gerarNebulosaBase` e respeita G15.
  */
-export function Fundo({ ativo }: { readonly ativo: boolean }) {
+export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean; readonly secaoAtiva?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const dispararChuvaRef = useRef<((secao: string) => void) | null>(null)
+  const secaoAnteriorRef = useRef(secaoAtiva)
+
+  useEffect(() => {
+    if (secaoAtiva === secaoAnteriorRef.current) return
+    secaoAnteriorRef.current = secaoAtiva
+    if (ativo) {
+      dispararChuvaRef.current?.(secaoAtiva)
+    }
+  }, [ativo, secaoAtiva])
 
   useEffect(() => {
     const canvas = ref.current
@@ -102,6 +114,17 @@ export function Fundo({ ativo }: { readonly ativo: boolean }) {
       acordar()
     }
 
+    dispararChuvaRef.current = (secao: string) => {
+      if (!montado || document.hidden || colunas <= 0 || linhas <= 0 || !paleta) return
+      const chuva = gerarChuvaSinapsesSecao(colunas, linhas, secao, paleta)
+      for (const nova of chuva) {
+        const existente = faiscas.find((f) => f.c === nova.c && f.l === nova.l)
+        if (existente) existente.vida = Math.max(existente.vida, nova.vida)
+        else faiscas.push({ c: nova.c, l: nova.l, vida: nova.vida, cor: nova.cor })
+      }
+      acordar()
+    }
+
     function iniciar() {
       if (!montado) return
       medir()
@@ -162,6 +185,7 @@ export function Fundo({ ativo }: { readonly ativo: boolean }) {
     document.addEventListener('visibilitychange', aoVisibilidade)
     return () => {
       montado = false
+      dispararChuvaRef.current = null
       if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
         window.cancelIdleCallback(idleId)
       }

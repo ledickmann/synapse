@@ -256,8 +256,9 @@ export function Sobre({
       <div className="sinapse-conteudo sinapse-sobre-grade">
         <div className="sinapse-sobre-texto">
           <div className="sinapse-sobre-cabecalho">
-            <h2 id="sinapse-sobre-titulo" className="sinapse-h2">
+            <h2 id="sinapse-sobre-titulo" className="sinapse-h2 sinapse-titulo-trilha">
               {SOBRE_TITULO}
+              <span className="sinapse-titulo-pcb" aria-hidden="true" />
             </h2>
             <div className="sinapse-sobre-marca" aria-hidden="true">
               <Monograma />

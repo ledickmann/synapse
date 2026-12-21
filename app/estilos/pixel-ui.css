@@ -696,3 +696,225 @@
     transform: translateX(-576px);
   }
 }
+
+/* ---------- P-01=A: DitherDivider vivo com potencial de ação (CSS puro, 1x por visita) ---------- */
+
+.sinapse-dither-divisor {
+  position: relative;
+  overflow: hidden;
+}
+
+.sinapse-dither-pulso {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 96px;
+  height: 4px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-sinapse-azul) 30%,
+    var(--color-sinapse-dourado) 78%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-dither-trilha-pcb .sinapse-dither-pulso {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-sinapse-ceu) 25%,
+    var(--color-sinapse-azul) 75%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-dither-crista-suave .sinapse-dither-pulso {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-sinapse-brasa) 25%,
+    var(--color-sinapse-acento) 75%,
+    var(--color-sinapse-dourado) 100%
+  );
+}
+
+.sinapse-dither-divisor[data-passagem="true"] .sinapse-dither-pulso {
+  animation: sinapse-dither-acao 920ms steps(10, end) 1 both;
+}
+
+@keyframes sinapse-dither-acao {
+  0% {
+    opacity: 0;
+    transform: translateX(-96px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  85% {
+    opacity: 1;
+    transform: translateX(calc(100vw - 48px));
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100vw);
+  }
+}
+
+/* ---------- P-02=A: Brasas Bayer na crista de Contato + placa-chão PCB no rodapé (0 B JS) ---------- */
+
+.sinapse-crista-brasas {
+  position: absolute;
+  top: -32px;
+  left: 0;
+  right: 0;
+  height: 36px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sinapse-crista-brasas::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  opacity: 0;
+  background: var(--color-sinapse-estrela);
+  box-shadow:
+    12vw 2px 0 var(--color-sinapse-dourado),
+    24vw -4px 0 var(--color-sinapse-acento),
+    36vw 0 0 var(--color-sinapse-estrela),
+    48vw -2px 0 var(--color-sinapse-dourado),
+    60vw 2px 0 var(--color-sinapse-acento),
+    72vw -4px 0 var(--color-sinapse-dourado),
+    82vw 0 0 var(--color-sinapse-estrela);
+}
+
+.sinapse-contato[data-visto="true"] .sinapse-crista-brasas::before {
+  animation: sinapse-brasas-crista 960ms steps(8, end) 1 both;
+}
+
+@keyframes sinapse-brasas-crista {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translateY(-16px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+.sinapse-rodape {
+  position: relative;
+}
+
+.sinapse-rodape-placa-chao {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 28px,
+    var(--color-sinapse-acento) 28px 32px,
+    transparent 32px 64px,
+    var(--color-sinapse-dourado) 64px 68px,
+    transparent 68px 112px
+  );
+}
+
+.sinapse-rodape[data-revelado="true"] .sinapse-rodape-placa-chao {
+  animation: sinapse-placa-chao-apagar 780ms steps(6, end) 1 both;
+}
+
+@keyframes sinapse-placa-chao-apagar {
+  0% {
+    opacity: 0.95;
+    transform: scaleY(1);
+  }
+  65% {
+    opacity: 0.55;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0.28;
+    transform: scaleY(0.5);
+  }
+}
+
+/* ---------- P-03=A: Trilha PCB sob os títulos gigantes (texto 100% inteiro — X3, 0 B JS) ---------- */
+
+.sinapse-titulo-trilha {
+  position: relative;
+}
+
+.sinapse-titulo-pcb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 4px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-acento) 0%,
+    var(--color-sinapse-dourado) 86%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-sobre .sinapse-titulo-pcb {
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-ceu) 0%,
+    var(--color-sinapse-azul) 86%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-contato .sinapse-titulo-pcb {
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-acento) 0%,
+    var(--color-sinapse-pessego) 86%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-secao[data-visto="true"] .sinapse-titulo-pcb {
+  animation: sinapse-titulo-pcb-correr 760ms steps(6, end) 1 forwards;
+}
+
+@keyframes sinapse-titulo-pcb-correr {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.95;
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0.52;
+  }
+}

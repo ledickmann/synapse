@@ -324,11 +324,15 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
       data-visto={visto ? 'true' : 'false'}
     >
       <div className="sinapse-conteudo">
-        <h2 id="sinapse-trabalhos-titulo" className="sinapse-titulo-gigante sinapse-trabalhos-titulo">
+        <h2
+          id="sinapse-trabalhos-titulo"
+          className="sinapse-titulo-gigante sinapse-trabalhos-titulo sinapse-titulo-trilha"
+        >
           {TRABALHOS_TITULO}
           <span className="sinapse-trabalhos-mascote" aria-hidden="true">
             <TrabalhosDende movimento={movimento} categoriaAtiva={categoriaAtiva} />
           </span>
+          <span className="sinapse-titulo-pcb" aria-hidden="true" />
         </h2>
         <p className="sinapse-servicos-apoio">{TRABALHOS_APOIO}</p>
         {raioX && <p className="sinapse-xray-chip">{TRABALHOS_XRAY_TEXTO}</p>}
