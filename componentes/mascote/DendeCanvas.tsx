@@ -3,10 +3,12 @@
 import { useEffect, useRef } from 'react'
 import { criarQuadro, descarregarQuadro, type QuadroDual } from '../pixel/buffer'
 import { lerPaletaPixel, type PaletaPixel } from '../pixel/paleta'
+import { registrarTarefaRelogio, type ControleTarefaRelogio } from '../pixel/relogio'
 import type { EstadoDende } from './dende'
 import { assinarPonteiro, calcularOlhar, lerPonteiro } from './ponteiro'
 
-const PASSO_NORMAL_MS = 60
+const PASSO_ATIVO_MS = 66
+const PASSO_REPOUSO_MS = 125
 const CICLO_PADRAO_MS = 3800
 
 /** Contexto passado ao callback `desenhar` a cada quadro discreto de `DendeCanvas`. */
@@ -30,14 +32,17 @@ export type PropsDendeCanvas = {
   readonly estado: EstadoDende
   readonly desenhar: (quadro: QuadroDual, paleta: PaletaPixel, contexto: ContextoQuadroDende) => void
   readonly cicloMs?: number
+  /** Callback opcional acionado quando o canvas entra ou sai da viewport (reaproveita o mesmo observer). */
+  readonly aoMudarVisibilidade?: (visivel: boolean, canvas: HTMLCanvasElement | null) => void
 }
 
 /**
  * Canvas reutilizável do mascote Dendê 32-bit sobre `QuadroDual` (G26).
  * - Marca `className="sinapse-mascote ..."` e `data-mascote=""`.
- * - Pausa completamente quando sai da viewport (`IntersectionObserver`) ou quando `document.hidden`.
- * - No modo normal atualiza em acumulador discreto (~60 ms / ~16 fps); em movimento reduzido ou
- *   quando o usuário pausa animações (D-05 / WCAG 2.2.2), renderiza um quadro estático sem `rAF` nem timer.
+ * - Usa o relógio compartilhado `relogio.ts` (8 fps em repouso, 15 fps em interação) e pausa
+ *   fora da viewport (`IntersectionObserver` com `rootMargin: 40px`) ou quando `document.hidden`.
+ * - Mantém buffers reutilizáveis entre alternâncias de `movimento` e renderiza um quadro estático
+ *   sem `rAF` nem timer em movimento reduzido ou pausa manual (D-05 / WCAG 2.2.2 / G7 / X4).
  */
 export function DendeCanvas({
   largura,
@@ -47,13 +52,15 @@ export function DendeCanvas({
   estado,
   desenhar,
   cicloMs = CICLO_PADRAO_MS,
+  aoMudarVisibilidade,
 }: PropsDendeCanvas) {
   const ref = useRef<HTMLCanvasElement>(null)
   const desenhoRef = useRef(desenhar)
   const estadoRef = useRef(estado)
   const movimentoRef = useRef(movimento)
   const cicloRef = useRef(cicloMs)
-  const redesenharRef = useRef<(() => void) | null>(null)
+  const visibilidadeRef = useRef(aoMudarVisibilidade)
+  const sincronizarRef = useRef<(() => void) | null>(null)
 
   const larguraSegura = Number.isFinite(largura) ? Math.max(1, Math.floor(largura)) : 1
   const alturaSegura = Number.isFinite(altura) ? Math.max(1, Math.floor(altura)) : 1
@@ -64,8 +71,9 @@ export function DendeCanvas({
     estadoRef.current = estado
     movimentoRef.current = movimento
     cicloRef.current = cicloSeguro
-    redesenharRef.current?.()
-  }, [desenhar, estado, movimento, cicloSeguro])
+    visibilidadeRef.current = aoMudarVisibilidade
+    sincronizarRef.current?.()
+  }, [desenhar, estado, movimento, cicloSeguro, aoMudarVisibilidade])
 
   useEffect(() => {
     const canvas = ref.current
@@ -77,9 +85,8 @@ export function DendeCanvas({
     let imgData: ImageData | null = null
     let desassinarPonteiro: (() => void) | null = null
     let visivel = typeof IntersectionObserver === 'undefined'
-    let rafId = 0
-    let ultimoPasso = 0
     let contadorQuadros = 0
+    let tarefa: ControleTarefaRelogio | null = null
 
     function garantirPronto(): boolean {
       if (!canvas) return false
@@ -115,41 +122,36 @@ export function DendeCanvas({
       ctx.putImageData(imgData, 0, 0)
     }
 
-    function pararAgendamentos() {
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId)
-        rafId = 0
-      }
-    }
-
-    function tique(agora: number) {
-      rafId = 0
-      if (!visivel || document.hidden || !movimentoRef.current) return
-      if (ultimoPasso === 0 || agora - ultimoPasso >= PASSO_NORMAL_MS) {
-        ultimoPasso = agora
+    tarefa = registrarTarefaRelogio({
+      intervaloMs: estadoRef.current === 'idle' ? PASSO_REPOUSO_MS : PASSO_ATIVO_MS,
+      aoTique(agoraMs) {
+        if (!visivel || document.hidden || !movimentoRef.current) {
+          tarefa?.pausar()
+          return
+        }
         contadorQuadros += 1
-        pintar(agora)
-      }
-      rafId = requestAnimationFrame(tique)
-    }
+        pintar(agoraMs)
+      },
+    })
 
     function sincronizarCiclo() {
-      pararAgendamentos()
-      if (!visivel || document.hidden) return
-
+      if (!visivel || document.hidden) {
+        tarefa?.pausar()
+        return
+      }
       if (!movimentoRef.current) {
+        tarefa?.pausar()
         contadorQuadros = 0
+        pintar(performance.now())
+        return
       }
+      const intervalo = estadoRef.current === 'idle' ? PASSO_REPOUSO_MS : PASSO_ATIVO_MS
+      tarefa?.definirIntervalo(intervalo)
       pintar(performance.now())
-      if (movimentoRef.current) {
-        ultimoPasso = performance.now()
-        rafId = requestAnimationFrame(tique)
-      }
+      tarefa?.retomar(false)
     }
 
-    redesenharRef.current = () => {
-      if (visivel && !document.hidden) pintar(performance.now())
-    }
+    sincronizarRef.current = sincronizarCiclo
 
     let observador: IntersectionObserver | null = null
     if (typeof IntersectionObserver !== 'undefined') {
@@ -158,12 +160,14 @@ export function DendeCanvas({
           const primeira = entradas[0]
           if (!primeira) return
           visivel = primeira.isIntersecting
+          visibilidadeRef.current?.(visivel, canvas)
           sincronizarCiclo()
         },
-        { rootMargin: '250px 0px', threshold: 0 },
+        { rootMargin: '40px 0px', threshold: 0 },
       )
       observador.observe(canvas)
     } else {
+      visibilidadeRef.current?.(true, canvas)
       sincronizarCiclo()
     }
 
@@ -173,13 +177,15 @@ export function DendeCanvas({
     document.addEventListener('visibilitychange', aoVisibilidade)
 
     return () => {
-      redesenharRef.current = null
-      pararAgendamentos()
+      sincronizarRef.current = null
+      visibilidadeRef.current?.(false, null)
+      tarefa?.destruir()
+      tarefa = null
       desassinarPonteiro?.()
       observador?.disconnect()
       document.removeEventListener('visibilitychange', aoVisibilidade)
     }
-  }, [larguraSegura, alturaSegura, movimento, cicloSeguro])
+  }, [larguraSegura, alturaSegura])
 
   const classes = `sinapse-mascote sinapse-mascote-canvas${className ? ` ${className}` : ''}`
   return (

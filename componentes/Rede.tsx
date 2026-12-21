@@ -343,13 +343,22 @@ export function Rede({
       faseOnda = 0
       pararAnimacao()
 
+      const PASSO_REDE_MS = 33
+      let ultimoDesenhoRede = 0
+
       const tique = (t: number) => {
         if (!montado || token !== geracaoLeitura || resultado === null) return
         const dt = Math.max(0, t - inicioLeitura)
         const passoDt = Math.max(0, t - ultimoFrameT)
-        ultimoFrameT = t
         faseVarredura = Math.min(1, dt / VARREDURA_MS)
         faseOnda = dt <= VARREDURA_MS ? 0 : Math.min(1, (dt - VARREDURA_MS) / ONDA_MS)
+
+        if (faseOnda < 1 && ultimoDesenhoRede !== 0 && t - ultimoDesenhoRede < PASSO_REDE_MS) {
+          quadro = requestAnimationFrame(tique)
+          return
+        }
+        ultimoDesenhoRede = t
+        ultimoFrameT = t
 
         const chegou = faseOnda * 3.35 >= 2.85 || faseOnda >= 1
         const fator = 1 - Math.exp(-passoDt / 75)
@@ -640,7 +649,7 @@ export function Rede({
           garantirPronto(false)
         }
       },
-      { rootMargin: '60px 0px' },
+      { rootMargin: '240px 0px' },
     )
     observadorProximidade.observe(canvas)
 

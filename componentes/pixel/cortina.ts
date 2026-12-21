@@ -1,16 +1,9 @@
 // Renderização pura 32-bit da cortina de abertura em losangos (Diamond Wipe) em Canvas 2D dual-buffer.
 // Separada de Carregamento.tsx para manter o componente enxuto e viabilizar testes no Node (tests/pixel.spec.ts).
 
-import {
-  aleatorioSemente,
-  limparQuadro,
-  MATRIZ_BAYER_4,
-  porPixel,
-  somarBrilho,
-  somarLuz,
-  type QuadroDual,
-} from './buffer'
-import { misturarRgb, type PaletaPixel, type Rgb } from './paleta'
+import { aleatorioSemente, limiarBayer, limparQuadro, porPixel, somarBrilho, somarLuz, type QuadroDual } from './buffer'
+import { deslocarTom, misturarRgb, type PaletaPixel, type Rgb } from './paleta'
+import { easeInOutQuad } from './tempo'
 
 /** Dimensão lógica 32-bit da cortina de abertura (240x135, 16:9 nítida e leve no celular). */
 export const LARGURA_CORTINA = 240
@@ -21,12 +14,6 @@ export const DURACAO_CORTINA_MS = 380
 const TAMANHO_LOSANGO = 15
 const INICIO_WIPE = 0.06
 const LARGURA_BORDA = 0.19
-
-function limiarBayer(x: number, y: number): number {
-  const linha = MATRIZ_BAYER_4[y & 3]
-  const celula = linha ? (linha[x & 3] ?? 0) : 0
-  return celula / 16
-}
 
 /**
  * Monta rampa vertical Carina multi-tom (8 degraus) fora do laço de pixels para zero alocação por pixel.
@@ -39,7 +26,7 @@ function montarRampaFundo(paleta: PaletaPixel): readonly Rgb[] {
     misturarRgb(paleta.fundo, paleta.fundoAlto, 0.5),
     paleta.fundoAlto,
     misturarRgb(paleta.fundoAlto, paleta.ceu, 0.34),
-    misturarRgb(paleta.fundo, paleta.marrom, 0.42),
+    deslocarTom(paleta.ferrugem, paleta, -0.55),
     misturarRgb(paleta.marrom, paleta.ferrugem, 0.32),
   ]
 }
@@ -64,7 +51,7 @@ export function desenharCortinaAbertura(f: QuadroDual, progresso: number, paleta
   const divisorRows = Math.max(1, rows - 1)
   const meio = (TAMANHO_LOSANGO - 1) / 2
   const raioMax = Math.max(1, TAMANHO_LOSANGO - 1)
-  const avancoWipe = p <= INICIO_WIPE ? 0 : (p - INICIO_WIPE) / (1 - INICIO_WIPE)
+  const avancoWipe = p <= INICIO_WIPE ? 0 : easeInOutQuad((p - INICIO_WIPE) / (1 - INICIO_WIPE))
 
   const rampaFundo = montarRampaFundo(paleta)
   const ultimoDegrau = rampaFundo.length - 1

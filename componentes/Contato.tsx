@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type MouseEvent } from 'react'
+import dynamic from 'next/dynamic'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   OPCOES_ASSUNTO_WHATSAPP,
   OPCOES_FORMATO_WHATSAPP,
@@ -9,6 +10,7 @@ import {
   type AssuntoWhatsApp,
   type FormatoWhatsApp,
 } from '@/lib/contato'
+import { SPRITE_FAISCA_TOPO, SPRITE_LED_SMD, SPRITE_LOSANGO_REPLAY, SPRITE_MINI_NEURONIO } from '@/lib/sprites/catalogo'
 import {
   CONTATO_CARGA_DICA,
   CONTATO_MONTADOR_ASSUNTO,
@@ -23,16 +25,33 @@ import {
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
-import { AcenoDende } from './mascote/AcenoDende'
 import { emitirFx } from './pixel/fx'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+import { dividirTrechoAlterado } from './pixel/trecho'
 import { useRevelar } from './revelar'
+
+const AcenoDende = dynamic(() => import('./mascote/AcenoDende').then((m) => m.AcenoDende), {
+  ssr: false,
+  loading: () => (
+    <span className="sinapse-aceno" aria-hidden="true">
+      <span className="sinapse-aceno-btn" />
+    </span>
+  ),
+})
 
 function LinkRodape({ href, rotulo }: { readonly href: string; readonly rotulo: string }) {
   const { ativo, props } = useAtivo()
+  const ehTopo = href === '#topo'
   return (
     <a href={href} className="sinapse-rodape-link" data-efeito="" data-ativo={ativo ? 'true' : 'false'} {...props}>
-      <span className="sinapse-nav-pixel" aria-hidden="true" />
-      {rotulo}
+      <PixelSpriteAnimado
+        sprite={ehTopo ? SPRITE_FAISCA_TOPO : SPRITE_MINI_NEURONIO}
+        escala={2}
+        className="sinapse-nav-neuronio sinapse-rodape-icone"
+        classeTira={ehTopo ? 'sinapse-rodape-topo-tira' : 'sinapse-nav-neuronio-tira'}
+      />
+      <span>{rotulo}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
     </a>
   )
 }
@@ -48,8 +67,14 @@ function BotaoReverAbertura({ aoClicar }: { readonly aoClicar: () => void }) {
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-nav-pixel" aria-hidden="true" />
-      {RODAPE_REVER_ABERTURA}
+      <PixelSpriteAnimado
+        sprite={SPRITE_LOSANGO_REPLAY}
+        escala={2}
+        className="sinapse-nav-neuronio sinapse-rodape-icone"
+        classeTira="sinapse-rodape-replay-tira"
+      />
+      <span>{RODAPE_REVER_ABERTURA}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
     </button>
   )
 }
@@ -77,13 +102,13 @@ function ChipMontador({
     const rect = e.currentTarget.getBoundingClientRect()
     const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2
     const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2
-    if (x > 0 && y > 0) emitirFx({ tipo: 'ondas', x, y, cor: 'whatsapp' })
+    if (x > 0 && y > 0) emitirFx({ tipo: 'faisca', x, y, cor: 'whatsapp' })
   }
 
   return (
     <button
       type="button"
-      className="sinapse-montador-chip"
+      className="sinapse-montador-chip sinapse-chave-tactil"
       data-grupo={grupo}
       data-valor={valor}
       aria-pressed={selecionado}
@@ -92,7 +117,12 @@ function ChipMontador({
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-montador-chip-ponto" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {rotulo}
     </button>
   )
@@ -102,9 +132,16 @@ function ChipMontador({
  * Fora de `main`. A assinatura, logo abaixo, já leva o nome, então o rodapé traz a navegação do cabeçalho,
  * o botão de replay da abertura e a volta ao topo.
  */
-export function Rodape({ aoReverAbertura }: { readonly aoReverAbertura?: () => void }) {
+export function Rodape({
+  aoReverAbertura,
+  revelado = false,
+}: {
+  readonly aoReverAbertura?: () => void
+  readonly revelado?: boolean
+}) {
   return (
-    <footer className="sinapse-rodape">
+    <footer className="sinapse-rodape" data-revelado={revelado ? 'true' : undefined}>
+      <span className="sinapse-rodape-placa-chao" aria-hidden="true" />
       <nav className="sinapse-rodape-nav" aria-label="Seções, no rodapé">
         {NAV.map((item) => (
           <LinkRodape key={item.href} {...item} />
@@ -143,25 +180,89 @@ export function Contato({
   const [formato, setFormato] = useState<FormatoWhatsApp>('qualquer')
   const [botaoAtivo, setBotaoAtivo] = useState(false)
   const [pulsoLocal, setPulsoLocal] = useState(0)
+  const [direcaoChip, setDirecaoChip] = useState<-1 | 0 | 1>(0)
+  const [digitacao, setDigitacao] = useState<{
+    readonly prefixo: string
+    readonly alterado: string
+    readonly visiveis: number
+  } | null>(null)
+  const previaRef = useRef<HTMLDivElement>(null)
+  const timerDigRef = useRef(0)
 
   const assunto = assuntoControlado ?? assuntoLocal
   const pulsoDende = pulsoLocal + pulsoAssuntoExterno
   const mensagem = montarMensagemWhatsApp(assunto, formato)
   const hrefWhatsApp = linkWhatsApp(mensagem)
 
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(timerDigRef.current)
+    }
+  }, [])
+
+  const iniciarRedigitacao = (anterior: string, proxima: string) => {
+    window.clearTimeout(timerDigRef.current)
+    if (!movimento || anterior === proxima) {
+      setDigitacao(null)
+      return
+    }
+    const { prefixo, alterado } = dividirTrechoAlterado(anterior, proxima)
+    if (!alterado) {
+      setDigitacao(null)
+      return
+    }
+    const totalPassos = 8
+    let passo = 1
+    const avancar = () => {
+      const visiveis = Math.min(alterado.length, Math.ceil((alterado.length * passo) / totalPassos))
+      setDigitacao({ prefixo, alterado, visiveis })
+      if (passo >= totalPassos) {
+        timerDigRef.current = window.setTimeout(() => setDigitacao(null), 90)
+        return
+      }
+      passo++
+      timerDigRef.current = window.setTimeout(avancar, 36)
+    }
+    avancar()
+  }
+
+  const pulsarPrevia = () => {
+    if (!movimento) return
+    const r = previaRef.current?.getBoundingClientRect()
+    if (r && r.width > 0 && r.height > 0) {
+      emitirFx({
+        tipo: 'varredura',
+        rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+        cor: 'whatsapp',
+      })
+    }
+  }
+
   const escolherAssunto = (proximo: AssuntoWhatsApp) => {
+    const proximaMsg = montarMensagemWhatsApp(proximo, formato)
+    const dir: -1 | 0 | 1 = proximo === 'site' ? -1 : proximo === 'sistema' ? 0 : 1
+    setDirecaoChip(dir)
     if (aoMudarAssunto) {
       aoMudarAssunto(proximo)
     } else {
       setAssuntoLocal(proximo)
       setPulsoLocal((n) => n + 1)
     }
+    iniciarRedigitacao(mensagem, proximaMsg)
+    pulsarPrevia()
   }
 
   const escolherFormato = (proximo: FormatoWhatsApp) => {
+    const proximaMsg = montarMensagemWhatsApp(assunto, proximo)
+    const dir: -1 | 0 | 1 = proximo === 'qualquer' ? -1 : proximo === 'presencial' ? 0 : 1
+    setDirecaoChip(dir)
     setFormato(proximo)
     setPulsoLocal((n) => n + 1)
+    iniciarRedigitacao(mensagem, proximaMsg)
+    pulsarPrevia()
   }
+
+  const emDigitacao = movimento && digitacao !== null
 
   return (
     <section
@@ -171,12 +272,22 @@ export function Contato({
       aria-labelledby="sinapse-contato-titulo"
       data-visto={visto ? 'true' : 'false'}
     >
+      <span className="sinapse-crista-brasas" aria-hidden="true" />
       <div className="sinapse-conteudo">
         <div className="sinapse-contato-topo">
-          <h2 id="sinapse-contato-titulo" className="sinapse-titulo-gigante sinapse-contato-titulo">
+          <h2
+            id="sinapse-contato-titulo"
+            className="sinapse-titulo-gigante sinapse-contato-titulo sinapse-titulo-trilha"
+          >
             {CONTATO_TITULO}
+            <span className="sinapse-titulo-pcb" aria-hidden="true" />
           </h2>
-          <AcenoDende movimento={movimento} botaoAtivo={botaoAtivo} pulsoExterno={pulsoDende} />
+          <AcenoDende
+            movimento={movimento}
+            botaoAtivo={botaoAtivo}
+            pulsoExterno={pulsoDende}
+            direcaoChip={direcaoChip}
+          />
         </div>
 
         <p className="sinapse-contato-texto">{CONTATO_TEXTO}</p>
@@ -221,11 +332,26 @@ export function Contato({
             </div>
           </div>
 
-          <div className="sinapse-montador-previa">
+          <div ref={previaRef} className="sinapse-montador-previa" data-digitando={emDigitacao ? 'true' : undefined}>
             <span className="sinapse-montador-previa-rotulo">{CONTATO_MONTADOR_PREVIA_ROTULO}</span>
-            <p className="sinapse-montador-mensagem" role="status" aria-live="polite">
-              {mensagem}
-            </p>
+            <div className="sinapse-montador-visor">
+              <p
+                className={
+                  emDigitacao ? 'sinapse-montador-mensagem sinapse-montador-mensagem-real' : 'sinapse-montador-mensagem'
+                }
+                role="status"
+                aria-live="polite"
+              >
+                {mensagem}
+              </p>
+              {emDigitacao && (
+                <span className="sinapse-montador-camada" aria-hidden="true">
+                  {digitacao.prefixo}
+                  <span className="sinapse-montador-trecho">{digitacao.alterado.slice(0, digitacao.visiveis)}</span>
+                  <span className="sinapse-montador-cursor" />
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

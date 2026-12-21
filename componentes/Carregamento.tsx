@@ -1,30 +1,29 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { BOOT_TEXTO } from '@/lib/texto'
-import { Mascote } from './Mascote'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { criarQuadro, descarregarQuadro } from './pixel/buffer'
 import { ALTURA_CORTINA, desenharCortinaAbertura, DURACAO_CORTINA_MS, LARGURA_CORTINA } from './pixel/cortina'
 import { lerPaletaPixel } from './pixel/paleta'
 
-const BITS = ['0110', '1001', '0011', '1100', '0101', '1010', '1111', '0001'] as const
 const PASSO_QUADRO_MS = 28
+/** Escala inteira isotrópica da cortina (`3 * U = 6 px` CSS): elimina distorção 3:1 e reduz 4,6x pixels no mobile. */
+const ESCALA_CORTINA = 6
 
-/** Propriedades da abertura animada (cortina em losangos 32-bit + fallback CSS sem JS). */
+/** Propriedades da abertura animada (cortina em losangos 32-bit + fallback CSS sem JS vindo do servidor). */
 export type PropsCarregamento = {
   readonly ativo: boolean
   readonly sequenciaReplay: number
+  readonly fallbackBoot?: ReactNode
 }
 
 /**
  * Abertura em duas camadas complementares:
- * - Sem JS (`ativo === false` no SSR): mantém a sequência CSS finita `.sinapse-boot` (≤ 400 ms) que sai sozinha
- *   e fica oculta em `prefers-reduced-motion: reduce` (G7/X4).
- * - Com JS no modo normal (`ativo === true`): substitui o recorte linear pela cortina Canvas 2D
- *   dual-buffer 240x135 em losangos suaves (≤ 400 ms, sem glitch agressivo, preservando LCP em G8/G23),
- *   encerra o `rAF` e desmonta ao concluir, reexecutando quando `sequenciaReplay` incrementa.
+ * - Sem JS (`ativo === false` no SSR): exibe `fallbackBoot` pré-renderizado no servidor em `app/page.tsx`
+ *   (mantém `Mascote.tsx` fora do bundle JS do cliente — G10) e oculto sob movimento reduzido (G7/X4).
+ * - Com JS no modo normal (`ativo === true`): projeta a cortina Canvas 2D dual-buffer em escala `6x`
+ *   isotrópica (≤ 400 ms, preservando LCP em G8/G23), encerra o `rAF` e desmonta ao concluir.
  */
-export function Carregamento({ ativo, sequenciaReplay }: PropsCarregamento) {
+export function Carregamento({ ativo, sequenciaReplay, fallbackBoot }: PropsCarregamento) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [concluidaSeq, setConcluidaSeq] = useState(-1)
   const mostrarCortina = ativo && concluidaSeq !== sequenciaReplay
@@ -37,12 +36,21 @@ export function Carregamento({ ativo, sequenciaReplay }: PropsCarregamento) {
     if (!ctx) return
 
     const paleta = lerPaletaPixel(document.documentElement)
-    const quadro = criarQuadro(LARGURA_CORTINA, ALTURA_CORTINA)
-    const imgData = ctx.createImageData(quadro.w, quadro.h)
-    if (canvas.width !== quadro.w) canvas.width = quadro.w
-    if (canvas.height !== quadro.h) canvas.height = quadro.h
+    const vw =
+      typeof window !== 'undefined' && window.innerWidth >= 16 ? window.innerWidth : LARGURA_CORTINA * ESCALA_CORTINA
+    const vh =
+      typeof window !== 'undefined' && window.innerHeight >= 16 ? window.innerHeight : ALTURA_CORTINA * ESCALA_CORTINA
+    const w = Math.max(16, Math.ceil(vw / ESCALA_CORTINA))
+    const h = Math.max(16, Math.ceil(vh / ESCALA_CORTINA))
 
-    const inicioMs = performance.now()
+    const quadro = criarQuadro(w, h)
+    const imgData = ctx.createImageData(quadro.w, quadro.h)
+    canvas.width = quadro.w
+    canvas.height = quadro.h
+    canvas.style.width = `${quadro.w * ESCALA_CORTINA}px`
+    canvas.style.height = `${quadro.h * ESCALA_CORTINA}px`
+
+    let inicioMs = 0
     const semente = (sequenciaReplay + 1) * 7919
     let ultimoDesenho = 0
     let rafId = 0
@@ -58,7 +66,8 @@ export function Carregamento({ ativo, sequenciaReplay }: PropsCarregamento) {
     function tique(agora: number) {
       rafId = 0
       if (encerrado) return
-      const decorrido = agora - inicioMs
+      if (inicioMs === 0) inicioMs = agora
+      const decorrido = Math.max(0, agora - inicioMs)
       const p = decorrido / DURACAO_CORTINA_MS
 
       if (document.hidden || p >= 1) {
@@ -75,7 +84,6 @@ export function Carregamento({ ativo, sequenciaReplay }: PropsCarregamento) {
       rafId = requestAnimationFrame(tique)
     }
 
-    // Desenha o primeiro quadro opaco imediatamente para evitar piscar entre o fallback CSS e o canvas.
     pintar(0)
     rafId = requestAnimationFrame(tique)
 
@@ -99,19 +107,5 @@ export function Carregamento({ ativo, sequenciaReplay }: PropsCarregamento) {
     )
   }
 
-  return (
-    <div className="sinapse-boot" aria-hidden="true">
-      <div className="sinapse-boot-centro">
-        <Mascote variante="boot" />
-        <div className="sinapse-boot-barra">
-          {BITS.map((grupo, i) => (
-            <span key={grupo} className="sinapse-boot-bit" style={{ '--i': i } as CSSProperties}>
-              {grupo}
-            </span>
-          ))}
-        </div>
-        <span className="sinapse-boot-texto">{BOOT_TEXTO}</span>
-      </div>
-    </div>
-  )
+  return <>{fallbackBoot ?? null}</>
 }

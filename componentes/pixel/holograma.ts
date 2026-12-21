@@ -1,8 +1,8 @@
 // Renderizador puro 32-bit do holograma ASCII ("DLK") da memória RAM sobre QuadroDual (G26).
 // Sem dependência de DOM ou React: testável direto no Node (tests/pixel.spec.ts).
 
-import { MATRIZ_BAYER_4, desenharLinha, limparQuadro, porPixel, somarBrilho, somarLuz, type QuadroDual } from './buffer'
-import { misturarRgb, sombrearRgb, type PaletaPixel } from './paleta'
+import { bayerPassa, desenharLinha, limparQuadro, porPixel, somarBrilho, somarLuz, type QuadroDual } from './buffer'
+import { criarRampaPixel, type PaletaPixel } from './paleta'
 
 /** Largura lógica do canvas holográfico acima dos 8 chips DIMM (proporção 120:27). */
 export const LARGURA_HOLOGRAMA = 120
@@ -45,14 +45,6 @@ const POSICOES_GLIFO_X: Readonly<Record<LetraHolograma, number>> = {
 const GLIFO_Y = 5
 const EMISSORES_CHIPS = 8
 
-function bayerPassa(x: number, y: number, intensidade: number): boolean {
-  if (intensidade <= 0) return false
-  if (intensidade >= 1) return true
-  const linha = MATRIZ_BAYER_4[((y % 4) + 4) % 4]
-  const limiar = linha ? (linha[((x % 4) + 4) % 4] ?? 0) : 0
-  return intensidade * 16 > limiar
-}
-
 /**
  * Desenha o holograma 32-bit `"DLK"` em `QuadroDual` (`120x27`), com cone projetivo em
  * dithering Bayer 4x4, 8 micro-emissores alinhados aos chips DIMM, colchetes laterais,
@@ -73,10 +65,10 @@ export function desenharHologramaRam(quadro: QuadroDual, paleta: PaletaPixel, es
       : null
 
   const corBase = estado.modo === 'escrita' ? paleta.rosa : paleta.azul
-  const corSecundaria = estado.modo === 'escrita' ? paleta.dourado : paleta.ceu
-  const corClara = misturarRgb(corBase, paleta.estrela, 0.56)
-  const corSombra = misturarRgb(corBase, paleta.fundoAlto, 0.52)
-  const corProfunda = sombrearRgb(corSecundaria, 0.62)
+  const rampa = criarRampaPixel(corBase, paleta, { fundo: paleta.fundoBaixo })
+  const corClara = rampa.claro
+  const corSombra = rampa.sombra
+  const corProfunda = rampa.profunda
 
   const w = quadro.w
   const h = quadro.h

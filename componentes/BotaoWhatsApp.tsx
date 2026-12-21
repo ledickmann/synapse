@@ -2,9 +2,11 @@
 
 import { useEffect, useState, type MouseEvent, type PointerEvent } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
+import { SPRITE_WA_ANTENA } from '@/lib/sprites/whatsapp'
 import { BOTAO_WHATSAPP } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import { emitirFx } from './pixel/fx'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 
 /** Propriedades do botão principal de abertura de conversa no WhatsApp. */
 export type PropsBotaoWhatsApp = {
@@ -12,14 +14,21 @@ export type PropsBotaoWhatsApp = {
   readonly className?: string
   readonly href?: string
   readonly aoMudarAtivo?: (ativo: boolean) => void
+  /** Controla a emissão do PixelFX `selo` (`+WHATSAPP`) no clique; desligue em rotas sem `CamadaFx` (ex.: 404). */
+  readonly emitirSelo?: boolean
 }
 
-/** Ícone pixelado 12x12 do WhatsApp sem literais de cor (usa `currentColor` + classe CSS — G26). */
+/** Ícone pixelado 12x12 do WhatsApp com antena de transmissão 16x10 em tira SVG (B-01=B, G26). */
 function IconeWhatsAppPixel() {
   return (
     <span className="sinapse-wa-icone" aria-hidden="true">
-      <span className="sinapse-wa-onda" />
-      <svg viewBox="0 0 12 12" width={18} height={18} shapeRendering="crispEdges" focusable="false">
+      <PixelSpriteAnimado
+        sprite={SPRITE_WA_ANTENA}
+        escala={2}
+        className="sinapse-wa-antena"
+        classeTira="sinapse-wa-antena-tira"
+      />
+      <svg viewBox="0 0 12 12" width={24} height={24} shapeRendering="crispEdges" aria-hidden="true" focusable="false">
         <rect x={3} y={1} width={6} height={1} fill="currentColor" />
         <rect x={2} y={2} width={8} height={1} fill="currentColor" />
         <rect x={1} y={3} width={10} height={5} fill="currentColor" />
@@ -36,11 +45,18 @@ function IconeWhatsAppPixel() {
 }
 
 /**
- * Botão Farol WhatsApp: no estado ativo (mouse ou foco, preservando X2) acende no verde oficial
- * `--color-sinapse-whatsapp` com texto `--color-sinapse-fundo-baixo` (9,7:1 — G11), pulsa anel e 3 pontos
- * de digitação, carrega ao segurar e dispara PixelFX `selo` (`+WHATSAPP`) no clique sem nunca bloquear a navegação.
+ * Botão Farol WhatsApp (B-01=B Pulso e Antena): no estado ativo (mouse ou foco, preservando X2) acende
+ * no verde oficial `--color-sinapse-whatsapp` com texto `--color-sinapse-fundo-baixo` (9,7:1 — G11),
+ * ergue a antena pixelada com arco sináptico, percorre o potencial de ação na base, pulsa vesículas
+ * e dispara PixelFX `selo` (`+WHATSAPP`) no clique sem bloquear a navegação.
  */
-export function BotaoWhatsApp({ testid, className = '', href = linkWhatsApp(), aoMudarAtivo }: PropsBotaoWhatsApp) {
+export function BotaoWhatsApp({
+  testid,
+  className = '',
+  href = linkWhatsApp(),
+  aoMudarAtivo,
+  emitirSelo = true,
+}: PropsBotaoWhatsApp) {
   const { ativo, props } = useAtivo()
   const { onPointerLeave: sairAtivo, onBlur: desfocarAtivo, ...restoProps } = props
   const [segurando, setSegurando] = useState(false)
@@ -71,6 +87,7 @@ export function BotaoWhatsApp({ testid, className = '', href = linkWhatsApp(), a
 
   const aoClicar = (e: MouseEvent<HTMLAnchorElement>) => {
     setSegurando(false)
+    if (!emitirSelo) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2
     const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2
@@ -97,12 +114,14 @@ export function BotaoWhatsApp({ testid, className = '', href = linkWhatsApp(), a
     >
       <IconeWhatsAppPixel />
       <span className="sinapse-botao-texto">{BOTAO_WHATSAPP}</span>
-      <span className="sinapse-wa-pontos" aria-hidden="true">
+      <span className="sinapse-wa-vesiculas" aria-hidden="true">
         <i />
         <i />
         <i />
       </span>
-      <span className="sinapse-wa-barra" aria-hidden="true" />
+      <span className="sinapse-wa-pulso-trilha" aria-hidden="true">
+        <span className="sinapse-wa-pulso-crista" />
+      </span>
     </a>
   )
 }

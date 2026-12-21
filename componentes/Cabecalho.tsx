@@ -1,8 +1,10 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
 import { NOME_COMPLETO } from '@/lib/marca'
+import { SPRITE_MINI_NEURONIO } from '@/lib/sprites/catalogo'
 import {
   CABECALHO_MENU_ABRIR,
   CABECALHO_MENU_FECHAR,
@@ -12,9 +14,13 @@ import {
   NAV_DESCRICOES,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
-import { PasseioDende } from './mascote/PasseioDende'
+import type { EstadoFioPasseio } from './mascote/PasseioDende'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+
+// Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
+const PasseioDende = dynamic(() => import('./mascote/PasseioDende').then((m) => m.PasseioDende), { ssr: false })
 
 const SECOES_OBSERVADAS = ['topo', 'servicos', 'trabalhos', 'quem', 'perguntas', 'contato'] as const
 const CONSULTA_MOBILE = '(max-width: 767.98px)'
@@ -22,31 +28,31 @@ const CONSULTA_DESKTOP_LARGO = '(min-width: 1024px)'
 const WHATSAPP_HREF = linkWhatsApp()
 
 const PIXEIS_GRADE_3X3: readonly (readonly [number, number])[] = [
-  [1, 1],
-  [4, 1],
-  [7, 1],
-  [1, 4],
-  [4, 4],
-  [7, 4],
-  [1, 7],
-  [4, 7],
-  [7, 7],
+  [2, 2],
+  [5, 2],
+  [8, 2],
+  [2, 5],
+  [5, 5],
+  [8, 5],
+  [2, 8],
+  [5, 8],
+  [8, 8],
 ]
 
 const PIXEIS_FECHAR_X: readonly (readonly [number, number])[] = [
-  [1, 1],
   [2, 2],
   [3, 3],
   [4, 4],
   [5, 5],
   [6, 6],
   [7, 7],
-  [7, 1],
-  [6, 2],
-  [5, 3],
-  [3, 5],
-  [2, 6],
-  [1, 7],
+  [8, 8],
+  [8, 2],
+  [7, 3],
+  [6, 4],
+  [4, 6],
+  [3, 7],
+  [2, 8],
 ]
 
 /** Propriedades do cabeçalho fixo com fio sináptico, scroll-spy, gaveta mobile e Dendê 1:1. */
@@ -96,6 +102,24 @@ function detectarSecaoAtiva(
   return { id: ativa, topo: topoAtiva }
 }
 
+function LinkMarca() {
+  const { ativo, props } = useAtivo()
+  return (
+    <a
+      href="#topo"
+      className="sinapse-marca"
+      aria-label={`${NOME_COMPLETO}, início da página`}
+      data-efeito=""
+      data-ativo={ativo ? 'true' : 'false'}
+      {...props}
+    >
+      <Monograma />
+      <span className="sinapse-marca-nome">{NOME_COMPLETO}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
+    </a>
+  )
+}
+
 function LinkNav({ href, rotulo, atual }: { readonly href: string; readonly rotulo: string; readonly atual: boolean }) {
   const { ativo, props } = useAtivo()
   return (
@@ -107,8 +131,14 @@ function LinkNav({ href, rotulo, atual }: { readonly href: string; readonly rotu
       data-ativo={ativo ? 'true' : 'false'}
       {...props}
     >
-      <span className="sinapse-nav-pixel" aria-hidden="true" />
-      {rotulo}
+      <PixelSpriteAnimado
+        sprite={SPRITE_MINI_NEURONIO}
+        escala={2}
+        className="sinapse-nav-neuronio"
+        classeTira="sinapse-nav-neuronio-tira"
+      />
+      <span>{rotulo}</span>
+      <span className="sinapse-nav-fio" aria-hidden="true" />
     </a>
   )
 }
@@ -138,7 +168,12 @@ function LinkGaveta({
       {...props}
     >
       <span className="sinapse-gaveta-rotulo">
-        <span className="sinapse-nav-pixel" aria-hidden="true" />
+        <PixelSpriteAnimado
+          sprite={SPRITE_MINI_NEURONIO}
+          escala={2}
+          className="sinapse-nav-neuronio"
+          classeTira="sinapse-nav-neuronio-tira"
+        />
         {rotulo}
       </span>
       {descricao && <span className="sinapse-gaveta-desc">{descricao}</span>}
@@ -207,7 +242,7 @@ function BotaoMenuMobile({
       onClick={aoAlternar}
       {...props}
     >
-      <svg viewBox="0 0 9 9" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+      <svg viewBox="0 0 11 11" width={22} height={22} shapeRendering="crispEdges" aria-hidden="true" focusable="false">
         {pixeis.map(([x, y]) => (
           <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="currentColor" />
         ))}
@@ -232,6 +267,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
   const gavetaRef = useRef<HTMLElement>(null)
   const fioProgressoRef = useRef<HTMLDivElement>(null)
   const fioCometaRef = useRef<HTMLSpanElement>(null)
+  const estadoFioRef = useRef<EstadoFioPasseio>({ progresso: 0, cometaX: 0 })
   const movimentoRef = useRef(movimento)
   const aoMudarSecaoRef = useRef(aoMudarSecao)
   const secaoAnteriorRef = useRef('')
@@ -261,10 +297,13 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
       if (movimentoRef.current) {
         const barra = fioProgressoRef.current
         const cometa = fioCometaRef.current
+        const xCometa =
+          progresso > 0.002 ? Math.max(2, Math.min(larguraHeader - 10, Math.round(progresso * larguraHeader) - 3)) : 0
+        estadoFioRef.current.progresso = progresso
+        estadoFioRef.current.cometaX = xCometa
         if (barra) barra.style.transform = `scaleX(${progresso.toFixed(4)})`
         if (cometa) {
           if (progresso > 0.002) {
-            const xCometa = Math.max(0, Math.min(larguraHeader - 6, Math.round(progresso * larguraHeader) - 3))
             cometa.style.opacity = '1'
             cometa.style.transform = `translateX(${xCometa}px)`
           } else {
@@ -352,12 +391,9 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
 
   return (
     <header ref={headerRef} className="sinapse-cabecalho">
-      <a href="#topo" className="sinapse-marca" aria-label={`${NOME_COMPLETO}, início da página`}>
-        <Monograma />
-        <span className="sinapse-marca-nome">{NOME_COMPLETO}</span>
-      </a>
+      <LinkMarca />
 
-      {ehDesktopLargo && <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} />}
+      {ehDesktopLargo && <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} estadoFioRef={estadoFioRef} />}
 
       <nav className="sinapse-nav" aria-label="Seções">
         {NAV.map((item) => (

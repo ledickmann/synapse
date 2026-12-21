@@ -9,14 +9,42 @@ import {
   type EstadoDende,
   type ExpressaoDende,
   type OpcoesDende,
+  type PoseExtraDende,
 } from '../componentes/mascote/dende.ts'
 import {
+  CONTRATOS_CENAS_DENDE,
+  desenharCenaDendeLote3,
+  MICROACOES_POUSO,
+  sortearMicroacaoPouso,
+} from '../componentes/mascote/cenas.ts'
+import { limparRedeDende, notificarReacaoDende, registrarDendeVisivel } from '../componentes/mascote/rede.ts'
+import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
+import {
+  CONTRATOS_ESTADOS_LOTE2,
+  desenharAnimacaoEstado,
+  dividirTrechoAlterado,
+  indiceQuadroEstado,
+} from '../componentes/pixel/estados.ts'
+import {
+  CONTRATOS_PASSAGENS_LOTE4,
+  desenharPassagemLote4,
+  gerarChuvaSinapsesSecao,
+} from '../componentes/pixel/passagens.ts'
+import {
   aleatorioSemente,
+  aplicarContorno1px,
+  bayerPassa,
   criarQuadro,
   descarregarQuadro,
+  descarregarRegiao,
+  desenharAnelElipse,
+  desenharDisco,
   desenharLinha,
+  limiarBayer,
   limparQuadro,
+  limparRegiao,
   MATRIZ_BAYER_4,
+  misturarPixel,
   porPixel,
   somarBrilho,
   somarLuz,
@@ -27,7 +55,12 @@ import {
   DURACAO_CORTINA_MS,
   LARGURA_CORTINA,
 } from '../componentes/pixel/cortina.ts'
-import { criarInstanciaFx, desenharInstanciaFx } from '../componentes/pixel/efeitos.ts'
+import {
+  calcularCaixaSujaFx,
+  criarInstanciaFx,
+  desenharInstanciaFx,
+  unirCaixasSujas,
+} from '../componentes/pixel/efeitos.ts'
 import { ALTURA_FENDA, desenharFendaPrisma, LARGURA_FENDA, type CorFendaPrisma } from '../componentes/pixel/fenda.ts'
 import { assinarFx, emitirFx, type EventoFx } from '../componentes/pixel/fx.ts'
 import {
@@ -37,7 +70,32 @@ import {
   type LetraHolograma,
 } from '../componentes/pixel/holograma.ts'
 import { comporFaiscasNebulosa, gerarNebulosaBase } from '../componentes/pixel/nebulosa.ts'
-import { hexParaRgb, misturarRgb, sombrearRgb, type PaletaPixel, type Rgb } from '../componentes/pixel/paleta.ts'
+import {
+  criarRampaPixel,
+  deslocarTom,
+  escolherDegrauRampa,
+  garantirContrasteMinimo,
+  hexParaRgb,
+  hsvParaRgb,
+  luminanciaRelativa,
+  misturarRgb,
+  razaoContraste,
+  rgbParaHsv,
+  sombrearRgb,
+  type PaletaPixel,
+  type Rgb,
+} from '../componentes/pixel/paleta.ts'
+import { desenharSpriteNoQuadro } from '../componentes/pixel/spriteQuadro.ts'
+import {
+  curvaAcao,
+  easeInOutQuad,
+  easeOutBack,
+  easeOutCubic,
+  janelasDeDuracoes,
+  seg,
+} from '../componentes/pixel/tempo.ts'
+import { CATALOGO_SPRITES } from '../lib/sprites/extras.ts'
+import { compilarSprite } from '../lib/sprites/compilar.ts'
 import {
   ALTURA_OPERADOR,
   desenharAtuacaoOperador,
@@ -307,6 +365,31 @@ test.describe('Renderizador Dendê 32-bit 26x28 (componentes/mascote/dende.ts)',
     }
     expect(coresOpacas.size, 'sombreamento multi-tom 32-bit (>= 7 tons)').toBeGreaterThanOrEqual(7)
     expect(pixelsSelOut, 'anti-aliasing seletivo (sel-out) presente nas diagonais').toBeGreaterThan(4)
+
+    // Todas as 4 poses novas do Lote 3 permanecem estritamente dentro de 26x28 em `col` e geram quadros distintos.
+    const POSES_NOVAS: readonly PoseExtraDende[] = ['padrao', 'espreguicar', 'polir', 'tropeco', 'carimbo']
+    const quadrosPose: Uint8ClampedArray[] = []
+    for (const pose of POSES_NOVAS) {
+      const qPose = criarQuadro(44, 42)
+      limparQuadro(qPose, PALETA_TESTE.fundoBaixo, 0)
+      desenharDende(qPose, ox, oy, opcoesBase({ estado: 'idle', pose, groundShadow: false }))
+      for (let y = 0; y < qPose.h; y++) {
+        for (let x = 0; x < qPose.w; x++) {
+          const a = qPose.col[(y * qPose.w + x) * 4 + 3] ?? 0
+          if (a === 0) continue
+          expect(x >= ox && x < ox + LARGURA_DENDE_32, `pose ${pose} col x=${x} dentro de 26`).toBe(true)
+          expect(y >= oy && y < oy + ALTURA_DENDE_32, `pose ${pose} col y=${y} dentro de 28`).toBe(true)
+        }
+      }
+      const destPose = new Uint8ClampedArray(qPose.col.length)
+      descarregarQuadro(qPose, destPose)
+      quadrosPose.push(destPose)
+    }
+    for (let i = 0; i < quadrosPose.length; i++) {
+      for (let j = i + 1; j < quadrosPose.length; j++) {
+        expect(quadrosPose[i], `poses ${POSES_NOVAS[i]} vs ${POSES_NOVAS[j]}`).not.toEqual(quadrosPose[j])
+      }
+    }
   })
 
   test('suporta wave em 3 quadros, flip no axônio 32-bit e combinações extremas sem erro', () => {
@@ -698,5 +781,935 @@ test.describe('Montador de WhatsApp e categorias de Perguntas (lib/contato.ts e 
     expect(PERGUNTAS.filter((p) => p.categoria === 'atendimento').length).toBe(2)
     expect(PERGUNTAS.filter((p) => p.categoria === 'tecnico').length).toBe(3)
     expect(PERGUNTAS.filter((p) => p.ponteContato === true).length).toBe(3)
+  })
+})
+
+test.describe('Rampas hue-shifted e contraste perceptual (componentes/pixel/paleta.ts)', () => {
+  test('luminanciaRelativa, razaoContraste, HSV round-trip e criarRampaPixel evitam deriva para verde e preservam CR', () => {
+    expect(luminanciaRelativa([0, 0, 0])).toBeCloseTo(0, 5)
+    expect(luminanciaRelativa([255, 255, 255])).toBeCloseTo(1, 5)
+    expect(razaoContraste([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 1)
+
+    for (const cor of [
+      PALETA_TESTE.dourado,
+      PALETA_TESTE.acento,
+      PALETA_TESTE.pessego,
+      PALETA_TESTE.rosa,
+      PALETA_TESTE.azul,
+      PALETA_TESTE.whatsapp,
+    ]) {
+      const hsv = rgbParaHsv(cor)
+      const volta = hsvParaRgb(hsv)
+      expect(Math.abs(volta[0] - cor[0])).toBeLessThanOrEqual(1)
+      expect(Math.abs(volta[1] - cor[1])).toBeLessThanOrEqual(1)
+      expect(Math.abs(volta[2] - cor[2])).toBeLessThanOrEqual(1)
+
+      const rampa = criarRampaPixel(cor, PALETA_TESTE, { fundo: PALETA_TESTE.fundo })
+      expect(razaoContraste(rampa.sombra, PALETA_TESTE.fundo)).toBeGreaterThanOrEqual(2.45)
+      expect(razaoContraste(rampa.profunda, PALETA_TESTE.fundo)).toBeGreaterThanOrEqual(1.75)
+      expect(luminanciaRelativa(rampa.profunda)).toBeLessThanOrEqual(luminanciaRelativa(rampa.sombra) + 0.01)
+      expect(luminanciaRelativa(rampa.sombra)).toBeLessThan(luminanciaRelativa(rampa.base))
+      expect(luminanciaRelativa(rampa.base)).toBeLessThan(luminanciaRelativa(rampa.pico))
+      expect(escolherDegrauRampa(rampa.degraus, 0)).toEqual(rampa.profunda)
+      expect(escolherDegrauRampa(rampa.degraus, 1)).toEqual(PALETA_TESTE.estrela)
+    }
+
+    // Tons quentes sombreados giram para âmbar/vinho (jamais entram na faixa verde 70..160°).
+    for (const quente of [PALETA_TESTE.dourado, PALETA_TESTE.acento, PALETA_TESTE.pessego]) {
+      const sombra = deslocarTom(quente, PALETA_TESTE, -0.5)
+      const [h] = rgbParaHsv(sombra)
+      expect(h < 60 || h > 240, `matiz de sombra quente (${h.toFixed(1)}°) não cruza o verde`).toBe(true)
+    }
+
+    const ajustada = garantirContrasteMinimo(PALETA_TESTE.fundoAlto, PALETA_TESTE.fundoBaixo, 3, PALETA_TESTE.estrela)
+    expect(razaoContraste(ajustada, PALETA_TESTE.fundoBaixo)).toBeGreaterThanOrEqual(2.95)
+  })
+})
+
+test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit-stop real', () => {
+  test('limiarBayer centrado, misturarPixel, pré-multiplicação, dirty-rect, disco e Midpoint elíptico', () => {
+    expect(limiarBayer(0, 0)).toBeCloseTo(0.5 / 16, 6)
+    expect(limiarBayer(-4.3, 12.9)).toBeGreaterThan(0)
+    expect(bayerPassa(0, 0, 0.0001)).toBe(false)
+    expect(bayerPassa(0, 0, 1)).toBe(true)
+
+    const q = criarQuadro(24, 24)
+    const dest = new Uint8ClampedArray(q.col.length)
+    limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+
+    // Porter-Duff source-over jamais rebaixa o alfa de um pixel opaco subjacente.
+    porPixel(q, 5, 5, [200, 100, 50], 255)
+    misturarPixel(q, 5, 5, [20, 40, 220], 128)
+    expect(q.col[(5 * q.w + 5) * 4 + 3]).toBe(255)
+
+    // Pré-multiplicação em 0 < ca < 255 evita vazamento de 100% da cor base quando luz forte incide.
+    porPixel(q, 10, 10, [255, 0, 0], 15)
+    somarLuz(q, 10, 10, [0, 0, 200], 0.8)
+    descarregarQuadro(q, dest)
+    const idxSemi = (10 * q.w + 10) * 4
+    expect(dest[idxSemi]).toBeLessThan(40)
+    expect(dest[idxSemi + 2]).toBeGreaterThan(200)
+
+    // Midpoint elíptico, disco, contorno e limpeza/descarga por região suja.
+    limparRegiao(q, 0, 0, 24, 24)
+    desenharDisco(q, 12, 12, 4, PALETA_TESTE.azul)
+    desenharAnelElipse(q, 12, 12, 9, 5, PALETA_TESTE.dourado, 255, PALETA_TESTE.dourado, 0.4)
+    const masc = new Uint8Array(9)
+    masc[4] = 1
+    aplicarContorno1px(q, masc, 3, 3, 1, 1, () => ({ rgb: PALETA_TESTE.estrela, alfa: 220 }), 4)
+    dest.fill(0)
+    descarregarRegiao(q, dest, 0, 0, 24, 24)
+    expect(contarPixelsVisiveis(dest)).toBeGreaterThan(60)
+  })
+
+  test('curvaAcao, faisca, varredura, dirty-rect de PixelFX, hit-stop congelado do Operador e wave=3 sob flip', () => {
+    expect(curvaAcao(0, { subida: 0.2, pico: 0.3, pausa: 0.4 }).fase).toBe('subida')
+    expect(curvaAcao(0.25, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emPico).toBe(true)
+    expect(curvaAcao(0.35, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emHitStop).toBe(true)
+    expect(curvaAcao(1, { subida: 0.2, pico: 0.3, pausa: 0.4 }).forca).toBe(0)
+    expect(easeOutCubic(1)).toBe(1)
+    expect(easeInOutQuad(0.5)).toBe(0.5)
+    expect(easeOutBack(0.5)).toBeGreaterThan(0.9)
+    expect(seg(0.5, 0.2, 0.8)).toBeCloseTo(0.5, 5)
+
+    // Conversão de durações em ms para janelas normalizadas de curvaAcao (casos assimétricos e degenerados).
+    const janelasAssimetricas = janelasDeDuracoes({ subida: 90, pico: 40, pausa: 60, queda: 230 })
+    expect(janelasAssimetricas.subida).toBeCloseTo(90 / 420, 6)
+    expect(janelasAssimetricas.pico).toBeCloseTo(130 / 420, 6)
+    expect(janelasAssimetricas.pausa).toBeCloseTo(190 / 420, 6)
+    expect(curvaAcao(0.1, janelasAssimetricas).fase).toBe('subida')
+    expect(curvaAcao(110 / 420, janelasAssimetricas).fase).toBe('pico')
+    expect(curvaAcao(160 / 420, janelasAssimetricas).fase).toBe('pausa')
+    expect(curvaAcao(300 / 420, janelasAssimetricas).fase).toBe('queda')
+    expect(curvaAcao(1, janelasAssimetricas).forca).toBe(0)
+
+    expect(janelasDeDuracoes({ subida: 0, pico: 0, pausa: 0, queda: 0 })).toEqual({ subida: 0, pico: 0, pausa: 0 })
+    expect(janelasDeDuracoes({ subida: -10, pico: -5, pausa: Number.NaN, queda: Number.NEGATIVE_INFINITY })).toEqual({
+      subida: 0,
+      pico: 0,
+      pausa: 0,
+    })
+    expect(curvaAcao(1, janelasDeDuracoes({ subida: 0, pico: 0, pausa: 0, queda: 0 })).forca).toBe(0)
+    const janelasMistas = janelasDeDuracoes({
+      subida: Number.NaN,
+      pico: -20,
+      pausa: 50,
+      queda: 50,
+    })
+    expect(janelasMistas).toEqual({ subida: 0, pico: 0, pausa: 0.5 })
+    const janelasInfinito = janelasDeDuracoes({
+      subida: Number.POSITIVE_INFINITY,
+      pico: 25,
+      pausa: 25,
+      queda: 50,
+    })
+    expect(janelasInfinito).toEqual({ subida: 0, pico: 0.25, pausa: 0.5 })
+
+    const novosEventos: readonly EventoFx[] = [
+      { tipo: 'faisca', x: 100, y: 80, cor: 'whatsapp' },
+      { tipo: 'varredura', rect: { left: 40, top: 30, width: 120, height: 60 }, cor: 'azul' },
+    ]
+    for (const ev of novosEventos) {
+      const q = criarQuadro(120, 80)
+      const dest = new Uint8ClampedArray(q.col.length)
+      const inst = criarInstanciaFx(ev, 0, 7)
+      limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+      expect(desenharInstanciaFx(q, inst, inst.duracaoMs * 0.35, 2, PALETA_TESTE)).toBe(true)
+      descarregarQuadro(q, dest)
+      expect(contarPixelsVisiveis(dest), `pixels visíveis em ${ev.tipo}`).toBeGreaterThan(10)
+
+      limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+      expect(desenharInstanciaFx(q, inst, inst.duracaoMs, 2, PALETA_TESTE)).toBe(false)
+      descarregarQuadro(q, dest)
+      expect(contarPixelsVisiveis(dest), `zero pixels no encerramento de ${ev.tipo}`).toBe(0)
+
+      const caixa = calcularCaixaSujaFx(ev, 2, q.w, q.h)
+      expect(caixa).not.toBeNull()
+      expect(unirCaixasSujas(caixa, null)).toEqual(caixa)
+    }
+
+    // Durante o hit-stop (progresso < 90/340), a geometria do arco do Operador permanece congelada mesmo mudando tempoMs.
+    const qA = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
+    const qB = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
+    desenharAtuacaoOperador(qA, PALETA_TESTE, {
+      estagio: 'disparando',
+      progresso: 0.1,
+      tempoMs: 10,
+      servico: 'site',
+      lookX: 1,
+      lookY: 0,
+      movimento: true,
+    })
+    desenharAtuacaoOperador(qB, PALETA_TESTE, {
+      estagio: 'disparando',
+      progresso: 0.1,
+      tempoMs: 65,
+      servico: 'site',
+      lookX: 1,
+      lookY: 0,
+      movimento: true,
+    })
+    expect(qA.col).toEqual(qB.col)
+    expect(qA.lit).toEqual(qB.lit)
+
+    // Dendê wave=3 com flip=true nunca escreve fora de [ox..ox+LARGURA_DENDE_32-1].
+    const qFlip = criarQuadro(LARGURA_DENDE_32 + 4, ALTURA_DENDE_32 + 4)
+    limparQuadro(qFlip, PALETA_TESTE.fundoBaixo, 0)
+    desenharDende(qFlip, 2, 2, {
+      body: PALETA_TESTE.pessego,
+      tip: PALETA_TESTE.whatsapp,
+      core: PALETA_TESTE.whatsapp,
+      fundo: PALETA_TESTE.marrom,
+      estrela: PALETA_TESTE.estrela,
+      wave: 3,
+      flip: true,
+    })
+    // Coluna x=0 (2 px à esquerda de ox=2) deve continuar limpa (zero vazamento em x = ox - 1).
+    for (let y = 0; y < qFlip.h; y++) {
+      expect(qFlip.col[(y * qFlip.w + 0) * 4 + 3]).toBe(0)
+    }
+  })
+})
+
+test.describe('Catálogo declarativo de sprites (lib/sprites/)', () => {
+  test('todos os sprites têm dimensões inteiras consistentes, zero "#" e compilam para paths não vazios', () => {
+    expect(CATALOGO_SPRITES.length).toBeGreaterThanOrEqual(15)
+    for (const sprite of CATALOGO_SPRITES) {
+      expect(Number.isInteger(sprite.largura) && sprite.largura > 0, `${sprite.id}: largura`).toBe(true)
+      expect(Number.isInteger(sprite.altura) && sprite.altura > 0, `${sprite.id}: altura`).toBe(true)
+      expect(sprite.quadros.length, `${sprite.id}: ao menos 1 quadro`).toBeGreaterThan(0)
+      for (const quadro of sprite.quadros) {
+        expect(quadro.length, `${sprite.id}: linhas == altura`).toBe(sprite.altura)
+        for (const linha of quadro) {
+          expect(linha.length, `${sprite.id}: colunas == largura`).toBe(sprite.largura)
+          expect(linha.includes('#'), `${sprite.id}: sem '#' que colida com G26`).toBe(false)
+        }
+      }
+      const compilado = compilarSprite(sprite)
+      expect(compilado[0]?.length ?? 0, `${sprite.id}: camadas compiladas > 0`).toBeGreaterThan(0)
+
+      const q = criarQuadro(sprite.largura, sprite.altura)
+      const dest = new Uint8ClampedArray(q.col.length)
+      limparQuadro(q, PALETA_TESTE.fundoBaixo, 0)
+      desenharSpriteNoQuadro(q, sprite, 0, 0, PALETA_TESTE)
+      descarregarQuadro(q, dest)
+      expect(contarPixelsVisiveis(dest), `${sprite.id}: desenha no QuadroDual`).toBeGreaterThan(0)
+    }
+
+    // Resiliência a entradas degeneradas em desenharSpriteNoQuadro.
+    const primeiro = CATALOGO_SPRITES[0]
+    if (primeiro) {
+      const qDeg = criarQuadro(12, 12)
+      desenharSpriteNoQuadro(qDeg, primeiro, Number.NaN, Number.POSITIVE_INFINITY, PALETA_TESTE, {
+        escala: Number.NaN,
+      })
+    }
+  })
+})
+
+test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
+  test('contratos têm dimensões inteiras, zero vazamento, paleta válida, contraste >= 3:1 e fases determinísticas', () => {
+    expect(CONTRATOS_BOTOES_LOTE1.length).toBe(5)
+
+    for (const contrato of CONTRATOS_BOTOES_LOTE1) {
+      const { sprite, fasesMs, fundo: nomeFundo, coresPermitidas } = contrato
+      expect(Number.isInteger(sprite.largura) && sprite.largura > 0, `${contrato.id}: largura`).toBe(true)
+      expect(Number.isInteger(sprite.altura) && sprite.altura > 0, `${contrato.id}: altura`).toBe(true)
+      expect(sprite.quadros.length, `${contrato.id}: multi-quadro`).toBeGreaterThanOrEqual(3)
+
+      const fundoRgb = PALETA_TESTE[nomeFundo]
+      const permitidas = new Set(coresPermitidas.map((n) => PALETA_TESTE[n].join(',')))
+      permitidas.add(PALETA_TESTE.texto.join(','))
+
+      const margem = 2
+      const indicesVistos = new Set<number>()
+      let melhorContraste = 0
+
+      for (let passo = 0; passo <= 20; passo++) {
+        const p = passo / 20
+        const idx = indiceQuadroBotao(p, fasesMs, sprite.quadros.length)
+        expect(idx).toBeGreaterThanOrEqual(0)
+        expect(idx).toBeLessThan(sprite.quadros.length)
+        indicesVistos.add(idx)
+
+        const q = criarQuadro(sprite.largura + margem * 2, sprite.altura + margem * 2)
+        limparQuadro(q, fundoRgb, 0)
+        desenharAnimacaoBotao(q, contrato, margem, margem, p, PALETA_TESTE)
+
+        const dest = new Uint8ClampedArray(q.col.length)
+        descarregarQuadro(q, dest)
+
+        // Verifica zero vazamento na moldura de 2 px ao redor e aderência estrita à paleta.
+        for (let y = 0; y < q.h; y++) {
+          for (let x = 0; x < q.w; x++) {
+            const i = (y * q.w + x) * 4
+            const a = q.col[i + 3] ?? 0
+            const dentro = x >= margem && x < margem + sprite.largura && y >= margem && y < margem + sprite.altura
+            if (!dentro) {
+              expect(a, `${contrato.id} p=${p} vazou em (${x},${y})`).toBe(0)
+            } else if (a > 0) {
+              const cor: Rgb = [q.col[i] ?? 0, q.col[i + 1] ?? 0, q.col[i + 2] ?? 0]
+              expect(permitidas.has(cor.join(',')), `${contrato.id} cor fora da paleta`).toBe(true)
+              melhorContraste = Math.max(melhorContraste, razaoContraste(cor, fundoRgb))
+            }
+          }
+        }
+      }
+
+      // Garante progressão real entre quadros e contraste WCAG >= 3:1 sobre o fundo da seção.
+      expect(indicesVistos.size, `${contrato.id}: múltiplos quadros ativos`).toBeGreaterThanOrEqual(3)
+      expect(melhorContraste, `${contrato.id}: contraste >= 3:1`).toBeGreaterThanOrEqual(3)
+
+      // Determinismo exato no pico (mesmo buffer em duas execuções).
+      const q1 = criarQuadro(sprite.largura, sprite.altura)
+      const q2 = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoBotao(q1, contrato, 0, 0, 0.35, PALETA_TESTE)
+      desenharAnimacaoBotao(q2, contrato, 0, 0, 0.35, PALETA_TESTE)
+      expect(q1.col).toEqual(q2.col)
+      expect(q1.lit).toEqual(q2.lit)
+
+      // Resiliência a entradas degeneradas (NaN, Infinity, negativas e > 1).
+      const qDeg = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoBotao(qDeg, contrato, Number.NaN, 0, 0.5, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, Number.POSITIVE_INFINITY, 0.5, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, 0, Number.NaN, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, 0, -5, PALETA_TESTE)
+      desenharAnimacaoBotao(qDeg, contrato, 0, 0, 99, PALETA_TESTE)
+      expect(indiceQuadroBotao(Number.NaN, fasesMs, 0)).toBe(0)
+      expect(indiceQuadroBotao(0.5, fasesMs, Number.NaN)).toBe(0)
+    }
+  })
+
+  test('X4: animações de botões e CTAs ficam totalmente paradas em movimento reduzido e pausa manual', async ({
+    browser,
+  }) => {
+    const seletoresLote1 = [
+      '.sinapse-wa-antena-tira',
+      '.sinapse-wa-pulso-crista',
+      '.sinapse-wa-vesiculas i',
+      '.sinapse-led-smd-tira',
+      '.sinapse-pausa-metamorfose-tira',
+      '.sinapse-nav-neuronio-tira',
+      '.sinapse-rodape-topo-tira',
+      '.sinapse-rodape-replay-tira',
+      '.sinapse-saida-janela-tira',
+    ].join(', ')
+
+    // 1. Movimento reduzido do sistema: mesmo com hover/foco nos botões, zero animações CSS ativas.
+    const ctxReduzido = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const paginaReduzida = await ctxReduzido.newPage()
+    await paginaReduzida.goto('/', { waitUntil: 'networkidle' })
+    await paginaReduzida.locator('[data-testid="whatsapp-hero"]').hover()
+    await paginaReduzida.locator('.sinapse-nav-link').first().hover()
+    const animacoesReduzido = await paginaReduzida.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote1)
+    expect(animacoesReduzido).toBe(0)
+    await ctxReduzido.close()
+
+    // 2. Pausa manual no modo normal: clicar em "Pausar animações" congela todas as tiras imediatamente.
+    const ctxNormal = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'no-preference',
+    })
+    const paginaNormal = await ctxNormal.newPage()
+    await paginaNormal.goto('/', { waitUntil: 'networkidle' })
+    const botaoPausa = paginaNormal.locator('[data-testid="pausar-animacoes"]')
+    await botaoPausa.click()
+    await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
+    await paginaNormal.locator('[data-testid="whatsapp-hero"]').hover()
+    await paginaNormal.locator('.sinapse-nav-link').first().hover()
+    const animacoesPausado = await paginaNormal.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote1)
+    expect(animacoesPausado).toBe(0)
+    await ctxNormal.close()
+  })
+})
+
+test.describe('Animações de estados sem retorno do Lote 2 (E-01 a E-07)', () => {
+  test('contratos de estados têm dimensões inteiras, zero vazamento, paleta válida, contraste >= 3:1 e laço coerente', () => {
+    expect(CONTRATOS_ESTADOS_LOTE2.length).toBe(4)
+
+    for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
+      const { sprite, fasesMs, fundo: nomeFundo, coresPermitidas, loop } = contrato
+      expect(Number.isInteger(sprite.largura) && sprite.largura > 0, `${contrato.id}: largura`).toBe(true)
+      expect(Number.isInteger(sprite.altura) && sprite.altura > 0, `${contrato.id}: altura`).toBe(true)
+
+      const fundoRgb = PALETA_TESTE[nomeFundo]
+      const permitidas = new Set(coresPermitidas.map((n) => PALETA_TESTE[n].join(',')))
+      permitidas.add(PALETA_TESTE.texto.join(','))
+
+      const margem = 2
+      const indicesVistos = new Set<number>()
+      let melhorContraste = 0
+
+      for (let passo = 0; passo <= 20; passo++) {
+        const p = passo / 20
+        const idx = indiceQuadroEstado(p, fasesMs, sprite.quadros.length, loop)
+        expect(idx).toBeGreaterThanOrEqual(0)
+        expect(idx).toBeLessThan(sprite.quadros.length)
+        indicesVistos.add(idx)
+
+        const q = criarQuadro(sprite.largura + margem * 2, sprite.altura + margem * 2)
+        limparQuadro(q, fundoRgb, 0)
+        desenharAnimacaoEstado(q, contrato, margem, margem, p, PALETA_TESTE)
+
+        for (let y = 0; y < q.h; y++) {
+          for (let x = 0; x < q.w; x++) {
+            const i = (y * q.w + x) * 4
+            const a = q.col[i + 3] ?? 0
+            const dentro = x >= margem && x < margem + sprite.largura && y >= margem && y < margem + sprite.altura
+            if (!dentro) {
+              expect(a, `${contrato.id} p=${p} vazou em (${x},${y})`).toBe(0)
+            } else if (a > 0) {
+              const cor: Rgb = [q.col[i] ?? 0, q.col[i + 1] ?? 0, q.col[i + 2] ?? 0]
+              expect(permitidas.has(cor.join(',')), `${contrato.id} cor fora da paleta`).toBe(true)
+              melhorContraste = Math.max(melhorContraste, razaoContraste(cor, fundoRgb))
+            }
+          }
+        }
+      }
+
+      if (loop === 'estatico') {
+        expect(indicesVistos.size, `${contrato.id}: estático`).toBe(1)
+      } else {
+        expect(indicesVistos.size, `${contrato.id}: múltiplos quadros`).toBeGreaterThanOrEqual(3)
+      }
+      if (loop === 'ciclico') {
+        expect(indiceQuadroEstado(0, fasesMs, sprite.quadros.length, loop)).toBe(
+          indiceQuadroEstado(1, fasesMs, sprite.quadros.length, loop),
+        )
+      }
+      expect(melhorContraste, `${contrato.id}: contraste >= 3:1`).toBeGreaterThanOrEqual(3)
+
+      // Determinismo e tolerância a entradas degeneradas.
+      const q1 = criarQuadro(sprite.largura, sprite.altura)
+      const q2 = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoEstado(q1, contrato, 0, 0, 0.35, PALETA_TESTE)
+      desenharAnimacaoEstado(q2, contrato, 0, 0, 0.35, PALETA_TESTE)
+      expect(q1.col).toEqual(q2.col)
+
+      const qDeg = criarQuadro(sprite.largura, sprite.altura)
+      desenharAnimacaoEstado(qDeg, contrato, Number.NaN, 0, 0.5, PALETA_TESTE)
+      desenharAnimacaoEstado(qDeg, contrato, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
+      expect(indiceQuadroEstado(Number.NaN, fasesMs, 0, loop)).toBe(0)
+    }
+
+    // Prefixo comum de redigitação LCD (E-04=A) nunca fatia no meio de uma palavra.
+    const corte = dividirTrechoAlterado(
+      'Oi Lucas, vi seu site e quero conversar sobre um site novo.',
+      'Oi Lucas, vi seu site e quero conversar sobre um sistema sob medida.',
+    )
+    expect(corte.prefixo).toBe('Oi Lucas, vi seu site e quero conversar sobre um ')
+    expect(corte.alterado).toBe('sistema sob medida.')
+    expect(dividirTrechoAlterado('mesmo', 'mesmo')).toEqual({ prefixo: 'mesmo', alterado: '' })
+  })
+
+  test('X4: animações do Lote 2 (home e página 404) congelam sob movimento reduzido e pausa manual, e <details> funciona sem JS', async ({
+    browser,
+  }) => {
+    const seletoresLote2 = [
+      '.sinapse-copiar-ok-tira',
+      '.sinapse-copiar-erro-tira',
+      '.sinapse-copiar-scan',
+      '.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta',
+      '.sinapse-rede-chuvisco',
+      '.sinapse-rede-restaurar',
+      '.sinapse-404-tira',
+    ].join(', ')
+
+    // 1. Página 404 em movimento reduzido: tira 48x24 congelada (getAnimations() vazio) e Zero Mixels.
+    const ctx404 = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+    const pagina404 = await ctx404.newPage()
+    await pagina404.goto('/nao-existe', { waitUntil: 'networkidle' })
+    const anim404 = await pagina404.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote2)
+    expect(anim404).toBe(0)
+    await ctx404.close()
+
+    // 2. Home em pausa manual: filtrar Perguntas e trocar chip do Montador gera 0 animações CSS e 0 camada digitando.
+    const ctxHome = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' })
+    const paginaHome = await ctxHome.newPage()
+    await paginaHome.goto('/', { waitUntil: 'networkidle' })
+    const botaoPausa = paginaHome.locator('[data-testid="pausar-animacoes"]')
+    await botaoPausa.click()
+    await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
+    await paginaHome.locator('.sinapse-perguntas-filtro[data-categoria="comecar"]').click()
+    await paginaHome.locator('.sinapse-montador-chip[data-grupo="assunto"][data-valor="sistema"]').click()
+    const estadoPausado = await paginaHome.evaluate(
+      (sel) => ({
+        anims: Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0),
+        camadasDigitacao: document.querySelectorAll('.sinapse-montador-camada').length,
+      }),
+      seletoresLote2,
+    )
+    expect(estadoPausado.anims).toBe(0)
+    expect(estadoPausado.camadasDigitacao).toBe(0)
+    await ctxHome.close()
+
+    // 3. Fechamento e abertura de <details> (E-03=A) funcionam sem JavaScript.
+    const ctxSemJs = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })
+    const paginaSemJs = await ctxSemJs.newPage()
+    await paginaSemJs.goto('/', { waitUntil: 'domcontentloaded' })
+    const primeiraPergunta = paginaSemJs.locator('.sinapse-pergunta').first()
+    await primeiraPergunta.locator('summary').click()
+    await expect(primeiraPergunta).toHaveAttribute('open', '')
+    await primeiraPergunta.locator('summary').click()
+    await expect(primeiraPergunta).not.toHaveAttribute('open', '')
+    await ctxSemJs.close()
+  })
+})
+
+test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
+  test('contratos D-01..D-04 têm dimensões inteiras, 0 vazamento em col, determinismo, fechamento de laço e toleram degeneradas', () => {
+    const margem = 8
+    for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
+      const { id, largura, altura, loop, fps, fasesMs } = contrato
+      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
+      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
+      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
+      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
+
+      // Sem vazamento fora da caixa lógica em `col` ao longo de p em 0..1 (passos de 0,1).
+      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
+      let vazamento: string | null = null
+      for (let k = 0; k <= 10 && vazamento === null; k++) {
+        const p = k / 10
+        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
+        desenharCenaDendeLote3(id, qMaior, margem, margem, p, PALETA_TESTE)
+        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
+          const foraY = y < margem || y >= margem + altura
+          for (let x = 0; x < qMaior.w; x++) {
+            const foraX = x < margem || x >= margem + largura
+            if (!foraX && !foraY) continue
+            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
+            if (a !== 0) {
+              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p} a=${a}`
+              break
+            }
+          }
+        }
+      }
+      expect(vazamento, `${id} sem vazamento col`).toBeNull()
+
+      // Fechamento de laço (ciclico: p=0 == p=1; one-shot: p=1 == p=1.1) e determinismo.
+      const q0 = criarQuadro(largura, altura)
+      const q1 = criarQuadro(largura, altura)
+      const q1b = criarQuadro(largura, altura)
+      const qPicoA = criarQuadro(largura, altura)
+      const qPicoB = criarQuadro(largura, altura)
+      limparQuadro(q0, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qPicoA, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qPicoB, PALETA_TESTE.fundoBaixo, 0)
+      desenharCenaDendeLote3(id, q0, 0, 0, 0, PALETA_TESTE)
+      desenharCenaDendeLote3(id, q1, 0, 0, 1, PALETA_TESTE)
+      desenharCenaDendeLote3(id, q1b, 0, 0, 1.1, PALETA_TESTE)
+      desenharCenaDendeLote3(id, qPicoA, 0, 0, 0.38, PALETA_TESTE)
+      desenharCenaDendeLote3(id, qPicoB, 0, 0, 0.38, PALETA_TESTE)
+
+      expect(qPicoA.col, `${id} determinismo col`).toEqual(qPicoB.col)
+      expect(qPicoA.lit, `${id} determinismo lit`).toEqual(qPicoB.lit)
+      expect(contarPixelsVisiveis(qPicoA.col), `${id} pixels visíveis no pico`).toBeGreaterThan(180)
+      if (loop === 'ciclico') {
+        expect(q0.col, `${id} cíclico fecha col`).toEqual(q1.col)
+        expect(q0.lit, `${id} cíclico fecha lit`).toEqual(q1.lit)
+      } else {
+        expect(q1.col, `${id} one-shot assenta col`).toEqual(q1b.col)
+        expect(q1.lit, `${id} one-shot assenta lit`).toEqual(q1b.lit)
+      }
+
+      // Entradas degeneradas não lançam erro.
+      const qDeg = criarQuadro(largura, altura)
+      desenharCenaDendeLote3(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE)
+      desenharCenaDendeLote3(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
+    }
+  })
+
+  test('sortearMicroacaoPouso (D-03=A) é determinístico, cobre as 4 microações e nunca repete em seguida', () => {
+    expect(sortearMicroacaoPouso(0)).toBeNull()
+    expect(sortearMicroacaoPouso(-2)).toBeNull()
+    expect(sortearMicroacaoPouso(Number.NaN)).toBeNull()
+    expect(sortearMicroacaoPouso(1)).toBeNull()
+    expect(sortearMicroacaoPouso(3)).toBeNull()
+
+    const vistas = new Set<string>()
+    let anterior: string | null = null
+    for (let ciclo = 2; ciclo <= 60; ciclo += 2) {
+      const a = sortearMicroacaoPouso(ciclo, 1337)
+      const b = sortearMicroacaoPouso(ciclo, 1337)
+      expect(a).toBe(b)
+      expect(a).not.toBeNull()
+      expect(a, `não repetir no ciclo ${ciclo}`).not.toBe(anterior)
+      if (a !== null) vistas.add(a)
+      anterior = a
+    }
+    expect(vistas.size).toBe(MICROACOES_POUSO.length)
+  })
+
+  test('Rede de Dendês (D-01=A) aciona apenas o próximo mascote visível mais próximo e limpa no StrictMode', () => {
+    limparRedeDende()
+    const recebidos: Array<{ readonly alvo: string; readonly dx: number; readonly dy: number }> = []
+    const limparPouso = registrarDendeVisivel(
+      'pouso',
+      () => ({ x: 100, y: 200 }),
+      () => recebidos.push({ alvo: 'pouso', dx: 0, dy: 0 }),
+    )
+    const limparPasseio = registrarDendeVisivel(
+      'passeio',
+      () => ({ x: 260, y: 40 }),
+      (eco) => recebidos.push({ alvo: 'passeio', dx: eco.direcaoX, dy: eco.direcaoY }),
+    )
+    const limparAceno = registrarDendeVisivel(
+      'aceno',
+      () => ({ x: 900, y: 2200 }),
+      (eco) => recebidos.push({ alvo: 'aceno', dx: eco.direcaoX, dy: eco.direcaoY }),
+    )
+
+    const escolhido = notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 500)
+    expect(escolhido).toBe('passeio')
+    expect(recebidos).toEqual([{ alvo: 'passeio', dx: -1, dy: 1 }])
+
+    // Entradas degeneradas retornam null sem quebrar.
+    expect(notificarReacaoDende({ origemId: 'pouso', x: Number.NaN, y: 200, cor: 'acento' }, 600)).toBeNull()
+
+    limparPouso()
+    limparPasseio()
+    limparAceno()
+    expect(notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 700)).toBeNull()
+  })
+
+  test('X4: mascotes do Lote 3 congelam com hash de pixels idêntico sob movimento reduzido e pausa manual', async ({
+    browser,
+  }) => {
+    const lerHashesMascotes = () =>
+      Array.from(document.querySelectorAll<HTMLCanvasElement>('canvas[data-mascote]')).map((c) => {
+        const ctx = c.getContext('2d')
+        if (!ctx || c.width === 0 || c.height === 0) return 'vazio'
+        const d = ctx.getImageData(0, 0, c.width, c.height).data
+        let h = 2166136261
+        for (let i = 0; i < d.length; i++) {
+          h = Math.imul(h ^ (d[i] ?? 0), 16777619) >>> 0
+        }
+        return `${c.width}x${c.height}:${h.toString(16)}`
+      })
+
+    // 1. Movimento reduzido nativo (`reducedMotion: 'reduce'`).
+    const ctxRed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const pRed = await ctxRed.newPage()
+    await pRed.goto('/', { waitUntil: 'networkidle' })
+    const h1 = await pRed.evaluate(lerHashesMascotes)
+    expect(h1.length).toBeGreaterThanOrEqual(2)
+    await expect.poll(async () => pRed.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] }).toEqual(h1)
+    await ctxRed.close()
+
+    // 2. Pausa manual via botão "Pausar animações".
+    const ctxPausa = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'no-preference',
+    })
+    const pPausa = await ctxPausa.newPage()
+    await pPausa.goto('/', { waitUntil: 'networkidle' })
+    await pPausa.locator('[data-testid="pausar-animacoes"]').click()
+    await expect(pPausa.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
+    const h2 = await pPausa.evaluate(lerHashesMascotes)
+    await expect
+      .poll(async () => pPausa.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] })
+      .toEqual(h2)
+    await ctxPausa.close()
+  })
+})
+
+test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
+  test('contratos P-01..P-04 têm dimensões inteiras, 0 vazamento em col, determinismo, assento one-shot e toleram degeneradas', () => {
+    const margem = 6
+    for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
+      const { id, largura, altura, fps, fasesMs } = contrato
+      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
+      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
+      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
+      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
+
+      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
+      let vazamento: string | null = null
+      for (let k = 0; k <= 10 && vazamento === null; k++) {
+        const p = k / 10
+        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
+        desenharPassagemLote4(id, qMaior, margem, margem, p, PALETA_TESTE, 1337)
+        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
+          const foraY = y < margem || y >= margem + altura
+          for (let x = 0; x < qMaior.w; x++) {
+            const foraX = x < margem || x >= margem + largura
+            if (!foraX && !foraY) continue
+            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
+            if (a !== 0) {
+              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p}`
+              break
+            }
+          }
+        }
+      }
+      expect(vazamento, `${id} sem vazamento col`).toBeNull()
+
+      const q1 = criarQuadro(largura, altura)
+      const q1b = criarQuadro(largura, altura)
+      const qA = criarQuadro(largura, altura)
+      const qB = criarQuadro(largura, altura)
+      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qA, PALETA_TESTE.fundoBaixo, 0)
+      limparQuadro(qB, PALETA_TESTE.fundoBaixo, 0)
+      desenharPassagemLote4(id, q1, 0, 0, 1, PALETA_TESTE, 42)
+      desenharPassagemLote4(id, q1b, 0, 0, 1.1, PALETA_TESTE, 42)
+      desenharPassagemLote4(id, qA, 0, 0, 0.4, PALETA_TESTE, 42)
+      desenharPassagemLote4(id, qB, 0, 0, 0.4, PALETA_TESTE, 42)
+
+      expect(qA.col, `${id} determinismo col`).toEqual(qB.col)
+      expect(qA.lit, `${id} determinismo lit`).toEqual(qB.lit)
+      expect(q1.col, `${id} assento one-shot col`).toEqual(q1b.col)
+      expect(q1.lit, `${id} assento one-shot lit`).toEqual(q1b.lit)
+      expect(contarPixelsVisiveis(qA.col), `${id} pixels visíveis`).toBeGreaterThan(80)
+
+      const qDeg = criarQuadro(largura, altura)
+      desenharPassagemLote4(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE, Number.NaN)
+      desenharPassagemLote4(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE, 42)
+    }
+  })
+
+  test('gerarChuvaSinapsesSecao (P-04=A) é determinístico, fica na faixa do céu e diferencia seções', () => {
+    expect(gerarChuvaSinapsesSecao(0, 0, 'servicos', PALETA_TESTE)).toEqual([])
+    expect(gerarChuvaSinapsesSecao(Number.NaN, 50, 'servicos', PALETA_TESTE)).toEqual([])
+
+    const a1 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
+    const a2 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
+    const b1 = gerarChuvaSinapsesSecao(144, 90, 'quem', PALETA_TESTE)
+    expect(a1).toEqual(a2)
+    expect(a1.length).toBe(10)
+    expect(a1).not.toEqual(b1)
+    for (const f of a1) {
+      expect(f.c >= 1 && f.c < 143).toBe(true)
+      expect(f.l >= 1 && f.l < Math.floor(90 * 0.64)).toBe(true)
+      expect(f.vida > 0 && f.vida <= 1).toBe(true)
+    }
+  })
+
+  test('X4: passagens do Lote 4 (P-01..P-03) congelam sem animações CSS e mantêm títulos gigantes 100% visíveis', async ({
+    browser,
+  }) => {
+    const seletoresLote4 = [
+      '.sinapse-dither-pulso',
+      '.sinapse-crista-brasas',
+      '.sinapse-rodape-placa-chao',
+      '.sinapse-titulo-pcb',
+    ].join(', ')
+
+    // 1. Movimento reduzido nativo.
+    const ctxRed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const pRed = await ctxRed.newPage()
+    await pRed.goto('/', { waitUntil: 'networkidle' })
+    await pRed.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const red = await pRed.evaluate((sel) => {
+      const anims = Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+      const titulos = ['#sinapse-trabalhos-titulo', '#sinapse-sobre-titulo', '#sinapse-contato-titulo'].map((id) => {
+        const el = document.querySelector(id)
+        return el ? Number.parseFloat(getComputedStyle(el).opacity) : 0
+      })
+      return { anims, titulos }
+    }, seletoresLote4)
+    expect(red.anims).toBe(0)
+    expect(red.titulos.every((op) => op >= 0.99)).toBe(true)
+    await ctxRed.close()
+
+    // 2. Pausa manual.
+    const ctxPausa = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: 'no-preference',
+    })
+    const pPausa = await ctxPausa.newPage()
+    await pPausa.goto('/', { waitUntil: 'networkidle' })
+    await pPausa.locator('[data-testid="pausar-animacoes"]').click()
+    await expect(pPausa.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
+    await pPausa.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const animsPausa = await pPausa.evaluate((sel) => {
+      return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
+    }, seletoresLote4)
+    expect(animsPausa).toBe(0)
+    await ctxPausa.close()
+  })
+})
+
+test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, R-04 marquee)', () => {
+  test('R-01=A (feixe perimetral) e R-03=A (varredura cabeçote fino) preservam o centro limpo, respeitam caixa suja e encerram em p=1', () => {
+    const eventoFeixe: EventoFx = { tipo: 'feixe', rect: { left: 40, top: 30, width: 120, height: 80 }, cor: 'acento' }
+    const instFeixe = criarInstanciaFx(eventoFeixe, 0, 11)
+    const sujaFeixe = calcularCaixaSujaFx(eventoFeixe, 2, 160, 120)
+    expect(sujaFeixe).not.toBeNull()
+
+    const qFeixe = criarQuadro(160, 120)
+    limparQuadro(qFeixe, PALETA_TESTE.fundoBaixo, 0)
+    expect(desenharInstanciaFx(qFeixe, instFeixe, instFeixe.duracaoMs * 0.45, 2, PALETA_TESTE)).toBe(true)
+
+    // Miolo do retângulo de feixe (`x0+4..x1-4`, `y0+4..y1-4`) fica 100% desobstruído para o conteúdo aberto.
+    let pixelsMioloFeixe = 0
+    for (let y = 19; y <= 51; y++) {
+      for (let x = 24; x <= 75; x++) {
+        if ((qFeixe.col[(y * qFeixe.w + x) * 4 + 3] ?? 0) > 0) pixelsMioloFeixe += 1
+      }
+    }
+    expect(pixelsMioloFeixe, 'feixe perimetral não cobre o conteúdo central').toBe(0)
+
+    // Todo pixel pintado em `col` e `lit` de `feixe` cabe na caixa suja (zero vazamento).
+    let vazamentoFeixe: string | null = null
+    if (sujaFeixe) {
+      for (let y = 0; y < qFeixe.h && vazamentoFeixe === null; y++) {
+        for (let x = 0; x < qFeixe.w; x++) {
+          const fora =
+            x < sujaFeixe.x || x >= sujaFeixe.x + sujaFeixe.w || y < sujaFeixe.y || y >= sujaFeixe.y + sujaFeixe.h
+          if (!fora) continue
+          const idx = (y * qFeixe.w + x) * 4
+          if (
+            (qFeixe.col[idx + 3] ?? 0) > 0 ||
+            (qFeixe.lit[idx] ?? 0) + (qFeixe.lit[idx + 1] ?? 0) + (qFeixe.lit[idx + 2] ?? 0) > 0
+          ) {
+            vazamentoFeixe = `feixe vazou em (${x},${y})`
+            break
+          }
+        }
+      }
+    }
+    expect(vazamentoFeixe).toBeNull()
+    expect(desenharInstanciaFx(qFeixe, instFeixe, instFeixe.duracaoMs + 10, 2, PALETA_TESTE)).toBe(false)
+
+    // R-03=A: varredura cabeçote fino mantém miolo mais leve que bordas e respeita caixa suja.
+    const eventoVar: EventoFx = { tipo: 'varredura', rect: { left: 40, top: 30, width: 120, height: 60 }, cor: 'azul' }
+    const instVar = criarInstanciaFx(eventoVar, 0, 12)
+    const sujaVar = calcularCaixaSujaFx(eventoVar, 2, 160, 120)
+    expect(sujaVar).not.toBeNull()
+
+    const qVar = criarQuadro(160, 120)
+    limparQuadro(qVar, PALETA_TESTE.fundoBaixo, 0)
+    expect(desenharInstanciaFx(qVar, instVar, instVar.duracaoMs * 0.4, 2, PALETA_TESTE)).toBe(true)
+
+    let pixelsBorda = 0
+    let pixelsCentro = 0
+    for (let x = 20; x < 80; x++) {
+      for (let y = 15; y < 45; y++) {
+        const opaco = (qVar.col[(y * qVar.w + x) * 4 + 3] ?? 0) > 0
+        if (!opaco) continue
+        if (y <= 17 || y >= 42) pixelsBorda += 1
+        else pixelsCentro += 1
+      }
+    }
+    expect(pixelsBorda, 'bordas do cabeçote fino acesas').toBeGreaterThan(10)
+    // Densidade por linha no miolo (24 linhas) deve ser bem menor que nas bordas (6 linhas).
+    expect(pixelsCentro / 24, 'miolo mais leve que as bordas').toBeLessThan(pixelsBorda / 6)
+
+    let vazamentoVar: string | null = null
+    if (sujaVar) {
+      for (let y = 0; y < qVar.h && vazamentoVar === null; y++) {
+        for (let x = 0; x < qVar.w; x++) {
+          const fora = x < sujaVar.x || x >= sujaVar.x + sujaVar.w || y < sujaVar.y || y >= sujaVar.y + sujaVar.h
+          if (!fora) continue
+          const idx = (y * qVar.w + x) * 4
+          if (
+            (qVar.col[idx + 3] ?? 0) > 0 ||
+            (qVar.lit[idx] ?? 0) + (qVar.lit[idx + 1] ?? 0) + (qVar.lit[idx + 2] ?? 0) > 0
+          ) {
+            vazamentoVar = `varredura vazou em (${x},${y})`
+            break
+          }
+        }
+      }
+    }
+    expect(vazamentoVar).toBeNull()
+    expect(desenharInstanciaFx(qVar, instVar, instVar.duracaoMs + 10, 2, PALETA_TESTE)).toBe(false)
+  })
+
+  test('R-02=A (Lâmina Facetada) é determinística, usa contraste de borda + cantoneiras e tolera entradas degeneradas', () => {
+    const qA = criarQuadro(LARGURA_FENDA, ALTURA_FENDA)
+    const qB = criarQuadro(LARGURA_FENDA, ALTURA_FENDA)
+    desenharFendaPrisma(qA, PALETA_TESTE, {
+      cor: 'azul',
+      progressoX: 0.5,
+      progressoY: 0.5,
+      intensidade: 1,
+      tempoMs: 180,
+    })
+    desenharFendaPrisma(qB, PALETA_TESTE, {
+      cor: 'azul',
+      progressoX: 0.5,
+      progressoY: 0.5,
+      intensidade: 1,
+      tempoMs: 180,
+    })
+    expect(qA.col).toEqual(qB.col)
+    expect(qA.lit).toEqual(qB.lit)
+
+    // Cantoneira superior esquerda (2,2) deve estar acesa no pico para garantir leitura no foco por teclado.
+    expect(qA.col[(2 * LARGURA_FENDA + 2) * 4 + 3]).toBeGreaterThan(150)
+
+    // Entradas degeneradas (NaN / quadro pequeno) não quebram.
+    const qPeq = criarQuadro(4, 4)
+    desenharFendaPrisma(qPeq, PALETA_TESTE, {
+      cor: 'dourado',
+      progressoX: Number.NaN,
+      progressoY: Number.POSITIVE_INFINITY,
+      intensidade: Number.NaN,
+      tempoMs: Number.NaN,
+    })
+    expect(contarPixelsVisiveis(qPeq.col)).toBe(0)
+  })
+
+  test('X4: Marquee (R-04=0 preservado por TBT) e Fenda de Prisma (R-02=A) congelam em movimento reduzido e pausa manual', async ({
+    browser,
+  }) => {
+    const verificarCongelamento = async (modo: 'reduzido' | 'pausa') => {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: modo === 'reduzido' ? 'reduce' : 'no-preference',
+      })
+      const page = await ctx.newPage()
+      await page.goto('/', { waitUntil: 'networkidle' })
+      if (modo === 'pausa') {
+        await page.locator('[data-testid="pausar-animacoes"]').click()
+        await expect(page.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
+      }
+
+      const animsMarquee = await page.evaluate(() => {
+        const trilho = document.querySelector('.sinapse-marquee-trilho')
+        const animsTrilho = trilho ? trilho.getAnimations().length : 0
+        const animsSeparadores = Array.from(document.querySelectorAll('.sinapse-papel')).reduce((acc, el) => {
+          return acc + el.getAnimations({ subtree: false }).length
+        }, 0)
+        return { animsTrilho, animsSeparadores }
+      })
+      expect(animsMarquee.animsTrilho, `trilho marquee congelado (${modo})`).toBe(0)
+      expect(animsMarquee.animsSeparadores, `separadores marquee congelados (${modo})`).toBe(0)
+
+      // Foca primeiro cartão de Trabalhos e confirma que o canvas da Fenda permanece zerado/estático.
+      const card = page.locator('#trabalhos .sinapse-trabalho-principal').first()
+      await card.focus()
+      const lerSomaFenda = () =>
+        page.evaluate(() => {
+          const canvas = document.querySelector('#trabalhos canvas.sinapse-trabalho-fenda') as HTMLCanvasElement | null
+          if (!canvas) return -1
+          const ctx2d = canvas.getContext('2d')
+          if (!ctx2d) return -1
+          const dados = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data
+          let soma = 0
+          for (let i = 3; i < dados.length; i += 4) soma += dados[i] ?? 0
+          return soma
+        })
+      const somaAntes = await lerSomaFenda()
+      expect(somaAntes, `fenda limpa (${modo})`).toBe(0)
+      await expect.poll(lerSomaFenda, { timeout: 600 }).toBe(somaAntes)
+      await ctx.close()
+    }
+
+    await verificarCongelamento('reduzido')
+    await verificarCongelamento('pausa')
   })
 })

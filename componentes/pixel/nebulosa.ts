@@ -1,7 +1,7 @@
 // Renderização pura 32-bit da nebulosa de Carina e das sinapses em anel sobre QuadroDual.
 // Separada de Fundo.tsx para manter o componente enxuto e viabilizar testes unitários no Node (G26).
 
-import { criarQuadro, descarregarQuadro, MATRIZ_BAYER_4, porPixel, somarBrilho, somarLuz } from './buffer'
+import { criarQuadro, descarregarQuadro, limiarBayer, porPixel, somarBrilho, somarLuz } from './buffer'
 import { misturarRgb, type PaletaPixel, type Rgb } from './paleta'
 
 /** Faísca sináptica ativa sobre o fundo 32-bit, com vida normalizada em `(0..1]`. */
@@ -34,12 +34,6 @@ function suave(c: number, l: number, escala: number, semente: number): number {
   const cc = ruido(x0, y0 + 1, semente)
   const d = ruido(x0 + 1, y0 + 1, semente)
   return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v
-}
-
-function limiarBayer(x: number, y: number): number {
-  const linha = MATRIZ_BAYER_4[y & 3]
-  const celula = linha ? (linha[x & 3] ?? 0) : 0
-  return celula / 16
 }
 
 /**
@@ -149,23 +143,15 @@ export function gerarNebulosaBase(colunas: number, linhas: number, paleta: Palet
 
         porPixel(quadro, c, l, corEstrela)
         if (hero) {
-          somarLuz(quadro, c, l, paleta.estrela, 0.55)
+          // Halo de cruz 32-bit enxuto e cristalino (sem blocos diagonais cinza-turvos que sujam o céu).
+          somarLuz(quadro, c, l, paleta.estrela, 0.52)
           const corHalo = rCor > 0.5 ? paleta.azul : paleta.dourado
-          // Halo de cruz 32-bit em 2 degraus + aura diagonal sutil.
-          somarLuz(quadro, c - 1, l, corHalo, 0.36)
-          somarLuz(quadro, c + 1, l, corHalo, 0.36)
-          somarLuz(quadro, c, l - 1, corHalo, 0.36)
-          somarLuz(quadro, c, l + 1, corHalo, 0.36)
-          somarLuz(quadro, c - 2, l, corHalo, 0.14)
-          somarLuz(quadro, c + 2, l, corHalo, 0.14)
-          somarLuz(quadro, c, l - 2, corHalo, 0.14)
-          somarLuz(quadro, c, l + 2, corHalo, 0.14)
-          somarLuz(quadro, c - 1, l - 1, corHalo, 0.12)
-          somarLuz(quadro, c + 1, l - 1, corHalo, 0.12)
-          somarLuz(quadro, c - 1, l + 1, corHalo, 0.12)
-          somarLuz(quadro, c + 1, l + 1, corHalo, 0.12)
+          somarLuz(quadro, c - 1, l, corHalo, 0.34)
+          somarLuz(quadro, c + 1, l, corHalo, 0.34)
+          somarLuz(quadro, c, l - 1, corHalo, 0.34)
+          somarLuz(quadro, c, l + 1, corHalo, 0.34)
         } else if (media) {
-          somarBrilho(quadro, c, l, 1.4, corEstrela, 0.22)
+          somarBrilho(quadro, c, l, 1.15, corEstrela, 0.18)
         }
       }
     }
@@ -185,8 +171,12 @@ function somarPixelAditivo(
   cor: Rgb,
   forca: number,
 ): void {
-  if (x < 0 || y < 0 || x >= w || y >= h || forca <= 0.01) return
-  const i = (y * w + x) * 4
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(forca) || forca <= 0.01) return
+  const ix = Math.floor(x)
+  const iy = Math.floor(y)
+  if (ix < 0 || iy < 0 || ix >= w || iy >= h) return
+  const i = (iy * w + ix) * 4
+  if (i + 3 >= destino.length) return
   const atualR = destino[i] ?? 0
   const atualG = destino[i + 1] ?? 0
   const atualB = destino[i + 2] ?? 0
@@ -208,7 +198,11 @@ export function comporFaiscasNebulosa(
   faiscas: readonly FaiscaNebulosa[],
   estrela: Rgb,
 ): void {
-  destino.set(base)
+  if (base.length <= destino.length) {
+    destino.set(base)
+  } else {
+    destino.set(base.subarray(0, destino.length))
+  }
   for (const f of faiscas) {
     const vida = Math.max(0, Math.min(1, f.vida))
     if (vida <= 0) continue

@@ -8,12 +8,14 @@ import {
   aleatorioSemente,
   desenharLinha,
   limparQuadro,
+  misturarPixel,
   porPixel,
   somarBrilho,
   somarLuz,
   type QuadroDual,
 } from '../pixel/buffer'
 import { misturarRgb, type PaletaPixel, type Rgb } from '../pixel/paleta'
+import { easeInQuad } from '../pixel/tempo'
 
 /** Largura lógica do canvas 32-bit do Dendê Operador (cobre o mascote + vão até o conector de 3 pinos). */
 export const LARGURA_OPERADOR = 76
@@ -76,16 +78,17 @@ function desenharParticulasCarga(
   corServico: Rgb,
   estrela: Rgb,
 ): void {
-  const intensidade = 0.35 + progresso * 0.65
-  somarBrilho(quadro, alvoX, alvoY, 3.2 + progresso * 3.5, corServico, 0.45 + progresso * 0.5)
-  somarBrilho(quadro, alvoX, alvoY, 1.8 + progresso * 1.4, estrela, 0.35 + progresso * 0.45)
+  const progressoCurvo = easeInQuad(progresso)
+  const intensidade = 0.35 + progressoCurvo * 0.65
+  somarBrilho(quadro, alvoX, alvoY, 3.2 + progressoCurvo * 3.5, corServico, 0.45 + progressoCurvo * 0.5)
+  somarBrilho(quadro, alvoX, alvoY, 1.8 + progressoCurvo * 1.4, estrela, 0.35 + progressoCurvo * 0.45)
 
   for (let i = 0; i < PARTICULAS_CARGA; i++) {
     const rng = aleatorioSemente(131 + i * 29)
     const anguloBase = rng() * Math.PI * 2
     const raioInicial = 12 + rng() * 11
     const fase = (i / PARTICULAS_CARGA) * 0.32
-    const localP = Math.min(1, Math.max(0, (progresso + fase) % 1))
+    const localP = easeInQuad(Math.min(1, Math.max(0, (progresso + fase) % 1)))
     const raio = Math.max(1.5, raioInicial * (1 - localP * 0.88))
     const angulo = anguloBase + localP * 1.15
     const px = alvoX + Math.cos(angulo) * raio
@@ -94,7 +97,7 @@ function desenharParticulasCarga(
     const rx = Math.round(px)
     const ry = Math.round(py)
     const cor = i % 3 === 0 ? estrela : corServico
-    porPixel(quadro, rx, ry, cor, Math.round(180 + 75 * localP))
+    misturarPixel(quadro, rx, ry, cor, Math.round(180 + 75 * localP))
     somarLuz(quadro, rx, ry, corServico, 0.55 * intensidade)
 
     // Cauda fina apontando para fora do núcleo de carga.
@@ -120,9 +123,11 @@ function desenharArcoBifurcado(
   corServico: Rgb,
   estrela: Rgb,
 ): void {
-  const semente = Math.floor(tempoMs / 42) * 97 + indiceDoServico(servico) * 19 + 11
-  const rng = aleatorioSemente(semente)
   const emHitStop = progresso < HIT_STOP_LIMIAR
+  // Durante o hit-stop (primeiros 90 ms), congela a semente do arco em white-hot sólido antes de crepitar.
+  const passoArco = emHitStop ? 0 : Math.floor(tempoMs / 42)
+  const semente = passoArco * 97 + indiceDoServico(servico) * 19 + 11
+  const rng = aleatorioSemente(semente)
   const decaimento = progresso < 0.72 ? 1 : Math.max(0, (1 - progresso) / 0.28)
   const forca = emHitStop ? 1 : 0.72 + decaimento * 0.28
 
@@ -165,7 +170,7 @@ function desenharArcoBifurcado(
     const sy = Math.round(PINOS_Y[1] + Math.sin(ang) * dist)
     const brilho = Math.max(0, (1 - progresso * 0.85) * 0.9)
     if (brilho > 0.12) {
-      porPixel(quadro, sx, sy, i % 2 === 0 ? estrela : corServico, Math.round(brilho * 255))
+      misturarPixel(quadro, sx, sy, i % 2 === 0 ? estrela : corServico, Math.round(brilho * 255))
       somarLuz(quadro, sx, sy, corServico, brilho * 0.7)
     }
   }
@@ -254,15 +259,16 @@ export function desenharAtuacaoOperador(quadro: QuadroDual, paleta: PaletaPixel,
     }
 
     case 'carregando': {
+      const carga = easeInQuad(progresso)
       crouch = 1
       crownLag = 1
       estadoDende = 'charging'
       expr = 'focus'
       lookX = 1
       lookY = 0
-      axon = 0.35 + progresso * 0.6
-      spark = 0.55 + progresso * 0.45
-      pulseY = 22 * (1 - progresso)
+      axon = 0.35 + carga * 0.6
+      spark = 0.55 + carga * 0.45
+      pulseY = 22 * (1 - carga)
       const comp = Math.max(2, Math.round(Math.min(1, axon) * 8))
       tipX = ox + LARGURA_DENDE_32 + comp
       tipY = oy + 22 + crouch

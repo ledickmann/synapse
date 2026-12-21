@@ -7,12 +7,14 @@ import {
   aleatorioSemente,
   desenharLinha,
   limparQuadro,
+  misturarPixel,
   porPixel,
   somarBrilho,
   somarLuz,
   type QuadroDual,
 } from '../pixel/buffer'
-import { misturarRgb, sombrearRgb, type PaletaPixel, type Rgb } from '../pixel/paleta'
+import { criarRampaPixel, misturarRgb, type PaletaPixel, type Rgb } from '../pixel/paleta'
+import { easeInOutQuad } from '../pixel/tempo'
 import { SERVICOS_ORDEM } from './modelo'
 
 /** Largura lógica 32-bit do canvas da Escada de Jacó (2x a grade base 160x22). */
@@ -53,9 +55,14 @@ function corServico(paleta: PaletaPixel, servico: Servico): Rgb {
 function desenharParTrilhos(quadro: QuadroDual, cx: number, ativo: boolean, corAtiva: Rgb, paleta: PaletaPixel): void {
   const xEsq = Math.max(4, Math.min(quadro.w - 5, cx - MEIA_ABERTURA_TRILHO))
   const xDir = Math.max(4, Math.min(quadro.w - 5, cx + MEIA_ABERTURA_TRILHO))
-  const corBorda = ativo ? misturarRgb(corAtiva, paleta.estrela, 0.25) : paleta.linha
-  const corCorpo = ativo ? corAtiva : sombrearRgb(paleta.linha, 0.72)
-  const corSombra = ativo ? misturarRgb(corAtiva, paleta.fundoBaixo, 0.55) : sombrearRgb(paleta.linha, 0.45)
+  const rampa = criarRampaPixel(ativo ? corAtiva : paleta.linha, paleta, {
+    fundo: paleta.fundo,
+    contrasteMinSombra: ativo ? 2.5 : 1.7,
+    contrasteMinProfunda: ativo ? 1.8 : 1.45,
+  })
+  const corBorda = ativo ? rampa.claro : paleta.ceu
+  const corCorpo = ativo ? corAtiva : paleta.linha
+  const corSombra = rampa.sombra
 
   // Soquetes terminais no topo (porta da rede) e na base (encaixe do cartão).
   const capH = quadro.h >= 24 ? 3 : 2
@@ -84,7 +91,7 @@ function desenharParTrilhos(quadro: QuadroDual, cx: number, ativo: boolean, corA
     // Travessas isolantes discretas entre os eletrodos.
     if (y % passoTravessa === capH) {
       for (let x = xEsq + 1; x < xDir; x++) {
-        porPixel(quadro, x, y, corSombra, 140)
+        misturarPixel(quadro, x, y, corSombra, 140)
       }
     }
   }
@@ -129,7 +136,7 @@ export function desenharTrilhosEscadaJaco(quadro: QuadroDual, paleta: PaletaPixe
 
   // Dois pulsos sucessivos de arco descendo o trilho vencedor dentro dos ~1,4 s.
   const envelope = p < 0.1 ? p / 0.1 : p > 0.82 ? (1 - p) / 0.18 : 1
-  const faseCiclo = (p * 2) % 1
+  const faseCiclo = easeInOutQuad((p * 2) % 1)
   const margemY = quadro.h >= 24 ? 4 : 2
   const yArco = Math.round(margemY + faseCiclo * Math.max(1, quadro.h - margemY * 2 - 1))
   const xEsq = Math.max(4, cxVencedor - MEIA_ABERTURA_TRILHO)

@@ -1,6 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ToggleEvent } from 'react'
+import dynamic from 'next/dynamic'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ToggleEvent } from 'react'
+import { SPRITE_JANELA_SAIDA, SPRITE_LED_SMD } from '@/lib/sprites/catalogo'
+import type { TokenCorSprite } from '@/lib/sprites/tipos'
 import {
   AVISO_NOVA_ABA,
   TRABALHOS_APOIO,
@@ -18,16 +21,26 @@ import {
 import { TRABALHOS_REAIS, type CategoriaTrabalho, type Trabalho } from '@/lib/trabalhos'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
-import { desenharDende, type EstadoDende, type ExpressaoDende } from './mascote/dende'
-import { DendeCanvas, type ContextoQuadroDende } from './mascote/DendeCanvas'
-import { limparQuadro, porPixel, somarBrilho, type QuadroDual } from './pixel/buffer'
 import { type CorFendaPrisma } from './pixel/fenda'
-import { FendaPrisma, type PonteiroFenda } from './pixel/FendaPrisma'
+import type { PonteiroFenda } from './pixel/FendaPrisma'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { sombrearRgb, type PaletaPixel, type Rgb } from './pixel/paleta'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 
-const CICLO_DENDE_TRABALHOS_MS = 3600
+const FendaPrisma = dynamic(() => import('./pixel/FendaPrisma').then((m) => m.FendaPrisma), { ssr: false })
+const TrabalhosDende = dynamic(() => import('./mascote/TrabalhosDende').then((m) => m.TrabalhosDende), {
+  ssr: false,
+  loading: () => (
+    <canvas
+      className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-dourado"
+      width={40}
+      height={40}
+      data-mascote=""
+      aria-hidden="true"
+    />
+  ),
+})
+
 const SIZES_TRABALHO = '(max-width: 767px) calc(100vw - 68px), (max-width: 1199px) 46vw, 380px'
 
 const COR_CATEGORIA: Readonly<Record<CategoriaTrabalho, CorFendaPrisma>> = {
@@ -37,6 +50,13 @@ const COR_CATEGORIA: Readonly<Record<CategoriaTrabalho, CorFendaPrisma>> = {
 }
 
 const COR_FILTRO_FX: Readonly<Record<'todos' | CategoriaTrabalho, CorTokenFx>> = {
+  todos: 'dourado',
+  site: 'azul',
+  sistema: 'dourado',
+  loja: 'pessego',
+}
+
+const COR_LED_FILTRO: Readonly<Record<'todos' | CategoriaTrabalho, TokenCorSprite>> = {
   todos: 'dourado',
   site: 'azul',
   sistema: 'dourado',
@@ -55,12 +75,6 @@ function urlExternaSegura(bruta: string | null | undefined): string | null {
   } catch {
     return null
   }
-}
-
-function pontaDaCategoria(paleta: PaletaPixel, categoria: CategoriaTrabalho | null): Rgb {
-  if (categoria === 'site') return paleta.azul
-  if (categoria === 'loja') return paleta.pessego
-  return paleta.estrela
 }
 
 function BotaoFiltro({
@@ -90,7 +104,7 @@ function BotaoFiltro({
   return (
     <button
       type="button"
-      className="sinapse-trabalhos-filtro"
+      className="sinapse-trabalhos-filtro sinapse-chave-tactil"
       data-categoria={id}
       aria-pressed={selecionado}
       data-efeito=""
@@ -98,7 +112,13 @@ function BotaoFiltro({
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-trabalhos-filtro-ponto" aria-hidden="true" />
+      <PixelSpriteAnimado
+        sprite={SPRITE_LED_SMD}
+        escala={2}
+        cores={{ '@': COR_LED_FILTRO[id] }}
+        className="sinapse-led-smd"
+        classeTira="sinapse-led-smd-tira"
+      />
       {rotulo}
     </button>
   )
@@ -221,7 +241,15 @@ function CartaoTrabalho({
           </h3>
           <p className="sinapse-trabalho-tipo">{trabalho.tipo}</p>
           {trabalho.destaque && <p className="sinapse-trabalho-destaque">{trabalho.destaque}</p>}
-          <span className="sinapse-trabalho-link">{TRABALHOS_LINK_POR_CATEGORIA[trabalho.categoria]}</span>
+          <span className="sinapse-trabalho-link">
+            <span>{TRABALHOS_LINK_POR_CATEGORIA[trabalho.categoria]}</span>
+            <PixelSpriteAnimado
+              sprite={SPRITE_JANELA_SAIDA}
+              escala={2}
+              className="sinapse-saida-janela"
+              classeTira="sinapse-saida-janela-tira"
+            />
+          </span>
         </div>
       </div>
       <div className="sinapse-trabalho-rodape">
@@ -249,7 +277,13 @@ function CartaoTrabalho({
             data-ativo={codigoAtivo ? 'true' : 'false'}
             {...codigoProps}
           >
-            {TRABALHOS_LINK_CODIGO}
+            <span>{TRABALHOS_LINK_CODIGO}</span>
+            <PixelSpriteAnimado
+              sprite={SPRITE_JANELA_SAIDA}
+              escala={2}
+              className="sinapse-saida-janela"
+              classeTira="sinapse-saida-janela-tira"
+            />
             <span className="sinapse-so-leitor">{` de ${trabalho.nome} ${AVISO_NOVA_ABA}`}</span>
           </a>
         )}
@@ -269,104 +303,6 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [filtro, setFiltro] = useState<'todos' | CategoriaTrabalho>('todos')
   const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaTrabalho | null>(null)
-  const categoriaAtivaRef = useRef<CategoriaTrabalho | null>(null)
-
-  useEffect(() => {
-    categoriaAtivaRef.current = categoriaAtiva
-  }, [categoriaAtiva])
-
-  const desenharDendeDourado = useCallback((quadro: QuadroDual, paleta: PaletaPixel, ctx: ContextoQuadroDende) => {
-    limparQuadro(quadro, paleta.fundoBaixo, 0)
-    const ativa = categoriaAtivaRef.current
-    const tip = pontaDaCategoria(paleta, ativa)
-
-    if (!ctx.movimento) {
-      const passo = ctx.quadro % 4
-      const sway: -1 | 0 | 1 = passo === 1 ? 1 : passo === 3 ? -1 : 0
-      desenharDende(quadro, 7, 8, {
-        body: paleta.dourado,
-        shadow: sombrearRgb(paleta.dourado, 0.58),
-        hi: paleta.estrela,
-        tip,
-        core: paleta.acento,
-        fundo: paleta.fundoBaixo,
-        estrela: paleta.estrela,
-        estado: ativa ? 'happy' : 'idle',
-        crownSway: sway,
-        blink: passo === 2,
-        spark: ativa ? 0.65 : 0.25,
-        groundShadow: true,
-      })
-      return
-    }
-
-    let oy = 8
-    let crouch: -1 | 0 | 1 = 0
-    let crownLag: -1 | 0 | 1 = 0
-    let crownSway: -1 | 0 | 1 = 0
-    let expr: ExpressaoDende = 'normal'
-    let estado: EstadoDende = 'idle'
-    let spark = 0.28
-    let pulseY: number | undefined
-    let blink = false
-
-    if (ativa !== null) {
-      estado = 'happy'
-      expr = 'happy'
-      spark = 0.88
-      const cicloPulo = (ctx.tempoMs % 680) / 680
-      if (cicloPulo < 0.22) {
-        crouch = 1
-      } else if (cicloPulo < 0.62) {
-        oy = 5
-        crouch = -1
-        crownLag = 1
-        pulseY = 20 - ((cicloPulo - 0.22) / 0.4) * 20
-      } else if (cicloPulo < 0.82) {
-        crouch = 1
-        crownLag = -1
-      }
-
-      // Centelhas orbitais discretas na cor da categoria do cartão ativo.
-      const angBase = (ctx.tempoMs / 480) * Math.PI
-      for (let k = 0; k < 2; k++) {
-        const ang = angBase + k * Math.PI
-        const sx = 20 + Math.cos(ang) * 14
-        const sy = oy + 4 + Math.sin(ang) * 5
-        porPixel(quadro, Math.round(sx), Math.round(sy), paleta.estrela)
-        somarBrilho(quadro, sx, sy, 2.4, tip, 0.7)
-      }
-    } else {
-      const fase = (ctx.tempoMs % ctx.cicloMs) / ctx.cicloMs
-      crownSway = fase < 0.25 ? 0 : fase < 0.5 ? 1 : fase < 0.75 ? 0 : -1
-      blink = fase > 0.91
-      if (fase > 0.56 && fase < 0.72) {
-        pulseY = 22 - ((fase - 0.56) / 0.16) * 22
-        spark = 0.68
-      }
-    }
-
-    desenharDende(quadro, 7, oy, {
-      body: paleta.dourado,
-      shadow: sombrearRgb(paleta.dourado, 0.58),
-      hi: paleta.estrela,
-      tip,
-      core: paleta.acento,
-      fundo: paleta.fundoBaixo,
-      estrela: paleta.estrela,
-      estado,
-      crouch,
-      crownLag,
-      crownSway,
-      blink,
-      expr,
-      lookX: ctx.lookX,
-      lookY: ctx.lookY,
-      spark,
-      pulseY,
-      groundShadow: oy >= 7,
-    })
-  }, [])
 
   const trabalhosValidos = TRABALHOS_REAIS.flatMap((t) => {
     const hrefPrincipal = urlExternaSegura(t.link)
@@ -388,19 +324,15 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
       data-visto={visto ? 'true' : 'false'}
     >
       <div className="sinapse-conteudo">
-        <h2 id="sinapse-trabalhos-titulo" className="sinapse-titulo-gigante sinapse-trabalhos-titulo">
+        <h2
+          id="sinapse-trabalhos-titulo"
+          className="sinapse-titulo-gigante sinapse-trabalhos-titulo sinapse-titulo-trilha"
+        >
           {TRABALHOS_TITULO}
           <span className="sinapse-trabalhos-mascote" aria-hidden="true">
-            <DendeCanvas
-              largura={40}
-              altura={40}
-              className="sinapse-mascote-dourado"
-              movimento={movimento}
-              estado={categoriaAtiva ? 'happy' : 'idle'}
-              cicloMs={CICLO_DENDE_TRABALHOS_MS}
-              desenhar={desenharDendeDourado}
-            />
+            <TrabalhosDende movimento={movimento} categoriaAtiva={categoriaAtiva} />
           </span>
+          <span className="sinapse-titulo-pcb" aria-hidden="true" />
         </h2>
         <p className="sinapse-servicos-apoio">{TRABALHOS_APOIO}</p>
         {raioX && <p className="sinapse-xray-chip">{TRABALHOS_XRAY_TEXTO}</p>}

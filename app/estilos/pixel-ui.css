@@ -1,0 +1,920 @@
+/* Camada dedicada de Pixel Art UI ("Clean Pixel"):
+   - Sprites SVG inline em unidade canônica U = 2 px (Zero Mixels)
+   - Divisores horizontais Bayer 4x4 (0 JS, estáticos em G7/X4)
+   - Cabeçalhos de serviços, processo progressivo 1->4, FAQ centralizado, fundo Bayer do Contato e 404.
+   Cores vêm exclusivamente de app/tokens.css (G26). */
+
+.sinapse-pixel-sprite {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* ---------- Tiras SVG animadas por CSS steps(1, end) em U = 2 px (Zero Mixels, 0 B JS) ---------- */
+
+.sinapse-sprite-janela {
+  display: inline-block;
+  flex: 0 0 auto;
+  overflow: hidden;
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.sinapse-sprite-tira {
+  display: block;
+  max-width: none;
+  transform: translateX(0);
+}
+
+/* ---------- B-02=A: Linguagem única de tecla tátil SMD (repouso, ativo, pressionado/ligado) ---------- */
+
+.sinapse-chave-tactil {
+  --chave-sombra: var(--color-sinapse-fundo-baixo);
+  position: relative;
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--color-sinapse-estrela) 18%, transparent),
+    0 4px 0 var(--chave-sombra);
+  transition:
+    background-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
+    border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
+    color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
+    transform var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
+    box-shadow var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
+}
+
+.sinapse-chave-tactil[data-ativo="true"] {
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--color-sinapse-estrela) 34%, transparent),
+    0 4px 0 var(--chave-sombra);
+}
+
+.sinapse-chave-tactil[aria-pressed="true"],
+.sinapse-chave-tactil:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-sinapse-fundo-baixo) 30%, transparent),
+    0 2px 0 var(--chave-sombra);
+}
+
+.sinapse-chave-tactil[data-ativo="true"] .sinapse-led-smd-tira {
+  animation: sinapse-led-smd-passos 640ms steps(1, end) forwards;
+}
+
+.sinapse-chave-tactil[aria-pressed="true"] .sinapse-led-smd-tira {
+  transform: translateX(-24px);
+}
+
+@keyframes sinapse-led-smd-passos {
+  0% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-12px);
+  }
+  36% {
+    transform: translateX(-24px);
+  }
+  68%,
+  100% {
+    transform: translateX(-36px);
+  }
+}
+
+/* ---------- B-03=A: Metamorfose one-shot no retorno de Pausar animações ---------- */
+
+.sinapse-marquee-pausa[data-retomando="true"] .sinapse-pausa-metamorfose-tira {
+  animation: sinapse-pausa-retomar-passos 400ms steps(1, end) forwards;
+}
+
+@keyframes sinapse-pausa-retomar-passos {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-16px);
+  }
+  42% {
+    transform: translateX(-32px);
+  }
+  66% {
+    transform: translateX(-48px);
+  }
+  86%,
+  100% {
+    transform: translateX(-64px);
+  }
+}
+
+/* ---------- B-04=A: Mini-neurônio, fio sináptico, losango de replay e faísca de topo ---------- */
+
+.sinapse-nav-neuronio {
+  opacity: 0.7;
+  transition: opacity var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
+}
+
+.sinapse-nav-fio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-acento),
+    var(--color-sinapse-dourado) 75%,
+    var(--color-sinapse-estrela)
+  );
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  transition: transform var(--dur-sinapse-media) var(--ease-sinapse-pixel);
+}
+
+.sinapse-marca[data-ativo="true"] .sinapse-nav-fio,
+.sinapse-nav-link[aria-current="location"] .sinapse-nav-fio,
+.sinapse-nav-link[data-ativo="true"] .sinapse-nav-fio,
+.sinapse-rodape-link[data-ativo="true"] .sinapse-nav-fio {
+  transform: scaleX(1);
+}
+
+.sinapse-nav-link[aria-current="location"] .sinapse-nav-neuronio,
+.sinapse-nav-link[data-ativo="true"] .sinapse-nav-neuronio,
+.sinapse-gaveta-link[aria-current="location"] .sinapse-nav-neuronio,
+.sinapse-gaveta-link[data-ativo="true"] .sinapse-nav-neuronio,
+.sinapse-rodape-link[data-ativo="true"] .sinapse-nav-neuronio {
+  opacity: 1;
+}
+
+.sinapse-nav-link[aria-current="location"] .sinapse-nav-neuronio-tira,
+.sinapse-gaveta-link[aria-current="location"] .sinapse-nav-neuronio-tira {
+  transform: translateX(-42px);
+}
+
+.sinapse-nav-link[data-ativo="true"] .sinapse-nav-neuronio-tira,
+.sinapse-gaveta-link[data-ativo="true"] .sinapse-nav-neuronio-tira,
+.sinapse-rodape-link[data-ativo="true"] .sinapse-nav-neuronio-tira {
+  animation: sinapse-neuronio-passos 560ms steps(1, end) forwards;
+}
+
+.sinapse-rodape-link[data-ativo="true"] .sinapse-rodape-replay-tira,
+.sinapse-rodape-link[data-ativo="true"] .sinapse-rodape-topo-tira {
+  animation: sinapse-rodape-ciclo-3 480ms steps(1, end) forwards;
+}
+
+@keyframes sinapse-neuronio-passos {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-14px);
+  }
+  42% {
+    transform: translateX(-28px);
+  }
+  72%,
+  100% {
+    transform: translateX(-42px);
+  }
+}
+
+@keyframes sinapse-rodape-ciclo-3 {
+  0% {
+    transform: translateX(0);
+  }
+  32% {
+    transform: translateX(-14px);
+  }
+  68%,
+  100% {
+    transform: translateX(-28px);
+  }
+}
+
+/* ---------- B-05=A: Micro-janela de saída para links externos e ponte #contato ---------- */
+
+.sinapse-saida-janela {
+  margin-left: 2px;
+}
+
+.sinapse-sobre-linkedin[data-ativo="true"] .sinapse-saida-janela-tira,
+.sinapse-trabalho-topo:has(.sinapse-trabalho-principal[data-ativo="true"]) .sinapse-saida-janela-tira,
+.sinapse-trabalho-codigo[data-ativo="true"] .sinapse-saida-janela-tira,
+.sinapse-pergunta-ponte[data-ativo="true"] .sinapse-saida-janela-tira {
+  animation: sinapse-saida-janela-passos 500ms steps(1, end) forwards;
+}
+
+@keyframes sinapse-saida-janela-passos {
+  0% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-24px);
+  }
+  46% {
+    transform: translateX(-48px);
+  }
+  74%,
+  100% {
+    transform: translateX(-72px);
+  }
+}
+
+/* ---------- Divisores Bayer 4x4 entre seções (estáticos, CLS = 0) ---------- */
+
+.sinapse-dither-divisor {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  line-height: 0;
+  pointer-events: none;
+  background: var(--color-sinapse-fundo-baixo);
+}
+
+.sinapse-dither-svg {
+  display: block;
+  width: 100%;
+  height: 12px;
+}
+
+/* Remove a linha reta dura das seções que já recebem o divisor Bayer 4x4 acima delas. */
+.sinapse-dither-divisor + .sinapse-secao {
+  border-top: 0;
+}
+
+/* ---------- Emblemas nos cartões de serviço (#servicos) ---------- */
+
+.sinapse-servico-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sinapse-servico-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-sinapse-fundo);
+  border: 2px solid color-mix(in srgb, var(--cor) 58%, var(--color-sinapse-linha));
+}
+
+.sinapse-servico[data-ativo="true"] .sinapse-servico-icone,
+.sinapse-servico[data-vencedora="true"] .sinapse-servico-icone {
+  border-color: var(--cor);
+  background: var(--color-sinapse-fundo-baixo);
+}
+
+/* ---------- Faixa do processo em 4 etapas: ícones pixel 24x24 + barra LED 1/4 a 4/4 ---------- */
+
+.sinapse-processo-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sinapse-processo-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-sinapse-fundo);
+  border: 2px solid color-mix(in srgb, var(--cor-etapa) 58%, var(--color-sinapse-linha));
+}
+
+.sinapse-processo-progresso {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sinapse-processo-progresso i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--color-sinapse-fundo-alto);
+  border: 1px solid var(--color-sinapse-linha);
+}
+
+.sinapse-processo-progresso i[data-aceso="true"] {
+  background: var(--cor-etapa);
+  border-color: var(--cor-etapa);
+}
+
+/* ---------- Perguntas (#perguntas): equilíbrio no desktop (>= 1024 px), Dendê 1x/2x e ícones nos filtros ---------- */
+
+.sinapse-perguntas-topo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sinapse-perguntas-mascote {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+}
+
+.sinapse-perguntas-mascote .sinapse-mascote {
+  display: block;
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.sinapse-perguntas-filtro-icone {
+  color: var(--filtro-cor);
+}
+
+.sinapse-perguntas-filtro[aria-pressed="true"] .sinapse-perguntas-filtro-icone {
+  color: var(--color-sinapse-fundo-baixo);
+}
+
+@media (min-width: 1024px) {
+  .sinapse-perguntas-conteudo {
+    margin-inline: auto;
+    max-width: 820px;
+  }
+
+  .sinapse-perguntas-mascote,
+  .sinapse-perguntas-mascote .sinapse-mascote {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+/* ---------- Fundo Bayer 4x4 ultra-sutil em #contato (reconecta à linguagem 32-bit mantendo silêncio visual) ---------- */
+
+.sinapse-contato {
+  background-color: var(--color-sinapse-marrom);
+  background-image:
+    repeating-conic-gradient(
+      color-mix(in srgb, var(--color-sinapse-ferrugem) 22%, transparent) 0 25%,
+      transparent 0 50%
+    ),
+    linear-gradient(180deg, var(--color-sinapse-ferrugem) 0%, var(--color-sinapse-marrom) 72%);
+  background-size:
+    8px 8px,
+    100% 100%;
+}
+
+/* ---------- Página 404 estática: fundo Carina ditherizado sem xadrez agressivo + ilustração 4x ---------- */
+
+.sinapse-nao-encontrada-invol {
+  min-height: 100svh;
+  background-color: var(--color-sinapse-fundo-baixo);
+  background-image:
+    repeating-conic-gradient(
+      color-mix(in srgb, var(--color-sinapse-fundo-alto) 28%, transparent) 0 25%,
+      transparent 0 50%
+    ),
+    linear-gradient(
+      180deg,
+      var(--color-sinapse-fundo-baixo) 0%,
+      var(--color-sinapse-fundo) 68%,
+      var(--color-sinapse-fundo-baixo) 100%
+    );
+  background-size:
+    8px 8px,
+    100% 100%;
+  background-attachment: scroll, fixed;
+}
+
+.sinapse-nao-encontrada-ilustracao {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  background: var(--color-sinapse-fundo);
+  border: 1px solid var(--color-sinapse-linha);
+  overflow: hidden;
+}
+
+.sinapse-nao-encontrada-arte {
+  display: inline-block;
+}
+
+/* ---------- E-01=C: Scanner LCD e selo carimbado em "Copiar número" (sucesso e falha) ---------- */
+
+.sinapse-copiar-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sinapse-copiar-btn[data-copiado="true"] .sinapse-copiar-scan {
+  background: var(--color-sinapse-estrela);
+  animation: sinapse-copiar-scan-desce 260ms steps(4, end) forwards;
+}
+
+.sinapse-copiar-btn[data-falhou="true"] .sinapse-copiar-scan {
+  top: 50%;
+  background: repeating-linear-gradient(90deg, var(--color-sinapse-brasa) 0 6px, transparent 6px 10px);
+  animation: sinapse-copiar-scan-trava 360ms steps(3, end) forwards;
+}
+
+.sinapse-copiar-ok-tira,
+.sinapse-copiar-erro-tira {
+  animation: sinapse-copiar-tira-4 420ms steps(1, end) forwards;
+}
+
+@keyframes sinapse-copiar-tira-4 {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-16px);
+  }
+  52% {
+    transform: translateX(-32px);
+  }
+  78%,
+  100% {
+    transform: translateX(-48px);
+  }
+}
+
+@keyframes sinapse-copiar-scan-desce {
+  0% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(38px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(42px);
+  }
+}
+
+@keyframes sinapse-copiar-scan-trava {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- E-02=A: Roteamento PCB em cascata ao filtrar Perguntas (0 B JS extra) ---------- */
+
+.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta {
+  animation: sinapse-pergunta-rotear 220ms steps(4, end) calc(var(--i, 0) * 45ms) both;
+}
+
+@keyframes sinapse-pergunta-rotear {
+  0% {
+    opacity: 0.35;
+    transform: translateX(8px);
+    border-left-color: var(--color-sinapse-estrela);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateX(2px);
+    border-left-color: var(--color-sinapse-dourado);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ---------- E-03=A: Fechamento e abertura de <details> em gaveta de rack 3 degraus (sem JS) ---------- */
+
+@supports (interpolate-size: allow-keywords) {
+  .sinapse-pergunta,
+  .sinapse-trabalho-detalhes-bloco,
+  .sinapse-servico-pratica {
+    interpolate-size: allow-keywords;
+  }
+
+  .sinapse-pergunta::details-content,
+  .sinapse-trabalho-detalhes-bloco::details-content,
+  .sinapse-servico-pratica::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 220ms steps(3, end),
+      content-visibility 220ms allow-discrete;
+  }
+
+  .sinapse-pergunta[open]::details-content,
+  .sinapse-trabalho-detalhes-bloco[open]::details-content,
+  .sinapse-servico-pratica[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* ---------- E-04=A: Redigitação LCD focal na prévia do Montador (camada aria-hidden — X3) ---------- */
+
+.sinapse-montador-visor {
+  position: relative;
+}
+
+.sinapse-montador-mensagem-real {
+  opacity: 0;
+}
+
+.sinapse-montador-camada {
+  position: absolute;
+  inset: 0;
+  font-size: 15px;
+  line-height: 1.48;
+  color: var(--color-sinapse-texto);
+  pointer-events: none;
+}
+
+.sinapse-montador-trecho {
+  color: var(--color-sinapse-dourado);
+  border-bottom: 2px solid var(--color-sinapse-whatsapp);
+}
+
+.sinapse-montador-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--color-sinapse-whatsapp);
+  box-shadow: 0 0 0 1px var(--color-sinapse-estrela);
+}
+
+/* ---------- E-05=A: Chuvisco no sensor 12x12 e encaixe em slot PCB de "Restaurar" ---------- */
+
+.sinapse-rede-chuvisco {
+  position: absolute;
+  left: var(--sensor-x, 0px);
+  top: var(--sensor-y, 0px);
+  width: var(--sensor-w, 0px);
+  height: var(--sensor-h, 0px);
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    repeating-conic-gradient(color-mix(in srgb, var(--color-sinapse-rosa) 48%, transparent) 0 25%, transparent 0 50%),
+    repeating-conic-gradient(color-mix(in srgb, var(--color-sinapse-estrela) 42%, transparent) 0 25%, transparent 0 50%);
+  background-size:
+    8px 8px,
+    12px 12px;
+  background-position:
+    0 0,
+    4px 2px;
+  animation: sinapse-chuvisco-cair 420ms steps(5, end) forwards;
+}
+
+.sinapse-rede-restaurar {
+  animation: sinapse-restaurar-slot 260ms steps(4, end) both;
+}
+
+@keyframes sinapse-chuvisco-cair {
+  0% {
+    opacity: 0.9;
+    background-position:
+      0 0,
+      4px 2px;
+  }
+  60% {
+    opacity: 0.65;
+    background-position:
+      4px 12px,
+      0 16px;
+  }
+  100% {
+    opacity: 0;
+    background-position:
+      8px 24px,
+      4px 28px;
+  }
+}
+
+@keyframes sinapse-restaurar-slot {
+  0% {
+    opacity: 0.4;
+    transform: translateY(-6px);
+    border-color: var(--color-sinapse-estrela);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(1px);
+    border-color: var(--color-sinapse-estrela);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    border-color: var(--color-sinapse-azul);
+  }
+}
+
+/* ---------- E-06=A: Placa standby estática no SSR (0 B JS, CLS = 0) ---------- */
+
+.sinapse-rede-standby {
+  display: grid;
+  place-items: center;
+  background-color: var(--color-sinapse-fundo-baixo);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-sinapse-ceu) 26%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--color-sinapse-linha);
+}
+
+.sinapse-rede-standby-placa {
+  display: grid;
+  gap: 10px;
+  width: 96px;
+  padding: 10px;
+  background: var(--color-sinapse-fundo);
+  border: 2px solid var(--color-sinapse-ceu);
+}
+
+.sinapse-rede-standby-led {
+  display: block;
+  width: 10px;
+  height: 4px;
+  background: var(--color-sinapse-dourado);
+}
+
+.sinapse-rede-standby-grade {
+  display: block;
+  width: 64px;
+  height: 44px;
+  margin-inline: auto;
+  background-image: repeating-conic-gradient(var(--color-sinapse-linha) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+}
+
+.sinapse-rede-standby-portas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sinapse-rede-standby-portas i {
+  display: block;
+  height: 6px;
+  background: var(--color-sinapse-ceu);
+}
+
+.sinapse-trilhos-jaco-standby {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 22%,
+    color-mix(in srgb, var(--color-sinapse-linha) 45%, transparent) 22% 23%,
+    transparent 23% 33%
+  );
+}
+
+/* ---------- E-07=A: Cena 404 "Faísca Não Alcança" em 48x24 (3x = 144x72, 0 B JS) ---------- */
+
+.sinapse-404-tira {
+  animation: sinapse-404-faisca 1400ms steps(1, end) infinite;
+}
+
+@keyframes sinapse-404-faisca {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-144px);
+  }
+  42% {
+    transform: translateX(-288px);
+  }
+  64% {
+    transform: translateX(-432px);
+  }
+  84%,
+  100% {
+    transform: translateX(-576px);
+  }
+}
+
+/* ---------- P-01=A: DitherDivider vivo com potencial de ação (CSS puro, 1x por visita) ---------- */
+
+.sinapse-dither-divisor {
+  position: relative;
+  overflow: hidden;
+}
+
+.sinapse-dither-pulso {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 96px;
+  height: 4px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-sinapse-azul) 30%,
+    var(--color-sinapse-dourado) 78%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-dither-trilha-pcb .sinapse-dither-pulso {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-sinapse-ceu) 25%,
+    var(--color-sinapse-azul) 75%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-dither-crista-suave .sinapse-dither-pulso {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-sinapse-brasa) 25%,
+    var(--color-sinapse-acento) 75%,
+    var(--color-sinapse-dourado) 100%
+  );
+}
+
+.sinapse-dither-divisor[data-passagem="true"] .sinapse-dither-pulso {
+  animation: sinapse-dither-acao 920ms steps(10, end) 1 both;
+}
+
+@keyframes sinapse-dither-acao {
+  0% {
+    opacity: 0;
+    transform: translateX(-96px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  85% {
+    opacity: 1;
+    transform: translateX(calc(100vw - 48px));
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100vw);
+  }
+}
+
+/* ---------- P-02=A: Brasas Bayer na crista de Contato + placa-chão PCB no rodapé (0 B JS) ---------- */
+
+.sinapse-crista-brasas {
+  position: absolute;
+  top: -32px;
+  left: 0;
+  right: 0;
+  height: 36px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sinapse-crista-brasas::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  opacity: 0;
+  background: var(--color-sinapse-estrela);
+  box-shadow:
+    12vw 2px 0 var(--color-sinapse-dourado),
+    24vw -4px 0 var(--color-sinapse-acento),
+    36vw 0 0 var(--color-sinapse-estrela),
+    48vw -2px 0 var(--color-sinapse-dourado),
+    60vw 2px 0 var(--color-sinapse-acento),
+    72vw -4px 0 var(--color-sinapse-dourado),
+    82vw 0 0 var(--color-sinapse-estrela);
+}
+
+.sinapse-contato[data-visto="true"] .sinapse-crista-brasas::before {
+  animation: sinapse-brasas-crista 960ms steps(8, end) 1 both;
+}
+
+@keyframes sinapse-brasas-crista {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translateY(-16px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+.sinapse-rodape {
+  position: relative;
+}
+
+.sinapse-rodape-placa-chao {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 28px,
+    var(--color-sinapse-acento) 28px 32px,
+    transparent 32px 64px,
+    var(--color-sinapse-dourado) 64px 68px,
+    transparent 68px 112px
+  );
+}
+
+.sinapse-rodape[data-revelado="true"] .sinapse-rodape-placa-chao {
+  animation: sinapse-placa-chao-apagar 780ms steps(6, end) 1 both;
+}
+
+@keyframes sinapse-placa-chao-apagar {
+  0% {
+    opacity: 0.95;
+    transform: scaleY(1);
+  }
+  65% {
+    opacity: 0.55;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0.28;
+    transform: scaleY(0.5);
+  }
+}
+
+/* ---------- P-03=A: Trilha PCB sob os títulos gigantes (texto 100% inteiro — X3, 0 B JS) ---------- */
+
+.sinapse-titulo-trilha {
+  position: relative;
+}
+
+.sinapse-titulo-pcb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 4px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-acento) 0%,
+    var(--color-sinapse-dourado) 86%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-sobre .sinapse-titulo-pcb {
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-ceu) 0%,
+    var(--color-sinapse-azul) 86%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-contato .sinapse-titulo-pcb {
+  background: linear-gradient(
+    90deg,
+    var(--color-sinapse-acento) 0%,
+    var(--color-sinapse-pessego) 86%,
+    var(--color-sinapse-estrela) 100%
+  );
+}
+
+.sinapse-secao[data-visto="true"] .sinapse-titulo-pcb {
+  animation: sinapse-titulo-pcb-correr 760ms steps(6, end) 1 forwards;
+}
+
+@keyframes sinapse-titulo-pcb-correr {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.95;
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0.52;
+  }
+}

@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
 import { urlHttpsSegura } from '@/lib/dados-estruturados'
@@ -24,13 +25,32 @@ import {
   coordenadaFormatada,
   numeroFormatado,
 } from '@/lib/texto'
+import {
+  SPRITE_CONVERSA,
+  SPRITE_COPIAR,
+  SPRITE_COPIAR_ERRO,
+  SPRITE_COPIAR_OK,
+  SPRITE_JANELA_SAIDA,
+  SPRITE_PINO,
+  SPRITE_SINAL,
+} from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
-import { LeitorDende } from './mascote/LeitorDende'
 import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
+import { PixelSprite } from './pixel/PixelSprite'
+import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
+
+const LeitorDende = dynamic(() => import('./mascote/LeitorDende').then((m) => m.LeitorDende), {
+  ssr: false,
+  loading: () => (
+    <span className="sinapse-ram-mascote" aria-hidden="true">
+      <span className="sinapse-ram-mascote-btn" />
+    </span>
+  ),
+})
 
 const COORDENADA_GRAUS = coordenadaFormatada()
 const LINHAS_CONDICIONAIS = linhasCondicionais()
@@ -54,101 +74,24 @@ function Trechos() {
   )
 }
 
-/** Pino em pixel art (10x10) para atendimento presencial em Blumenau e região. */
+/** Pino em pixel art (10x10 -> 20x20, 2x inteiro) para atendimento presencial em Blumenau e região. */
 function IconePino() {
-  return (
-    <svg
-      className="sinapse-rota-icone sinapse-rota-icone-perto"
-      viewBox="0 0 10 10"
-      width={20}
-      height={20}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={3} y={0} width={4} height={1} fill="currentColor" />
-      <rect x={2} y={1} width={6} height={1} fill="currentColor" />
-      <rect x={1} y={2} width={3} height={3} fill="currentColor" />
-      <rect x={6} y={2} width={3} height={3} fill="currentColor" />
-      <rect x={4} y={2} width={2} height={1} fill="currentColor" />
-      <rect x={4} y={4} width={2} height={1} fill="currentColor" />
-      <rect x={2} y={5} width={6} height={1} fill="currentColor" />
-      <rect x={3} y={6} width={4} height={2} fill="currentColor" />
-      <rect x={4} y={8} width={2} height={2} fill="currentColor" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_PINO} escala={2} className="sinapse-rota-icone sinapse-rota-icone-perto" />
 }
 
-/** Antena e ondas em pixel art (10x10) para atendimento à distância em todo o Brasil. */
+/** Antena e ondas em pixel art (10x10 -> 20x20, 2x inteiro) para atendimento à distância em todo o Brasil. */
 function IconeSinal() {
-  return (
-    <svg
-      className="sinapse-rota-icone sinapse-rota-icone-longe"
-      viewBox="0 0 10 10"
-      width={20}
-      height={20}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={4} y={3} width={2} height={7} fill="currentColor" />
-      <rect x={3} y={9} width={4} height={1} fill="currentColor" />
-      <rect x={2} y={2} width={1} height={4} fill="currentColor" />
-      <rect x={7} y={2} width={1} height={4} fill="currentColor" />
-      <rect x={0} y={1} width={1} height={6} fill="currentColor" />
-      <rect x={9} y={1} width={1} height={6} fill="currentColor" />
-      <rect x={1} y={0} width={1} height={1} fill="currentColor" />
-      <rect x={8} y={0} width={1} height={1} fill="currentColor" />
-      <rect x={1} y={7} width={1} height={1} fill="currentColor" />
-      <rect x={8} y={7} width={1} height={1} fill="currentColor" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_SINAL} escala={2} className="sinapse-rota-icone sinapse-rota-icone-longe" />
 }
 
-/** Balão de conversa genérico em pixel art (10x10), sem imitar ícone de marca. */
+/** Balão de conversa em pixel art (10x10 -> 20x20, 2x inteiro), sem imitar ícone de marca. */
 function IconeConversa() {
-  return (
-    <svg
-      className="sinapse-numero-icone"
-      viewBox="0 0 10 10"
-      width={16}
-      height={16}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={1} y={1} width={8} height={1} fill="currentColor" />
-      <rect x={0} y={2} width={10} height={4} fill="currentColor" />
-      <rect x={1} y={6} width={8} height={1} fill="currentColor" />
-      <rect x={2} y={7} width={2} height={1} fill="currentColor" />
-      <rect x={1} y={8} width={2} height={1} fill="currentColor" />
-      <rect x={2} y={3} width={1} height={2} className="sinapse-numero-icone-ponto" />
-      <rect x={4} y={3} width={2} height={2} className="sinapse-numero-icone-ponto" />
-      <rect x={7} y={3} width={1} height={2} className="sinapse-numero-icone-ponto" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_CONVERSA} escala={2} className="sinapse-numero-icone" />
 }
 
-/** Ícone pixelado (10x10) de cópia para o botão "Copiar número". */
+/** Ícone pixelado (8x8 -> 16x16, 2x inteiro) de cópia para o botão "Copiar número". */
 function IconeCopiar() {
-  return (
-    <svg
-      className="sinapse-acao-icone"
-      viewBox="0 0 10 10"
-      width={14}
-      height={14}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={1} y={1} width={5} height={1} fill="currentColor" />
-      <rect x={1} y={2} width={1} height={5} fill="currentColor" />
-      <rect x={3} y={3} width={6} height={1} fill="currentColor" />
-      <rect x={3} y={4} width={1} height={5} fill="currentColor" />
-      <rect x={8} y={4} width={1} height={5} fill="currentColor" />
-      <rect x={4} y={8} width={4} height={1} fill="currentColor" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_COPIAR} escala={2} className="sinapse-acao-icone" />
 }
 
 /** Tenta copiar texto via Clipboard API e, em contextos sem permissão/HTTP local, recorre a textarea temporária. */
@@ -216,8 +159,11 @@ export function Sobre({
   const [gatilhoCiclo, setGatilhoCiclo] = useState(0)
   const [copiado, setCopiado] = useState(false)
   const [copiaFalhou, setCopiaFalhou] = useState(false)
+  const [falhaAnim, setFalhaAnim] = useState(false)
   const [statusCopia, setStatusCopia] = useState('')
+  const [sinalCopia, setSinalCopia] = useState<{ readonly id: number; readonly ok: boolean } | null>(null)
   const seqPulso = useRef(0)
+  const seqCopia = useRef(0)
   const timerPulso = useRef(0)
   const timerCopia = useRef(0)
   const montadoRef = useRef(true)
@@ -268,11 +214,14 @@ export function Sobre({
 
     setCopiado(ok)
     setCopiaFalhou(!ok)
+    setFalhaAnim(!ok)
+    setSinalCopia({ id: ++seqCopia.current, ok })
     setStatusCopia(ok ? SOBRE_COPIADO_STATUS : SOBRE_COPIAR_INDISPONIVEL)
     window.clearTimeout(timerCopia.current)
     timerCopia.current = window.setTimeout(() => {
       if (!montadoRef.current) return
       setCopiado(false)
+      setFalhaAnim(false)
     }, 2400)
 
     if (ok) {
@@ -280,6 +229,8 @@ export function Sobre({
       if (movimento && x > 0 && y > 0) {
         emitirFx({ tipo: 'selo', x, y, texto: '+COPIADO', cor: 'whatsapp' })
       }
+    } else if (movimento && x > 0 && y > 0) {
+      emitirFx({ tipo: 'faisca', x, y, cor: 'acento' })
     }
   }
 
@@ -305,8 +256,9 @@ export function Sobre({
       <div className="sinapse-conteudo sinapse-sobre-grade">
         <div className="sinapse-sobre-texto">
           <div className="sinapse-sobre-cabecalho">
-            <h2 id="sinapse-sobre-titulo" className="sinapse-h2">
+            <h2 id="sinapse-sobre-titulo" className="sinapse-h2 sinapse-titulo-trilha">
               {SOBRE_TITULO}
+              <span className="sinapse-titulo-pcb" aria-hidden="true" />
             </h2>
             <div className="sinapse-sobre-marca" aria-hidden="true">
               <Monograma />
@@ -368,8 +320,13 @@ export function Sobre({
                 data-ativo={linkedin.ativo ? 'true' : 'false'}
                 {...linkedin.props}
               >
-                <span className="sinapse-sobre-linkedin-ponto" aria-hidden="true" />
                 <span>{SOBRE_LINKEDIN_ROTULO}</span>
+                <PixelSpriteAnimado
+                  sprite={SPRITE_JANELA_SAIDA}
+                  escala={2}
+                  className="sinapse-saida-janela"
+                  classeTira="sinapse-saida-janela-tira"
+                />
                 <span className="sinapse-so-leitor">{` ${AVISO_NOVA_ABA}`}</span>
               </a>
             )}
@@ -402,7 +359,7 @@ export function Sobre({
               <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" aria-hidden="true" />
             </div>
 
-            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
+            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} sinalCopia={sinalCopia} />
           </div>
 
           <Memoria
@@ -438,16 +395,34 @@ export function Sobre({
                 data-efeito=""
                 data-ativo={copiar.ativo ? 'true' : 'false'}
                 data-copiado={copiado ? 'true' : 'false'}
+                data-falhou={falhaAnim ? 'true' : 'false'}
                 onClick={aoCopiarNumero}
                 {...copiar.props}
               >
-                <IconeCopiar />
+                {copiado ? (
+                  <PixelSpriteAnimado
+                    sprite={SPRITE_COPIAR_OK}
+                    escala={2}
+                    className="sinapse-acao-icone sinapse-copiar-anim"
+                    classeTira="sinapse-copiar-ok-tira"
+                  />
+                ) : falhaAnim ? (
+                  <PixelSpriteAnimado
+                    sprite={SPRITE_COPIAR_ERRO}
+                    escala={2}
+                    className="sinapse-acao-icone sinapse-copiar-anim"
+                    classeTira="sinapse-copiar-erro-tira"
+                  />
+                ) : (
+                  <IconeCopiar />
+                )}
                 <span>{SOBRE_BOTAO_COPIAR}</span>
+                <span className="sinapse-copiar-scan" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
-                className="sinapse-dip-btn"
+                className="sinapse-dip-btn sinapse-chave-tactil"
                 aria-pressed={raioX}
                 aria-describedby="sinapse-dip-desc"
                 data-efeito=""

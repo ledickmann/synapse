@@ -46,12 +46,12 @@
 }
 
 .sinapse-sobre-marca .sinapse-monograma {
-  height: 56px;
+  height: 40px;
 }
 
 .sinapse-sobre-barra {
   font-family: var(--fonte-sinapse-display), sans-serif;
-  font-size: 38px;
+  font-size: 28px;
   line-height: 1;
   color: var(--color-sinapse-texto);
 }
@@ -215,21 +215,10 @@
     color var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
-.sinapse-sobre-linkedin-ponto {
-  width: 8px;
-  height: 8px;
-  background: var(--color-sinapse-azul);
-  flex: 0 0 auto;
-}
-
 .sinapse-sobre-linkedin[data-ativo="true"] {
   color: var(--color-sinapse-fundo-baixo);
   background: var(--color-sinapse-azul);
   border-color: var(--color-sinapse-azul);
-}
-
-.sinapse-sobre-linkedin[data-ativo="true"] .sinapse-sobre-linkedin-ponto {
-  background: var(--color-sinapse-fundo-baixo);
 }
 
 /* Bloco direito: placa de hardware com furos nos cantos, grade de pontos e trilhas em ângulo reto. */
@@ -450,8 +439,8 @@
 .sinapse-ram-mascote-btn {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -459,8 +448,8 @@
 }
 
 .sinapse-ram-mascote-btn .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   display: block;
   image-rendering: pixelated;
 }
@@ -546,9 +535,11 @@
   transition: border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
-/* Visor holográfico 32-bit "DLK" acima dos 8 chips DIMM (proporção exata 120/27). */
+/* Visor holográfico 32-bit "DLK" acima dos 8 chips DIMM (degraus inteiros 1x/2x/3x — Zero Mixels). */
 .sinapse-ram-visor {
   position: relative;
+  display: grid;
+  place-items: center;
   margin-bottom: 5px;
   background: var(--color-sinapse-fundo-baixo);
   border: 1px solid color-mix(in srgb, var(--color-sinapse-azul) 38%, transparent);
@@ -561,11 +552,24 @@
 
 .sinapse-ram-holograma {
   display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 120 / 27;
+  width: 120px;
+  height: 27px;
   image-rendering: pixelated;
   pointer-events: none;
+}
+
+@media (min-width: 360px) {
+  .sinapse-ram-holograma {
+    width: 240px;
+    height: 54px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .sinapse-ram-holograma {
+    width: 360px;
+    height: 81px;
+  }
 }
 
 /* Entalhes laterais da placa do pente de RAM. */
@@ -692,10 +696,12 @@
 }
 
 .sinapse-ram-legenda {
+  padding: 1px 5px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--color-sinapse-poeira);
+  color: var(--color-sinapse-texto-suave);
+  background: var(--color-sinapse-fundo-baixo);
   font-variant-numeric: tabular-nums;
 }
 
@@ -809,6 +815,8 @@
 }
 
 .sinapse-copiar-btn {
+  position: relative;
+  overflow: hidden;
   flex: 1 1 148px;
 }
 
@@ -824,12 +832,19 @@
   border-color: var(--color-sinapse-whatsapp-escuro);
 }
 
+.sinapse-copiar-btn[data-falhou="true"] {
+  color: var(--color-sinapse-estrela);
+  background: var(--color-sinapse-ferrugem);
+  border-color: var(--color-sinapse-dourado);
+}
+
 .sinapse-acao-icone {
   flex-shrink: 0;
 }
 
 /* Micro-chave DIP física de PCB para alternar Bastidores técnicos. */
 .sinapse-dip-btn {
+  --chave-sombra: var(--color-sinapse-linha);
   flex: 1 1 176px;
   padding-inline: 10px 12px;
   text-align: left;
@@ -887,10 +902,13 @@
 }
 
 .sinapse-dip-desc {
-  margin-top: 8px;
+  margin-top: 12px;
+  padding: 8px 10px;
   font-size: 13px;
-  line-height: 1.4;
-  color: var(--color-sinapse-texto-suave);
+  line-height: 1.45;
+  color: var(--color-sinapse-texto);
+  background: var(--color-sinapse-fundo-baixo);
+  border: 1px solid var(--color-sinapse-linha);
 }
 
 .sinapse-copiado-status {
@@ -932,8 +950,13 @@
   }
 
   .sinapse-ram-mascote-btn {
-    width: 72px;
-    height: 72px;
+    width: 96px;
+    height: 96px;
+  }
+
+  .sinapse-ram-mascote-btn .sinapse-mascote {
+    width: 96px;
+    height: 96px;
   }
 
   .sinapse-ram-chips {
@@ -951,6 +974,11 @@
     grid-template-columns: minmax(0, 7fr) minmax(380px, 5fr);
     gap: 40px;
     align-items: start;
+  }
+
+  .sinapse-sobre-dados {
+    position: sticky;
+    top: calc(var(--topo) + 24px);
   }
 }
 

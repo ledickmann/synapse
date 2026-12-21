@@ -9,6 +9,7 @@ import './estilos/mascote.css'
 import './estilos/rede.css'
 import './estilos/quem-faz.css'
 import './estilos/pixel-fx.css'
+import './estilos/pixel-ui.css'
 
 // Display largo e pesado, como o do modelo; só tem o peso 400.
 const archivoBlack = Archivo_Black({

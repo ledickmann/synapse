@@ -128,9 +128,10 @@
 .sinapse-rede-chave,
 .sinapse-rede-acao,
 .sinapse-rede-restaurar {
+  --chave-sombra: var(--color-sinapse-linha);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 44px;
   padding: 6px 8px;
   font-family: inherit;
@@ -142,10 +143,6 @@
   border: 1px solid var(--color-sinapse-ceu);
   border-radius: var(--radius-sinapse-botao);
   cursor: pointer;
-  transition:
-    background-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
 @media (min-width: 560px) {
@@ -189,30 +186,9 @@
   border-color: var(--color-sinapse-azul);
 }
 
-.sinapse-rede-chave-led,
-.sinapse-rede-acao-led,
-.sinapse-rede-restaurar-led {
-  width: 6px;
-  height: 6px;
-  background: var(--color-sinapse-linha);
-}
-
-.sinapse-rede-acao-led {
-  background: var(--color-sinapse-rosa);
-}
-
-.sinapse-rede-restaurar-led {
-  background: var(--color-sinapse-azul);
-}
-
 .sinapse-rede-chave[aria-pressed="true"] {
   background: var(--color-sinapse-fundo-alto);
   border-color: var(--cor);
-  box-shadow: inset 0 -2px 0 var(--cor);
-}
-
-.sinapse-rede-chave[aria-pressed="true"] .sinapse-rede-chave-led {
-  background: var(--cor);
 }
 
 .sinapse-rede-chave[data-ativo="true"],
@@ -221,12 +197,6 @@
   background: var(--cor);
   color: var(--color-sinapse-fundo-baixo);
   border-color: var(--cor);
-}
-
-.sinapse-rede-chave[data-ativo="true"] .sinapse-rede-chave-led,
-.sinapse-rede-acao[data-ativo="true"] .sinapse-rede-acao-led,
-.sinapse-rede-restaurar[data-ativo="true"] .sinapse-rede-restaurar-led {
-  background: var(--color-sinapse-fundo-baixo);
 }
 
 .sinapse-rede-palco {
@@ -270,7 +240,13 @@
 
 @media (min-width: 768px) {
   .sinapse-rede {
-    height: clamp(560px, 43vw, 620px);
+    height: 576px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sinapse-rede {
+    height: 620px;
   }
 }
 
@@ -294,11 +270,21 @@
 }
 
 .sinapse-operador[data-estado="andando"] {
-  transition: transform 1600ms steps(22, end);
+  transition: transform 1600ms steps(20, end);
 }
 
 .sinapse-operador[data-estado="voltando"] {
   transition: transform 1400ms steps(20, end);
+}
+
+@media (min-width: 768px) {
+  .sinapse-operador[data-estado="andando"] {
+    transition: transform 1600ms steps(22, end);
+  }
+
+  .sinapse-operador[data-estado="voltando"] {
+    transition: transform 1400ms steps(22, end);
+  }
 }
 
 .sinapse-operador[data-estado="andando"][data-rapido="true"],
@@ -320,17 +306,23 @@
   image-rendering: pixelated;
 }
 
-/* Canvas 32-bit de Escada de Jacó ligando a moldura da rede aos 3 cartões de serviço. */
-.sinapse-trilhos-jaco {
-  display: block;
+/* Canvas 32-bit de Escada de Jacó em 2x inteiros exatos dentro de caixa `overflow: hidden` (Zero Mixels). */
+.sinapse-trilhos-jaco-caixa {
   width: 100%;
   height: 26px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sinapse-trilhos-jaco {
+  display: block;
+  max-width: none;
   image-rendering: pixelated;
   pointer-events: none;
 }
 
 @media (min-width: 900px) {
-  .sinapse-trilhos-jaco {
+  .sinapse-trilhos-jaco-caixa {
     height: 36px;
   }
 }
@@ -370,9 +362,9 @@
 .sinapse-servico {
   position: relative;
   display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 6px 16px;
-  padding: 22px 20px 20px 16px;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 20px 18px 18px 16px;
   color: var(--color-sinapse-texto);
   background: transparent;
   text-decoration: none;
@@ -383,10 +375,8 @@
 
 /* O nó de saída do serviço: três células, a dele acesa; :where() permite o estado ativo sobrescrever todas. */
 .sinapse-servico-no {
-  grid-row: 1 / 3;
   display: flex;
   gap: 4px;
-  padding-top: 8px;
 }
 
 .sinapse-servico-no i {
@@ -558,9 +548,7 @@
   }
 
   .sinapse-servico-no {
-    grid-row: 1;
-    padding-top: 0;
-    margin-bottom: 14px;
+    margin-bottom: 0;
   }
 
   .sinapse-servico[data-ativo="true"] {

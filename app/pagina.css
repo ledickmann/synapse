@@ -132,10 +132,10 @@ main#conteudo-principal:focus {
 
 .sinapse-fundo {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   z-index: 0;
+  max-width: none;
   pointer-events: none;
   image-rendering: pixelated;
 }
@@ -151,10 +151,10 @@ main#conteudo-principal:focus {
 
 .sinapse-boot-canvas {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   z-index: 60;
+  max-width: none;
   pointer-events: none;
   image-rendering: pixelated;
 }
@@ -250,12 +250,21 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-marca {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
   flex-shrink: 0;
   text-decoration: none;
+}
+
+.sinapse-marca[data-ativo="true"] .sinapse-marca-nome {
+  color: var(--color-sinapse-dourado);
+}
+
+.sinapse-marca[data-ativo="true"] .sinapse-monograma-l {
+  fill: var(--color-sinapse-dourado);
 }
 
 .sinapse-monograma {
@@ -291,7 +300,7 @@ main#conteudo-principal:focus {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 44px;
   font-size: 13px;
   font-weight: 700;
@@ -302,30 +311,12 @@ main#conteudo-principal:focus {
   transition: color var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
 }
 
-.sinapse-nav-pixel {
-  width: 6px;
-  height: 6px;
-  background: currentColor;
-  transform: scale(0);
-  transition: transform var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
-}
-
 .sinapse-nav-link[aria-current="location"] {
   color: var(--color-sinapse-dourado);
 }
 
-.sinapse-nav-link[aria-current="location"] .sinapse-nav-pixel {
-  transform: scale(1);
-  background: var(--color-sinapse-acento);
-}
-
 .sinapse-nav-link[data-ativo="true"] {
   color: var(--color-sinapse-dourado);
-}
-
-.sinapse-nav-link[data-ativo="true"] .sinapse-nav-pixel {
-  transform: scale(1);
-  background: currentColor;
 }
 
 /* Fio sináptico de progresso + cometa luminoso na borda inferior do cabeçalho. */
@@ -383,8 +374,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-burger svg {
-  width: 27px;
-  height: 27px;
+  width: 22px;
+  height: 22px;
   display: block;
 }
 
@@ -455,16 +446,6 @@ main#conteudo-principal:focus {
 .sinapse-gaveta-link[aria-current="location"] .sinapse-gaveta-rotulo,
 .sinapse-gaveta-link[data-ativo="true"] .sinapse-gaveta-rotulo {
   color: var(--color-sinapse-dourado);
-}
-
-.sinapse-gaveta-link[aria-current="location"] .sinapse-nav-pixel {
-  transform: scale(1);
-  background: var(--color-sinapse-acento);
-}
-
-.sinapse-gaveta-link[data-ativo="true"] .sinapse-nav-pixel {
-  transform: scale(1);
-  background: currentColor;
 }
 
 .sinapse-gaveta-desc {
@@ -604,7 +585,11 @@ main#conteudo-principal:focus {
 
   .sinapse-nav {
     display: flex;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .sinapse-nav-link {
+    gap: 4px;
   }
 
   .sinapse-cabecalho-whatsapp {
@@ -623,7 +608,7 @@ main#conteudo-principal:focus {
 
   .sinapse-nav {
     order: 3;
-    gap: 18px;
+    gap: 16px;
   }
 
   .sinapse-nav-link {
@@ -711,21 +696,33 @@ main#conteudo-principal:focus {
   white-space: nowrap;
 }
 
-/* O Dendê 32-bit pousado na primeira linha do nome, com balão via content: attr(data-fala) (X3). */
+/* O Dendê 32-bit pousado na primeira linha do nome (48x48 = 1x inteiro, Zero Mixels, preserva X1). */
 .sinapse-pouso {
   position: absolute;
   right: 0;
-  bottom: 0.72em;
-  width: max(44px, 0.42em);
-  height: max(44px, 0.42em);
+  bottom: 28px;
+  width: 48px;
+  height: 48px;
   color: var(--color-sinapse-acento);
+}
+
+@media (min-width: 768px) {
+  .sinapse-pouso {
+    bottom: 52px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .sinapse-pouso {
+    bottom: 64px;
+  }
 }
 
 .sinapse-pouso-btn {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -733,8 +730,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-pouso-btn .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   display: block;
   image-rendering: pixelated;
 }
@@ -793,6 +790,13 @@ main#conteudo-principal:focus {
 .sinapse-marquee-janela {
   overflow: hidden;
   min-width: 0;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-sinapse-fundo-baixo) 10px,
+    var(--color-sinapse-fundo-baixo) calc(100% - 22px),
+    transparent
+  );
 }
 
 .sinapse-marquee-pausa {
@@ -1039,7 +1043,7 @@ main#conteudo-principal:focus {
   }
 }
 
-/* ---------- Botão Farol WhatsApp ---------- */
+/* ---------- Botão Farol WhatsApp (B-01=B Pulso e Antena) ---------- */
 
 .sinapse-botao {
   --botao-fundo: var(--color-sinapse-acento);
@@ -1058,9 +1062,9 @@ main#conteudo-principal:focus {
   color: var(--color-sinapse-fundo-baixo);
   background: var(--botao-fundo);
   border-radius: var(--radius-sinapse-botao);
-  box-shadow: 5px 5px 0 var(--color-sinapse-dourado);
+  box-shadow: 5px 5px 0 var(--color-sinapse-brasa);
   text-decoration: none;
-  overflow: hidden;
+  overflow: visible;
   transition:
     transform var(--dur-sinapse-curta) var(--ease-sinapse-pulso),
     box-shadow var(--dur-sinapse-curta) var(--ease-sinapse-pulso),
@@ -1077,12 +1081,12 @@ main#conteudo-principal:focus {
   flex: 0 0 auto;
 }
 
-.sinapse-wa-icone svg {
+.sinapse-wa-icone > svg {
   position: relative;
   z-index: 1;
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 
 .sinapse-wa-traco {
@@ -1090,15 +1094,17 @@ main#conteudo-principal:focus {
   transition: fill var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
-.sinapse-wa-onda {
+.sinapse-wa-antena {
   position: absolute;
-  inset: -2px;
-  border: 2px solid currentColor;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
   opacity: 0;
   pointer-events: none;
+  transition: opacity var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
-.sinapse-wa-pontos {
+.sinapse-wa-vesiculas {
   display: inline-flex;
   align-items: flex-end;
   gap: 3px;
@@ -1106,7 +1112,7 @@ main#conteudo-principal:focus {
   flex: 0 0 auto;
 }
 
-.sinapse-wa-pontos i {
+.sinapse-wa-vesiculas i {
   display: block;
   width: 4px;
   height: 4px;
@@ -1114,16 +1120,31 @@ main#conteudo-principal:focus {
   opacity: 0.55;
 }
 
-.sinapse-wa-barra {
+.sinapse-wa-pulso-trilha {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   height: 4px;
-  background: var(--color-sinapse-whatsapp-escuro);
-  transform: scaleX(0);
-  transform-origin: left center;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.sinapse-wa-pulso-crista {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-sinapse-whatsapp-escuro) 25%,
+    var(--color-sinapse-estrela) 65%,
+    var(--color-sinapse-whatsapp-escuro)
+  );
+  transform: translateX(-100%);
+  opacity: 0;
 }
 
 .sinapse-botao[data-ativo="true"],
@@ -1135,25 +1156,35 @@ main#conteudo-principal:focus {
   box-shadow: 3px 3px 0 var(--color-sinapse-whatsapp-escuro);
 }
 
-.sinapse-botao[data-ativo="true"] .sinapse-wa-onda,
-.sinapse-botao[data-carregando="true"] .sinapse-wa-onda {
-  animation: sinapse-wa-onda 960ms steps(4, end) infinite;
-}
-
-.sinapse-botao[data-ativo="true"] .sinapse-wa-pontos i,
-.sinapse-botao[data-carregando="true"] .sinapse-wa-pontos i {
+.sinapse-botao[data-ativo="true"] .sinapse-wa-antena,
+.sinapse-botao[data-carregando="true"] .sinapse-wa-antena {
   opacity: 1;
-  animation: sinapse-wa-ponto 560ms steps(2, end) infinite;
 }
 
-.sinapse-botao[data-ativo="true"] .sinapse-wa-pontos i:nth-child(2),
-.sinapse-botao[data-carregando="true"] .sinapse-wa-pontos i:nth-child(2) {
+.sinapse-botao[data-ativo="true"] .sinapse-wa-antena-tira,
+.sinapse-botao[data-carregando="true"] .sinapse-wa-antena-tira {
+  animation: sinapse-wa-antena-passos 800ms steps(1, end) infinite;
+}
+
+.sinapse-botao[data-ativo="true"] .sinapse-wa-vesiculas i,
+.sinapse-botao[data-carregando="true"] .sinapse-wa-vesiculas i {
+  opacity: 1;
+  animation: sinapse-wa-vesicula 560ms steps(2, end) infinite;
+}
+
+.sinapse-botao[data-ativo="true"] .sinapse-wa-vesiculas i:nth-child(2),
+.sinapse-botao[data-carregando="true"] .sinapse-wa-vesiculas i:nth-child(2) {
   animation-delay: 140ms;
 }
 
-.sinapse-botao[data-ativo="true"] .sinapse-wa-pontos i:nth-child(3),
-.sinapse-botao[data-carregando="true"] .sinapse-wa-pontos i:nth-child(3) {
+.sinapse-botao[data-ativo="true"] .sinapse-wa-vesiculas i:nth-child(3),
+.sinapse-botao[data-carregando="true"] .sinapse-wa-vesiculas i:nth-child(3) {
   animation-delay: 280ms;
+}
+
+.sinapse-botao[data-ativo="true"] .sinapse-wa-pulso-crista {
+  opacity: 1;
+  animation: sinapse-wa-pulso-correr 720ms steps(8, end) infinite;
 }
 
 .sinapse-botao[data-carregando="true"],
@@ -1162,22 +1193,37 @@ main#conteudo-principal:focus {
   box-shadow: 1px 1px 0 var(--color-sinapse-whatsapp-escuro);
 }
 
-.sinapse-botao[data-carregando="true"] .sinapse-wa-barra {
-  animation: sinapse-wa-carga 560ms steps(6, end) forwards;
+.sinapse-botao[data-carregando="true"] .sinapse-wa-pulso-crista {
+  width: 100%;
+  opacity: 1;
+  transform: translateX(0);
+  background: var(--color-sinapse-whatsapp-escuro);
+  animation: none;
 }
 
-@keyframes sinapse-wa-onda {
+@keyframes sinapse-wa-antena-passos {
   0% {
-    opacity: 0.72;
-    transform: scale(0.95);
+    transform: translateX(0);
   }
+  14% {
+    transform: translateX(-32px);
+  }
+  28% {
+    transform: translateX(-64px);
+  }
+  50% {
+    transform: translateX(-96px);
+  }
+  68% {
+    transform: translateX(-128px);
+  }
+  84%,
   100% {
-    opacity: 0;
-    transform: scale(1.48);
+    transform: translateX(0);
   }
 }
 
-@keyframes sinapse-wa-ponto {
+@keyframes sinapse-wa-vesicula {
   0%,
   100% {
     transform: translateY(0);
@@ -1187,12 +1233,12 @@ main#conteudo-principal:focus {
   }
 }
 
-@keyframes sinapse-wa-carga {
-  from {
-    transform: scaleX(0);
+@keyframes sinapse-wa-pulso-correr {
+  0% {
+    transform: translateX(-100%);
   }
-  to {
-    transform: scaleX(1);
+  100% {
+    transform: translateX(420%);
   }
 }
 
@@ -1347,20 +1393,38 @@ main#conteudo-principal:focus {
   font-size: clamp(24px, 8.2vw, 130px);
   width: fit-content;
   max-width: 100%;
-  padding-right: max(42px, 0.56em);
+  padding-right: 48px;
 }
 
 .sinapse-trabalhos-mascote {
   position: absolute;
   right: 0;
-  top: -0.44em;
-  width: max(40px, 0.5em);
-  height: max(40px, 0.5em);
+  top: -16px;
+  width: 40px;
+  height: 40px;
 }
 
 .sinapse-trabalhos-mascote .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .sinapse-trabalhos-titulo {
+    padding-right: 92px;
+  }
+
+  .sinapse-trabalhos-mascote {
+    top: -40px;
+    width: 80px;
+    height: 80px;
+  }
+
+  .sinapse-trabalhos-mascote .sinapse-mascote {
+    width: 80px;
+    height: 80px;
+  }
 }
 
 .sinapse-trabalhos-filtros {
@@ -1372,6 +1436,7 @@ main#conteudo-principal:focus {
 
 .sinapse-trabalhos-filtro {
   --filtro-cor: var(--color-sinapse-dourado);
+  --chave-sombra: var(--color-sinapse-fundo-alto);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1384,11 +1449,6 @@ main#conteudo-principal:focus {
   border: 2px solid var(--color-sinapse-ceu);
   border-radius: var(--radius-sinapse-botao);
   cursor: pointer;
-  transition:
-    color var(--dur-sinapse-curta) var(--ease-sinapse-pulso),
-    background-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    transform var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
 }
 
 .sinapse-trabalhos-filtro[data-categoria="site"] {
@@ -1403,28 +1463,15 @@ main#conteudo-principal:focus {
   --filtro-cor: var(--color-sinapse-pessego);
 }
 
-.sinapse-trabalhos-filtro-ponto {
-  width: 8px;
-  height: 8px;
-  background: var(--filtro-cor);
-  flex: 0 0 auto;
-}
-
 .sinapse-trabalhos-filtro[data-ativo="true"] {
   border-color: var(--filtro-cor);
   color: var(--filtro-cor);
-  transform: translateY(-2px);
 }
 
 .sinapse-trabalhos-filtro[aria-pressed="true"] {
   background: var(--filtro-cor);
   border-color: var(--filtro-cor);
   color: var(--color-sinapse-fundo-baixo);
-  box-shadow: 4px 4px 0 var(--color-sinapse-fundo-alto);
-}
-
-.sinapse-trabalhos-filtro[aria-pressed="true"] .sinapse-trabalhos-filtro-ponto {
-  background: var(--color-sinapse-fundo-baixo);
 }
 
 .sinapse-trabalhos-lista {
@@ -1450,6 +1497,7 @@ main#conteudo-principal:focus {
   background: var(--color-sinapse-fundo-baixo);
   border: 2px solid var(--color-sinapse-linha);
   border-top: 4px solid var(--trabalho-cor);
+  box-shadow: 4px 4px 0 var(--color-sinapse-fundo-alto);
   padding: 12px;
   transition:
     border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
@@ -1503,7 +1551,13 @@ main#conteudo-principal:focus {
   display: block;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: var(--color-sinapse-fundo-alto);
+  background-color: var(--color-sinapse-fundo-alto);
+  background-image: repeating-conic-gradient(
+    color-mix(in srgb, var(--color-sinapse-ceu) 24%, transparent) 0 25%,
+    transparent 0 50%
+  );
+  background-size: 8px 8px;
+  border: 1px solid var(--color-sinapse-linha);
 }
 
 .sinapse-trabalho-imagem img {
@@ -1517,14 +1571,14 @@ main#conteudo-principal:focus {
     transform var(--dur-sinapse-media) var(--ease-sinapse-pulso);
 }
 
-/* Fenda de Prisma 32-bit em canvas dual-buffer sobre a prévia 4:3. */
+/* Fenda de Prisma 32-bit (Lâmina Facetada R-02=A) em escala travada 4x (Zero Mixels) sobre a prévia 4:3.
+ * Composição source-over normal preserva a micro-borda de contraste também sobre prévias claras. */
 .sinapse-trabalho-fenda {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  max-width: none;
   pointer-events: none;
-  mix-blend-mode: screen;
   image-rendering: pixelated;
 }
 
@@ -1612,20 +1666,13 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-trabalho-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-top: auto;
   padding-top: 10px;
   font-weight: 700;
   color: var(--trabalho-cor);
-}
-
-.sinapse-trabalho-link::after {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 10px;
-  background: currentColor;
-  vertical-align: middle;
 }
 
 .sinapse-trabalho-rodape {
@@ -1759,6 +1806,7 @@ main#conteudo-principal:focus {
 
 .sinapse-perguntas-filtro {
   --filtro-cor: var(--color-sinapse-dourado);
+  --chave-sombra: var(--color-sinapse-fundo-alto);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1771,11 +1819,6 @@ main#conteudo-principal:focus {
   border: 2px solid var(--color-sinapse-ceu);
   border-radius: var(--radius-sinapse-botao);
   cursor: pointer;
-  transition:
-    color var(--dur-sinapse-curta) var(--ease-sinapse-pulso),
-    background-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    transform var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
 }
 
 .sinapse-perguntas-filtro[data-categoria="comecar"] {
@@ -1790,34 +1833,23 @@ main#conteudo-principal:focus {
   --filtro-cor: var(--color-sinapse-pessego);
 }
 
-.sinapse-perguntas-filtro-ponto {
-  width: 8px;
-  height: 8px;
-  background: var(--filtro-cor);
-  flex: 0 0 auto;
-}
-
 .sinapse-perguntas-filtro[data-ativo="true"] {
   border-color: var(--filtro-cor);
   color: var(--filtro-cor);
-  transform: translateY(-2px);
 }
 
 .sinapse-perguntas-filtro[aria-pressed="true"] {
   background: var(--filtro-cor);
   border-color: var(--filtro-cor);
   color: var(--color-sinapse-fundo-baixo);
-  box-shadow: 4px 4px 0 var(--color-sinapse-fundo-alto);
-}
-
-.sinapse-perguntas-filtro[aria-pressed="true"] .sinapse-perguntas-filtro-ponto {
-  background: var(--color-sinapse-fundo-baixo);
 }
 
 .sinapse-perguntas-lista {
   margin-top: 22px;
   display: grid;
   gap: 2px;
+  background: var(--color-sinapse-fundo);
+  border: 1px solid var(--color-sinapse-linha);
 }
 
 .sinapse-pergunta {
@@ -1897,7 +1929,7 @@ main#conteudo-principal:focus {
 .sinapse-pergunta-ponte {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
   margin-top: 8px;
   font-size: 15px;
@@ -1905,15 +1937,6 @@ main#conteudo-principal:focus {
   color: var(--color-sinapse-dourado);
   text-decoration: none;
   transition: color var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
-}
-
-.sinapse-pergunta-ponte::after {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  background: currentColor;
-  flex: 0 0 auto;
 }
 
 .sinapse-pergunta-ponte[data-ativo="true"] {
@@ -2002,8 +2025,8 @@ main#conteudo-principal:focus {
 .sinapse-aceno-btn {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -2011,8 +2034,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-aceno-btn .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   display: block;
   image-rendering: pixelated;
 }
@@ -2058,7 +2081,7 @@ main#conteudo-principal:focus {
 
 .sinapse-montador {
   margin-top: 26px;
-  max-width: 720px;
+  max-width: 780px;
   display: grid;
   gap: 18px;
   padding: 18px;
@@ -2085,6 +2108,7 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-montador-chip {
+  --chave-sombra: var(--color-sinapse-brasa);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2098,35 +2122,17 @@ main#conteudo-principal:focus {
   border: 2px solid color-mix(in srgb, var(--color-sinapse-pessego) 42%, var(--color-sinapse-ferrugem));
   border-radius: var(--radius-sinapse-botao);
   cursor: pointer;
-  transition:
-    color var(--dur-sinapse-curta) var(--ease-sinapse-pulso),
-    background-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    transform var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
-}
-
-.sinapse-montador-chip-ponto {
-  width: 8px;
-  height: 8px;
-  background: var(--color-sinapse-dourado);
-  flex: 0 0 auto;
 }
 
 .sinapse-montador-chip[data-ativo="true"] {
   border-color: var(--color-sinapse-dourado);
   color: var(--color-sinapse-dourado);
-  transform: translateY(-2px);
 }
 
 .sinapse-montador-chip[aria-pressed="true"] {
   background: var(--color-sinapse-dourado);
   border-color: var(--color-sinapse-dourado);
   color: var(--color-sinapse-fundo-baixo);
-  box-shadow: 3px 3px 0 var(--color-sinapse-brasa);
-}
-
-.sinapse-montador-chip[aria-pressed="true"] .sinapse-montador-chip-ponto {
-  background: var(--color-sinapse-fundo-baixo);
 }
 
 .sinapse-montador-previa {
@@ -2165,8 +2171,13 @@ main#conteudo-principal:focus {
 
 @media (min-width: 768px) {
   .sinapse-aceno-btn {
-    width: 68px;
-    height: 68px;
+    width: 96px;
+    height: 96px;
+  }
+
+  .sinapse-aceno-btn .sinapse-mascote {
+    width: 96px;
+    height: 96px;
   }
 
   .sinapse-aceno-balao {
@@ -2221,6 +2232,7 @@ main#conteudo-principal:focus {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 44px;
   font-size: 14px;
   font-weight: 500;
@@ -2231,16 +2243,6 @@ main#conteudo-principal:focus {
 
 .sinapse-rodape-link[data-ativo="true"] {
   color: var(--color-sinapse-dourado);
-}
-
-/* O pixel fica no vão à esquerda, para o texto alinhar com a margem da página. */
-.sinapse-rodape-link .sinapse-nav-pixel {
-  position: absolute;
-  left: -14px;
-}
-
-.sinapse-rodape-link[data-ativo="true"] .sinapse-nav-pixel {
-  transform: scale(1);
 }
 
 /* ---------- Página 404 estática (app/not-found.tsx -> out/404.html) ---------- */
@@ -2292,7 +2294,7 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-nao-encontrada-texto {
-  margin-bottom: 28px;
+  margin-bottom: 32px;
   font-size: clamp(16px, 2vw, 18px);
   line-height: 1.6;
   color: var(--color-sinapse-texto-suave);
@@ -2301,7 +2303,7 @@ main#conteudo-principal:focus {
 .sinapse-nao-encontrada-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 
@@ -2355,10 +2357,49 @@ main#conteudo-principal:focus {
   .sinapse-nome-linha,
   .sinapse-pergunta-corpo,
   .sinapse-servico-pratica-lista,
-  .sinapse-wa-onda,
-  .sinapse-wa-pontos i,
-  .sinapse-wa-barra {
+  .sinapse-wa-antena-tira,
+  .sinapse-wa-pulso-crista,
+  .sinapse-wa-vesiculas i,
+  .sinapse-led-smd-tira,
+  .sinapse-pausa-metamorfose-tira,
+  .sinapse-nav-neuronio-tira,
+  .sinapse-rodape-topo-tira,
+  .sinapse-rodape-replay-tira,
+  .sinapse-saida-janela-tira,
+  .sinapse-copiar-ok-tira,
+  .sinapse-copiar-erro-tira,
+  .sinapse-copiar-scan,
+  .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
+  .sinapse-rede-chuvisco,
+  .sinapse-rede-restaurar,
+  .sinapse-404-tira,
+  .sinapse-dither-pulso,
+  .sinapse-crista-brasas::before,
+  .sinapse-rodape-placa-chao,
+  .sinapse-titulo-pcb {
     animation: none !important;
+    transition: none !important;
+  }
+
+  .sinapse-dither-pulso,
+  .sinapse-crista-brasas::before {
+    opacity: 0 !important;
+  }
+
+  .sinapse-titulo-pcb {
+    transform: scaleX(1) !important;
+    opacity: 0.45 !important;
+  }
+
+  .sinapse-pergunta::details-content,
+  .sinapse-trabalho-detalhes-bloco::details-content,
+  .sinapse-servico-pratica::details-content {
+    transition: none !important;
+  }
+
+  .sinapse-botao[data-ativo="true"] .sinapse-wa-antena-tira,
+  .sinapse-botao[data-carregando="true"] .sinapse-wa-antena-tira {
+    transform: translateX(-64px);
   }
 
   .sinapse-boot,
@@ -2382,10 +2423,49 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-nome-linha,
 .sinapse-invol[data-motion="reduzido"] .sinapse-pergunta-corpo,
 .sinapse-invol[data-motion="reduzido"] .sinapse-servico-pratica-lista,
-.sinapse-invol[data-motion="reduzido"] .sinapse-wa-onda,
-.sinapse-invol[data-motion="reduzido"] .sinapse-wa-pontos i,
-.sinapse-invol[data-motion="reduzido"] .sinapse-wa-barra {
+.sinapse-invol[data-motion="reduzido"] .sinapse-wa-antena-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-wa-pulso-crista,
+.sinapse-invol[data-motion="reduzido"] .sinapse-wa-vesiculas i,
+.sinapse-invol[data-motion="reduzido"] .sinapse-led-smd-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-pausa-metamorfose-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-nav-neuronio-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rodape-topo-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rodape-replay-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-saida-janela-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-copiar-ok-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-copiar-erro-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-copiar-scan,
+.sinapse-invol[data-motion="reduzido"] .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rede-chuvisco,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rede-restaurar,
+.sinapse-invol[data-motion="reduzido"] .sinapse-404-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-dither-pulso,
+.sinapse-invol[data-motion="reduzido"] .sinapse-crista-brasas::before,
+.sinapse-invol[data-motion="reduzido"] .sinapse-rodape-placa-chao,
+.sinapse-invol[data-motion="reduzido"] .sinapse-titulo-pcb {
   animation: none !important;
+  transition: none !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-dither-pulso,
+.sinapse-invol[data-motion="reduzido"] .sinapse-crista-brasas::before {
+  opacity: 0 !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-titulo-pcb {
+  transform: scaleX(1) !important;
+  opacity: 0.45 !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-pergunta::details-content,
+.sinapse-invol[data-motion="reduzido"] .sinapse-trabalho-detalhes-bloco::details-content,
+.sinapse-invol[data-motion="reduzido"] .sinapse-servico-pratica::details-content {
+  transition: none !important;
+}
+
+.sinapse-invol[data-motion="reduzido"] .sinapse-botao[data-ativo="true"] .sinapse-wa-antena-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-botao[data-carregando="true"] .sinapse-wa-antena-tira {
+  transform: translateX(-64px);
 }
 
 .sinapse-invol[data-motion="reduzido"] .sinapse-boot,
