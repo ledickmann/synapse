@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type MouseEvent } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 import {
   OPCOES_ASSUNTO_WHATSAPP,
   OPCOES_FORMATO_WHATSAPP,
@@ -77,7 +77,7 @@ function ChipMontador({
     const rect = e.currentTarget.getBoundingClientRect()
     const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2
     const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2
-    if (x > 0 && y > 0) emitirFx({ tipo: 'ondas', x, y, cor: 'whatsapp' })
+    if (x > 0 && y > 0) emitirFx({ tipo: 'faisca', x, y, cor: 'whatsapp' })
   }
 
   return (
@@ -143,11 +143,24 @@ export function Contato({
   const [formato, setFormato] = useState<FormatoWhatsApp>('qualquer')
   const [botaoAtivo, setBotaoAtivo] = useState(false)
   const [pulsoLocal, setPulsoLocal] = useState(0)
+  const previaRef = useRef<HTMLDivElement>(null)
 
   const assunto = assuntoControlado ?? assuntoLocal
   const pulsoDende = pulsoLocal + pulsoAssuntoExterno
   const mensagem = montarMensagemWhatsApp(assunto, formato)
   const hrefWhatsApp = linkWhatsApp(mensagem)
+
+  const pulsarPrevia = () => {
+    if (!movimento) return
+    const r = previaRef.current?.getBoundingClientRect()
+    if (r && r.width > 0 && r.height > 0) {
+      emitirFx({
+        tipo: 'varredura',
+        rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+        cor: 'whatsapp',
+      })
+    }
+  }
 
   const escolherAssunto = (proximo: AssuntoWhatsApp) => {
     if (aoMudarAssunto) {
@@ -156,11 +169,13 @@ export function Contato({
       setAssuntoLocal(proximo)
       setPulsoLocal((n) => n + 1)
     }
+    pulsarPrevia()
   }
 
   const escolherFormato = (proximo: FormatoWhatsApp) => {
     setFormato(proximo)
     setPulsoLocal((n) => n + 1)
+    pulsarPrevia()
   }
 
   return (
@@ -221,7 +236,7 @@ export function Contato({
             </div>
           </div>
 
-          <div className="sinapse-montador-previa">
+          <div ref={previaRef} className="sinapse-montador-previa">
             <span className="sinapse-montador-previa-rotulo">{CONTATO_MONTADOR_PREVIA_ROTULO}</span>
             <p className="sinapse-montador-mensagem" role="status" aria-live="polite">
               {mensagem}

@@ -24,7 +24,7 @@ import { limparQuadro, porPixel, somarBrilho, type QuadroDual } from './pixel/bu
 import { type CorFendaPrisma } from './pixel/fenda'
 import { FendaPrisma, type PonteiroFenda } from './pixel/FendaPrisma'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { sombrearRgb, type PaletaPixel, type Rgb } from './pixel/paleta'
+import { criarRampaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
 import { useRevelar } from './revelar'
 
 const CICLO_DENDE_TRABALHOS_MS = 3600
@@ -278,6 +278,7 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
   const desenharDendeDourado = useCallback((quadro: QuadroDual, paleta: PaletaPixel, ctx: ContextoQuadroDende) => {
     limparQuadro(quadro, paleta.fundoBaixo, 0)
     const ativa = categoriaAtivaRef.current
+    const rampaDourado = criarRampaPixel(paleta.dourado, paleta, { fundo: paleta.fundoBaixo })
     const tip = pontaDaCategoria(paleta, ativa)
 
     if (!ctx.movimento) {
@@ -285,7 +286,7 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
       const sway: -1 | 0 | 1 = passo === 1 ? 1 : passo === 3 ? -1 : 0
       desenharDende(quadro, 7, 8, {
         body: paleta.dourado,
-        shadow: sombrearRgb(paleta.dourado, 0.58),
+        shadow: rampaDourado.sombra,
         hi: paleta.estrela,
         tip,
         core: paleta.acento,
@@ -348,7 +349,7 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
 
     desenharDende(quadro, 7, oy, {
       body: paleta.dourado,
-      shadow: sombrearRgb(paleta.dourado, 0.58),
+      shadow: rampaDourado.sombra,
       hi: paleta.estrela,
       tip,
       core: paleta.acento,

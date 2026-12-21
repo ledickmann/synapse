@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from 'react'
 import { linkWhatsApp } from '@/lib/contato'
 import { NOME_COMPLETO } from '@/lib/marca'
@@ -12,9 +13,11 @@ import {
   NAV_DESCRICOES,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
-import { PasseioDende } from './mascote/PasseioDende'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
+
+// Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
+const PasseioDende = dynamic(() => import('./mascote/PasseioDende').then((m) => m.PasseioDende), { ssr: false })
 
 const SECOES_OBSERVADAS = ['topo', 'servicos', 'trabalhos', 'quem', 'perguntas', 'contato'] as const
 const CONSULTA_MOBILE = '(max-width: 767.98px)'
@@ -22,31 +25,31 @@ const CONSULTA_DESKTOP_LARGO = '(min-width: 1024px)'
 const WHATSAPP_HREF = linkWhatsApp()
 
 const PIXEIS_GRADE_3X3: readonly (readonly [number, number])[] = [
-  [1, 1],
-  [4, 1],
-  [7, 1],
-  [1, 4],
-  [4, 4],
-  [7, 4],
-  [1, 7],
-  [4, 7],
-  [7, 7],
+  [2, 2],
+  [5, 2],
+  [8, 2],
+  [2, 5],
+  [5, 5],
+  [8, 5],
+  [2, 8],
+  [5, 8],
+  [8, 8],
 ]
 
 const PIXEIS_FECHAR_X: readonly (readonly [number, number])[] = [
-  [1, 1],
   [2, 2],
   [3, 3],
   [4, 4],
   [5, 5],
   [6, 6],
   [7, 7],
-  [7, 1],
-  [6, 2],
-  [5, 3],
-  [3, 5],
-  [2, 6],
-  [1, 7],
+  [8, 8],
+  [8, 2],
+  [7, 3],
+  [6, 4],
+  [4, 6],
+  [3, 7],
+  [2, 8],
 ]
 
 /** Propriedades do cabeçalho fixo com fio sináptico, scroll-spy, gaveta mobile e Dendê 1:1. */
@@ -207,7 +210,7 @@ function BotaoMenuMobile({
       onClick={aoAlternar}
       {...props}
     >
-      <svg viewBox="0 0 9 9" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+      <svg viewBox="0 0 11 11" width={22} height={22} shapeRendering="crispEdges" aria-hidden="true" focusable="false">
         {pixeis.map(([x, y]) => (
           <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="currentColor" />
         ))}
@@ -264,7 +267,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
         if (barra) barra.style.transform = `scaleX(${progresso.toFixed(4)})`
         if (cometa) {
           if (progresso > 0.002) {
-            const xCometa = Math.max(0, Math.min(larguraHeader - 6, Math.round(progresso * larguraHeader) - 3))
+            const xCometa = Math.max(2, Math.min(larguraHeader - 10, Math.round(progresso * larguraHeader) - 3))
             cometa.style.opacity = '1'
             cometa.style.transform = `translateX(${xCometa}px)`
           } else {

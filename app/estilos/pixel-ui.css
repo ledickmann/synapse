@@ -1,0 +1,198 @@
+/* Camada dedicada de Pixel Art UI ("Clean Pixel"):
+   - Sprites SVG inline em unidade canônica U = 2 px (Zero Mixels)
+   - Divisores horizontais Bayer 4x4 (0 JS, estáticos em G7/X4)
+   - Cabeçalhos de serviços, processo progressivo 1->4, FAQ centralizado, fundo Bayer do Contato e 404.
+   Cores vêm exclusivamente de app/tokens.css (G26). */
+
+.sinapse-pixel-sprite {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* ---------- Divisores Bayer 4x4 entre seções (estáticos, CLS = 0) ---------- */
+
+.sinapse-dither-divisor {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  line-height: 0;
+  pointer-events: none;
+  background: var(--color-sinapse-fundo-baixo);
+}
+
+.sinapse-dither-svg {
+  display: block;
+  width: 100%;
+  height: 12px;
+}
+
+/* Remove a linha reta dura das seções que já recebem o divisor Bayer 4x4 acima delas. */
+.sinapse-dither-divisor + .sinapse-secao {
+  border-top: 0;
+}
+
+/* ---------- Emblemas nos cartões de serviço (#servicos) ---------- */
+
+.sinapse-servico-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sinapse-servico-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-sinapse-fundo);
+  border: 2px solid color-mix(in srgb, var(--cor) 58%, var(--color-sinapse-linha));
+}
+
+.sinapse-servico[data-ativo="true"] .sinapse-servico-icone,
+.sinapse-servico[data-vencedora="true"] .sinapse-servico-icone {
+  border-color: var(--cor);
+  background: var(--color-sinapse-fundo-baixo);
+}
+
+/* ---------- Faixa do processo em 4 etapas: ícones pixel 24x24 + barra LED 1/4 a 4/4 ---------- */
+
+.sinapse-processo-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sinapse-processo-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-sinapse-fundo);
+  border: 2px solid color-mix(in srgb, var(--cor-etapa) 58%, var(--color-sinapse-linha));
+}
+
+.sinapse-processo-progresso {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sinapse-processo-progresso i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--color-sinapse-fundo-alto);
+  border: 1px solid var(--color-sinapse-linha);
+}
+
+.sinapse-processo-progresso i[data-aceso="true"] {
+  background: var(--cor-etapa);
+  border-color: var(--cor-etapa);
+}
+
+/* ---------- Perguntas (#perguntas): equilíbrio no desktop (>= 1024 px), Dendê 1x/2x e ícones nos filtros ---------- */
+
+.sinapse-perguntas-topo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sinapse-perguntas-mascote {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+}
+
+.sinapse-perguntas-mascote .sinapse-mascote {
+  display: block;
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.sinapse-perguntas-filtro-icone {
+  color: var(--filtro-cor);
+}
+
+.sinapse-perguntas-filtro[aria-pressed="true"] .sinapse-perguntas-filtro-icone {
+  color: var(--color-sinapse-fundo-baixo);
+}
+
+@media (min-width: 1024px) {
+  .sinapse-perguntas-conteudo {
+    margin-inline: auto;
+    max-width: 820px;
+  }
+
+  .sinapse-perguntas-mascote,
+  .sinapse-perguntas-mascote .sinapse-mascote {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+/* ---------- Fundo Bayer 4x4 ultra-sutil em #contato (reconecta à linguagem 32-bit mantendo silêncio visual) ---------- */
+
+.sinapse-contato {
+  background-color: var(--color-sinapse-marrom);
+  background-image:
+    repeating-conic-gradient(
+      color-mix(in srgb, var(--color-sinapse-ferrugem) 22%, transparent) 0 25%,
+      transparent 0 50%
+    ),
+    linear-gradient(180deg, var(--color-sinapse-ferrugem) 0%, var(--color-sinapse-marrom) 72%);
+  background-size:
+    8px 8px,
+    100% 100%;
+}
+
+/* ---------- Página 404 estática: fundo Carina ditherizado sem xadrez agressivo + ilustração 4x ---------- */
+
+.sinapse-nao-encontrada-invol {
+  min-height: 100svh;
+  background-color: var(--color-sinapse-fundo-baixo);
+  background-image:
+    repeating-conic-gradient(
+      color-mix(in srgb, var(--color-sinapse-fundo-alto) 28%, transparent) 0 25%,
+      transparent 0 50%
+    ),
+    linear-gradient(
+      180deg,
+      var(--color-sinapse-fundo-baixo) 0%,
+      var(--color-sinapse-fundo) 68%,
+      var(--color-sinapse-fundo-baixo) 100%
+    );
+  background-size:
+    8px 8px,
+    100% 100%;
+  background-attachment: scroll, fixed;
+}
+
+.sinapse-nao-encontrada-ilustracao {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  background: var(--color-sinapse-fundo);
+  border: 1px solid var(--color-sinapse-linha);
+  overflow: hidden;
+}
+
+.sinapse-nao-encontrada-arte {
+  width: 144px;
+  height: 72px;
+}
+
+@media (min-width: 480px) {
+  .sinapse-nao-encontrada-arte {
+    width: 192px;
+    height: 96px;
+  }
+}

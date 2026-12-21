@@ -19,7 +19,7 @@ function IconeWhatsAppPixel() {
   return (
     <span className="sinapse-wa-icone" aria-hidden="true">
       <span className="sinapse-wa-onda" />
-      <svg viewBox="0 0 12 12" width={18} height={18} shapeRendering="crispEdges" focusable="false">
+      <svg viewBox="0 0 12 12" width={24} height={24} shapeRendering="crispEdges" aria-hidden="true" focusable="false">
         <rect x={3} y={1} width={6} height={1} fill="currentColor" />
         <rect x={2} y={2} width={8} height={1} fill="currentColor" />
         <rect x={1} y={3} width={10} height={5} fill="currentColor" />

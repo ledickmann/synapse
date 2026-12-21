@@ -24,12 +24,14 @@ import {
   coordenadaFormatada,
   numeroFormatado,
 } from '@/lib/texto'
+import { SPRITE_CONVERSA, SPRITE_COPIAR, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { LeitorDende } from './mascote/LeitorDende'
 import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
+import { PixelSprite } from './pixel/PixelSprite'
 import { useRevelar } from './revelar'
 
 const COORDENADA_GRAUS = coordenadaFormatada()
@@ -54,101 +56,24 @@ function Trechos() {
   )
 }
 
-/** Pino em pixel art (10x10) para atendimento presencial em Blumenau e região. */
+/** Pino em pixel art (10x10 -> 20x20, 2x inteiro) para atendimento presencial em Blumenau e região. */
 function IconePino() {
-  return (
-    <svg
-      className="sinapse-rota-icone sinapse-rota-icone-perto"
-      viewBox="0 0 10 10"
-      width={20}
-      height={20}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={3} y={0} width={4} height={1} fill="currentColor" />
-      <rect x={2} y={1} width={6} height={1} fill="currentColor" />
-      <rect x={1} y={2} width={3} height={3} fill="currentColor" />
-      <rect x={6} y={2} width={3} height={3} fill="currentColor" />
-      <rect x={4} y={2} width={2} height={1} fill="currentColor" />
-      <rect x={4} y={4} width={2} height={1} fill="currentColor" />
-      <rect x={2} y={5} width={6} height={1} fill="currentColor" />
-      <rect x={3} y={6} width={4} height={2} fill="currentColor" />
-      <rect x={4} y={8} width={2} height={2} fill="currentColor" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_PINO} escala={2} className="sinapse-rota-icone sinapse-rota-icone-perto" />
 }
 
-/** Antena e ondas em pixel art (10x10) para atendimento à distância em todo o Brasil. */
+/** Antena e ondas em pixel art (10x10 -> 20x20, 2x inteiro) para atendimento à distância em todo o Brasil. */
 function IconeSinal() {
-  return (
-    <svg
-      className="sinapse-rota-icone sinapse-rota-icone-longe"
-      viewBox="0 0 10 10"
-      width={20}
-      height={20}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={4} y={3} width={2} height={7} fill="currentColor" />
-      <rect x={3} y={9} width={4} height={1} fill="currentColor" />
-      <rect x={2} y={2} width={1} height={4} fill="currentColor" />
-      <rect x={7} y={2} width={1} height={4} fill="currentColor" />
-      <rect x={0} y={1} width={1} height={6} fill="currentColor" />
-      <rect x={9} y={1} width={1} height={6} fill="currentColor" />
-      <rect x={1} y={0} width={1} height={1} fill="currentColor" />
-      <rect x={8} y={0} width={1} height={1} fill="currentColor" />
-      <rect x={1} y={7} width={1} height={1} fill="currentColor" />
-      <rect x={8} y={7} width={1} height={1} fill="currentColor" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_SINAL} escala={2} className="sinapse-rota-icone sinapse-rota-icone-longe" />
 }
 
-/** Balão de conversa genérico em pixel art (10x10), sem imitar ícone de marca. */
+/** Balão de conversa em pixel art (10x10 -> 20x20, 2x inteiro), sem imitar ícone de marca. */
 function IconeConversa() {
-  return (
-    <svg
-      className="sinapse-numero-icone"
-      viewBox="0 0 10 10"
-      width={16}
-      height={16}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={1} y={1} width={8} height={1} fill="currentColor" />
-      <rect x={0} y={2} width={10} height={4} fill="currentColor" />
-      <rect x={1} y={6} width={8} height={1} fill="currentColor" />
-      <rect x={2} y={7} width={2} height={1} fill="currentColor" />
-      <rect x={1} y={8} width={2} height={1} fill="currentColor" />
-      <rect x={2} y={3} width={1} height={2} className="sinapse-numero-icone-ponto" />
-      <rect x={4} y={3} width={2} height={2} className="sinapse-numero-icone-ponto" />
-      <rect x={7} y={3} width={1} height={2} className="sinapse-numero-icone-ponto" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_CONVERSA} escala={2} className="sinapse-numero-icone" />
 }
 
-/** Ícone pixelado (10x10) de cópia para o botão "Copiar número". */
+/** Ícone pixelado (8x8 -> 16x16, 2x inteiro) de cópia para o botão "Copiar número". */
 function IconeCopiar() {
-  return (
-    <svg
-      className="sinapse-acao-icone"
-      viewBox="0 0 10 10"
-      width={14}
-      height={14}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x={1} y={1} width={5} height={1} fill="currentColor" />
-      <rect x={1} y={2} width={1} height={5} fill="currentColor" />
-      <rect x={3} y={3} width={6} height={1} fill="currentColor" />
-      <rect x={3} y={4} width={1} height={5} fill="currentColor" />
-      <rect x={8} y={4} width={1} height={5} fill="currentColor" />
-      <rect x={4} y={8} width={4} height={1} fill="currentColor" />
-    </svg>
-  )
+  return <PixelSprite sprite={SPRITE_COPIAR} escala={2} className="sinapse-acao-icone" />
 }
 
 /** Tenta copiar texto via Clipboard API e, em contextos sem permissão/HTTP local, recorre a textarea temporária. */

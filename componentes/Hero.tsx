@@ -21,11 +21,13 @@ import {
   PAPEIS_ATALHOS,
   type AtalhoPapel,
 } from '@/lib/texto'
+import { SPRITE_PAUSA, SPRITE_REPRODUZIR } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Decodificar } from './Decodificar'
 import { PousoDende } from './mascote/PousoDende'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
+import { PixelSprite } from './pixel/PixelSprite'
 
 const CORES_PAPEL: readonly CorTokenFx[] = ['acento', 'dourado', 'azul', 'pessego', 'rosa']
 const COOLDOWN_REDECOD_MS = 450
@@ -160,29 +162,11 @@ function BotaoPausarAnimacoes({ pausado, aoAlternar }: { readonly pausado: boole
       onClick={aoAlternar}
       {...props}
     >
-      <svg
+      <PixelSprite
+        sprite={pausado ? SPRITE_REPRODUZIR : SPRITE_PAUSA}
+        escala={2}
         className="sinapse-marquee-pausa-icone"
-        viewBox="0 0 10 10"
-        width={12}
-        height={12}
-        shapeRendering="crispEdges"
-        aria-hidden="true"
-        focusable="false"
-      >
-        {pausado ? (
-          <>
-            <rect x={2} y={1} width={2} height={8} fill="currentColor" />
-            <rect x={4} y={2} width={2} height={6} fill="currentColor" />
-            <rect x={6} y={3} width={2} height={4} fill="currentColor" />
-            <rect x={8} y={4} width={1} height={2} fill="currentColor" />
-          </>
-        ) : (
-          <>
-            <rect x={2} y={1} width={2} height={8} fill="currentColor" />
-            <rect x={6} y={1} width={2} height={8} fill="currentColor" />
-          </>
-        )}
-      </svg>
+      />
       <span>{HERO_PAUSAR_CURTO}</span>
       <span className="sinapse-marquee-pausa-ext">{HERO_PAUSAR_COMPLEMENTO}</span>
     </button>

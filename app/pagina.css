@@ -132,10 +132,10 @@ main#conteudo-principal:focus {
 
 .sinapse-fundo {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   z-index: 0;
+  max-width: none;
   pointer-events: none;
   image-rendering: pixelated;
 }
@@ -151,10 +151,10 @@ main#conteudo-principal:focus {
 
 .sinapse-boot-canvas {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   z-index: 60;
+  max-width: none;
   pointer-events: none;
   image-rendering: pixelated;
 }
@@ -383,8 +383,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-burger svg {
-  width: 27px;
-  height: 27px;
+  width: 22px;
+  height: 22px;
   display: block;
 }
 
@@ -711,21 +711,33 @@ main#conteudo-principal:focus {
   white-space: nowrap;
 }
 
-/* O Dendê 32-bit pousado na primeira linha do nome, com balão via content: attr(data-fala) (X3). */
+/* O Dendê 32-bit pousado na primeira linha do nome (48x48 = 1x inteiro, Zero Mixels, preserva X1). */
 .sinapse-pouso {
   position: absolute;
   right: 0;
-  bottom: 0.72em;
-  width: max(44px, 0.42em);
-  height: max(44px, 0.42em);
+  bottom: 28px;
+  width: 48px;
+  height: 48px;
   color: var(--color-sinapse-acento);
+}
+
+@media (min-width: 768px) {
+  .sinapse-pouso {
+    bottom: 52px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .sinapse-pouso {
+    bottom: 64px;
+  }
 }
 
 .sinapse-pouso-btn {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -733,8 +745,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-pouso-btn .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   display: block;
   image-rendering: pixelated;
 }
@@ -793,6 +805,13 @@ main#conteudo-principal:focus {
 .sinapse-marquee-janela {
   overflow: hidden;
   min-width: 0;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-sinapse-fundo-baixo) 10px,
+    var(--color-sinapse-fundo-baixo) calc(100% - 22px),
+    transparent
+  );
 }
 
 .sinapse-marquee-pausa {
@@ -1058,7 +1077,7 @@ main#conteudo-principal:focus {
   color: var(--color-sinapse-fundo-baixo);
   background: var(--botao-fundo);
   border-radius: var(--radius-sinapse-botao);
-  box-shadow: 5px 5px 0 var(--color-sinapse-dourado);
+  box-shadow: 5px 5px 0 var(--color-sinapse-brasa);
   text-decoration: none;
   overflow: hidden;
   transition:
@@ -1081,8 +1100,8 @@ main#conteudo-principal:focus {
   position: relative;
   z-index: 1;
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 
 .sinapse-wa-traco {
@@ -1347,20 +1366,38 @@ main#conteudo-principal:focus {
   font-size: clamp(24px, 8.2vw, 130px);
   width: fit-content;
   max-width: 100%;
-  padding-right: max(42px, 0.56em);
+  padding-right: 48px;
 }
 
 .sinapse-trabalhos-mascote {
   position: absolute;
   right: 0;
-  top: -0.44em;
-  width: max(40px, 0.5em);
-  height: max(40px, 0.5em);
+  top: -16px;
+  width: 40px;
+  height: 40px;
 }
 
 .sinapse-trabalhos-mascote .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .sinapse-trabalhos-titulo {
+    padding-right: 92px;
+  }
+
+  .sinapse-trabalhos-mascote {
+    top: -40px;
+    width: 80px;
+    height: 80px;
+  }
+
+  .sinapse-trabalhos-mascote .sinapse-mascote {
+    width: 80px;
+    height: 80px;
+  }
 }
 
 .sinapse-trabalhos-filtros {
@@ -1450,6 +1487,7 @@ main#conteudo-principal:focus {
   background: var(--color-sinapse-fundo-baixo);
   border: 2px solid var(--color-sinapse-linha);
   border-top: 4px solid var(--trabalho-cor);
+  box-shadow: 4px 4px 0 var(--color-sinapse-fundo-alto);
   padding: 12px;
   transition:
     border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
@@ -1504,6 +1542,7 @@ main#conteudo-principal:focus {
   aspect-ratio: 4 / 3;
   overflow: hidden;
   background: var(--color-sinapse-fundo-alto);
+  border: 1px solid var(--color-sinapse-linha);
 }
 
 .sinapse-trabalho-imagem img {
@@ -1517,12 +1556,12 @@ main#conteudo-principal:focus {
     transform var(--dur-sinapse-media) var(--ease-sinapse-pulso);
 }
 
-/* Fenda de Prisma 32-bit em canvas dual-buffer sobre a prévia 4:3. */
+/* Fenda de Prisma 32-bit em escala travada 4x (Zero Mixels) sobre a prévia 4:3. */
 .sinapse-trabalho-fenda {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  max-width: none;
   pointer-events: none;
   mix-blend-mode: screen;
   image-rendering: pixelated;
@@ -1818,6 +1857,8 @@ main#conteudo-principal:focus {
   margin-top: 22px;
   display: grid;
   gap: 2px;
+  background: var(--color-sinapse-fundo);
+  border: 1px solid var(--color-sinapse-linha);
 }
 
 .sinapse-pergunta {
@@ -2002,8 +2043,8 @@ main#conteudo-principal:focus {
 .sinapse-aceno-btn {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -2011,8 +2052,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-aceno-btn .sinapse-mascote {
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  height: 48px;
   display: block;
   image-rendering: pixelated;
 }
@@ -2058,7 +2099,7 @@ main#conteudo-principal:focus {
 
 .sinapse-montador {
   margin-top: 26px;
-  max-width: 720px;
+  max-width: 780px;
   display: grid;
   gap: 18px;
   padding: 18px;
@@ -2165,8 +2206,13 @@ main#conteudo-principal:focus {
 
 @media (min-width: 768px) {
   .sinapse-aceno-btn {
-    width: 68px;
-    height: 68px;
+    width: 96px;
+    height: 96px;
+  }
+
+  .sinapse-aceno-btn .sinapse-mascote {
+    width: 96px;
+    height: 96px;
   }
 
   .sinapse-aceno-balao {
@@ -2292,7 +2338,7 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-nao-encontrada-texto {
-  margin-bottom: 28px;
+  margin-bottom: 32px;
   font-size: clamp(16px, 2vw, 18px);
   line-height: 1.6;
   color: var(--color-sinapse-texto-suave);
@@ -2301,7 +2347,7 @@ main#conteudo-principal:focus {
 .sinapse-nao-encontrada-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 

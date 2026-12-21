@@ -2,7 +2,9 @@ import type { Metadata } from 'next'
 import { BotaoWhatsApp } from '@/componentes/BotaoWhatsApp'
 import { LinkAtivo } from '@/componentes/LinkAtivo'
 import { Monograma } from '@/componentes/Monograma'
+import { PixelSprite } from '@/componentes/pixel/PixelSprite'
 import { NOME_COMPLETO } from '@/lib/marca'
+import { SPRITE_SINAPSE_404 } from '@/lib/sprites/catalogo'
 import { NAO_ENCONTRADA_CODIGO, NAO_ENCONTRADA_TEXTO, NAO_ENCONTRADA_TITULO, NAO_ENCONTRADA_VOLTAR } from '@/lib/texto'
 
 /** Metadados da página 404 estática (`out/404.html`), sem indexação em buscadores. */
@@ -27,6 +29,9 @@ export default function PaginaNaoEncontrada() {
       </header>
       <main id="conteudo-principal" className="sinapse-nao-encontrada">
         <div className="sinapse-nao-encontrada-cartao">
+          <div className="sinapse-nao-encontrada-ilustracao" aria-hidden="true">
+            <PixelSprite sprite={SPRITE_SINAPSE_404} escala={4} className="sinapse-nao-encontrada-arte" />
+          </div>
           <p className="sinapse-nao-encontrada-codigo">{NAO_ENCONTRADA_CODIGO}</p>
           <h1>{NAO_ENCONTRADA_TITULO}</h1>
           <p className="sinapse-nao-encontrada-texto">{NAO_ENCONTRADA_TEXTO}</p>
