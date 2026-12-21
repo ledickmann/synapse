@@ -14,6 +14,43 @@ export type JanelasAcao = {
   readonly pausa: number
 }
 
+/** Durações em milissegundos de cada uma das quatro fases de uma coreografia `act`. */
+export type FasesMs = {
+  /** Duração da antecipação em milissegundos. */
+  readonly subida: number
+  /** Duração do pico ou clarão em milissegundos. */
+  readonly pico: number
+  /** Duração do hit-stop em milissegundos. */
+  readonly pausa: number
+  /** Duração do decaimento em milissegundos. */
+  readonly queda: number
+}
+
+function duracaoSeguraMs(valor: number): number {
+  return Number.isFinite(valor) && valor > 0 ? valor : 0
+}
+
+/**
+ * Converte durações em milissegundos das 4 fases (`subida`, `pico`, `pausa`, `queda`)
+ * nas janelas cumulativas normalizadas `[0..1]` esperadas por `curvaAcao`.
+ * Trata `NaN`, infinitos e valores negativos como `0`, retornando janelas zeradas quando a soma é `0`.
+ */
+export function janelasDeDuracoes(fasesMs: FasesMs): JanelasAcao {
+  const subida = duracaoSeguraMs(fasesMs.subida)
+  const pico = duracaoSeguraMs(fasesMs.pico)
+  const pausa = duracaoSeguraMs(fasesMs.pausa)
+  const queda = duracaoSeguraMs(fasesMs.queda)
+  const total = subida + pico + pausa + queda
+  if (total <= 0) {
+    return { subida: 0, pico: 0, pausa: 0 }
+  }
+  return {
+    subida: limitar01(subida / total),
+    pico: limitar01((subida + pico) / total),
+    pausa: limitar01((subida + pico + pausa) / total),
+  }
+}
+
 /** Estado avaliado da coreografia em um instante normalizado `p` em `[0..1]`. */
 export type EstadoAcao = {
   readonly fase: FaseAcao

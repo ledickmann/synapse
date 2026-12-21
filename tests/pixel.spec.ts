@@ -66,7 +66,14 @@ import {
   type Rgb,
 } from '../componentes/pixel/paleta.ts'
 import { desenharSpriteNoQuadro } from '../componentes/pixel/spriteQuadro.ts'
-import { curvaAcao, easeInOutQuad, easeOutBack, easeOutCubic, seg } from '../componentes/pixel/tempo.ts'
+import {
+  curvaAcao,
+  easeInOutQuad,
+  easeOutBack,
+  easeOutCubic,
+  janelasDeDuracoes,
+  seg,
+} from '../componentes/pixel/tempo.ts'
 import { CATALOGO_SPRITES } from '../lib/sprites/catalogo.ts'
 import { compilarSprite } from '../lib/sprites/compilar.ts'
 import {
@@ -819,6 +826,39 @@ test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit
     expect(easeInOutQuad(0.5)).toBe(0.5)
     expect(easeOutBack(0.5)).toBeGreaterThan(0.9)
     expect(seg(0.5, 0.2, 0.8)).toBeCloseTo(0.5, 5)
+
+    // Conversão de durações em ms para janelas normalizadas de curvaAcao (casos assimétricos e degenerados).
+    const janelasAssimetricas = janelasDeDuracoes({ subida: 90, pico: 40, pausa: 60, queda: 230 })
+    expect(janelasAssimetricas.subida).toBeCloseTo(90 / 420, 6)
+    expect(janelasAssimetricas.pico).toBeCloseTo(130 / 420, 6)
+    expect(janelasAssimetricas.pausa).toBeCloseTo(190 / 420, 6)
+    expect(curvaAcao(0.1, janelasAssimetricas).fase).toBe('subida')
+    expect(curvaAcao(110 / 420, janelasAssimetricas).fase).toBe('pico')
+    expect(curvaAcao(160 / 420, janelasAssimetricas).fase).toBe('pausa')
+    expect(curvaAcao(300 / 420, janelasAssimetricas).fase).toBe('queda')
+    expect(curvaAcao(1, janelasAssimetricas).forca).toBe(0)
+
+    expect(janelasDeDuracoes({ subida: 0, pico: 0, pausa: 0, queda: 0 })).toEqual({ subida: 0, pico: 0, pausa: 0 })
+    expect(janelasDeDuracoes({ subida: -10, pico: -5, pausa: Number.NaN, queda: Number.NEGATIVE_INFINITY })).toEqual({
+      subida: 0,
+      pico: 0,
+      pausa: 0,
+    })
+    expect(curvaAcao(1, janelasDeDuracoes({ subida: 0, pico: 0, pausa: 0, queda: 0 })).forca).toBe(0)
+    const janelasMistas = janelasDeDuracoes({
+      subida: Number.NaN,
+      pico: -20,
+      pausa: 50,
+      queda: 50,
+    })
+    expect(janelasMistas).toEqual({ subida: 0, pico: 0, pausa: 0.5 })
+    const janelasInfinito = janelasDeDuracoes({
+      subida: Number.POSITIVE_INFINITY,
+      pico: 25,
+      pausa: 25,
+      queda: 50,
+    })
+    expect(janelasInfinito).toEqual({ subida: 0, pico: 0.25, pausa: 0.5 })
 
     const novosEventos: readonly EventoFx[] = [
       { tipo: 'faisca', x: 100, y: 80, cor: 'whatsapp' },

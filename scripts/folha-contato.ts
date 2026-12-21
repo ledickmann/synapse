@@ -2,162 +2,25 @@
 // Lê tokens reais de `app/tokens.css` (G26), renderiza sprites/mascotes/efeitos sobre os fundos da Carina
 // em 5 colunas (`1X`, `2X`, `4X` nearest-neighbor, `SIL` 1-bit e `GRAY` luminância Rec. 709) para crítica visual.
 // Uso: pnpm verificar:folhas
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { deflateSync } from 'node:zlib'
+import type { PaletaPixel, Rgb } from '../componentes/pixel/paleta.ts'
+import { carregarPaleta, codificarPngRgba, registrarResolvedorProjeto } from './imagem.ts'
 
 const RAIZ = path.resolve(import.meta.dirname, '..')
-const ARQUIVO_TOKENS = path.join(RAIZ, 'app', 'tokens.css')
 const PASTA_SAIDA = path.join(RAIZ, 'verificacao', 'folhas-contato')
 
-// Permite importar módulos TypeScript do projeto com alias `@/` ou caminhos relativos sem extensão `.ts`.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('@/')) {
-      const absoluto = path.join(RAIZ, specifier.slice(2))
-      const comExt = /\.[a-z]+$/i.test(absoluto) ? absoluto : `${absoluto}.ts`
-      return nextResolve(pathToFileURL(comExt).href, context)
-    }
-    try {
-      return nextResolve(specifier, context)
-    } catch (erro) {
-      if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier)) {
-        return nextResolve(`${specifier}.ts`, context)
-      }
-      throw erro
-    }
-  },
-})
+registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
 const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/pixel/efeitos.ts')
-const { criarRampaPixel, hexParaRgb } = await import('../componentes/pixel/paleta.ts')
+const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
 const { desenharSpriteNoQuadro } = await import('../componentes/pixel/spriteQuadro.ts')
 const { ALTURA_OPERADOR, desenharAtuacaoOperador, LARGURA_OPERADOR } = await import('../componentes/rede/atuacao.ts')
 const { CATALOGO_SPRITES } = await import('../lib/sprites/catalogo.ts')
 
-type Rgb = readonly [number, number, number]
-type Paleta = Awaited<ReturnType<typeof carregarPaleta>>
-
-function carregarPaleta() {
-  const css = readFileSync(ARQUIVO_TOKENS, 'utf8')
-  const mapa = new Map<string, string>()
-  for (const m of css.matchAll(/--color-sinapse-([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\s*;/g)) {
-    const k = m[1]
-    const v = m[2]
-    if (k && v) mapa.set(k, v)
-  }
-  const ler = (k: string): string => mapa.get(k) ?? ''
-  const hex = {
-    fundoBaixo: ler('fundo-baixo'),
-    fundo: ler('fundo'),
-    fundoAlto: ler('fundo-alto'),
-    ceu: ler('ceu'),
-    azul: ler('azul'),
-    linha: ler('linha'),
-    poeira: ler('poeira'),
-    acento: ler('acento'),
-    brasa: ler('brasa'),
-    pessego: ler('pessego'),
-    dourado: ler('dourado'),
-    rosa: ler('rosa'),
-    estrela: ler('estrela'),
-    ferrugem: ler('ferrugem'),
-    marrom: ler('marrom'),
-    texto: ler('texto'),
-    textoSuave: ler('texto-suave'),
-    logoLetra: ler('logo-letra'),
-    logoAcento: ler('logo-acento'),
-    whatsapp: ler('whatsapp'),
-    whatsappEscuro: ler('whatsapp-escuro'),
-  }
-  const rgb = {
-    fundoBaixo: hexParaRgb(hex.fundoBaixo),
-    fundo: hexParaRgb(hex.fundo),
-    fundoAlto: hexParaRgb(hex.fundoAlto),
-    ceu: hexParaRgb(hex.ceu),
-    azul: hexParaRgb(hex.azul),
-    linha: hexParaRgb(hex.linha),
-    poeira: hexParaRgb(hex.poeira),
-    acento: hexParaRgb(hex.acento),
-    brasa: hexParaRgb(hex.brasa),
-    pessego: hexParaRgb(hex.pessego),
-    dourado: hexParaRgb(hex.dourado),
-    rosa: hexParaRgb(hex.rosa),
-    estrela: hexParaRgb(hex.estrela),
-    ferrugem: hexParaRgb(hex.ferrugem),
-    marrom: hexParaRgb(hex.marrom),
-    texto: hexParaRgb(hex.texto),
-    textoSuave: hexParaRgb(hex.textoSuave),
-    logoLetra: hexParaRgb(hex.logoLetra),
-    logoAcento: hexParaRgb(hex.logoAcento),
-    whatsapp: hexParaRgb(hex.whatsapp),
-    whatsappEscuro: hexParaRgb(hex.whatsappEscuro),
-  }
-  return { ...rgb, rgb, hex }
-}
-
-// Encoder PNG RGBA 8-bit puro em Node (`node:zlib` + CRC32 IEEE), sem dependências externas.
-const TABELA_CRC = (() => {
-  const t = new Uint32Array(256)
-  for (let n = 0; n < 256; n++) {
-    let c = n
-    for (let k = 0; k < 8; k++) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    }
-    t[n] = c >>> 0
-  }
-  return t
-})()
-
-function crc32(buf: Uint8Array): number {
-  let c = 0xffffffff
-  for (let i = 0; i < buf.length; i++) {
-    const b = buf[i] ?? 0
-    c = (TABELA_CRC[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8)
-  }
-  return (c ^ 0xffffffff) >>> 0
-}
-
-function criarChunkPng(tipo: string, dados: Uint8Array): Buffer {
-  const tamanho = Buffer.alloc(4)
-  tamanho.writeUInt32BE(dados.length, 0)
-  const cabecaTipo = Buffer.from(tipo, 'ascii')
-  const corpo = Buffer.concat([cabecaTipo, Buffer.from(dados)])
-  const crc = Buffer.alloc(4)
-  crc.writeUInt32BE(crc32(corpo), 0)
-  return Buffer.concat([tamanho, corpo, crc])
-}
-
-function codificarPngRgba(rgba: Uint8ClampedArray, w: number, h: number): Buffer {
-  const assinatura = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  const ihdr = Buffer.alloc(13)
-  ihdr.writeUInt32BE(w, 0)
-  ihdr.writeUInt32BE(h, 4)
-  ihdr[8] = 8
-  ihdr[9] = 6
-  ihdr[10] = 0
-  ihdr[11] = 0
-  ihdr[12] = 0
-
-  const bruto = Buffer.alloc((w * 4 + 1) * h)
-  for (let y = 0; y < h; y++) {
-    const destLinha = y * (w * 4 + 1)
-    bruto[destLinha] = 0
-    const origLinha = y * w * 4
-    bruto.set(rgba.subarray(origLinha, origLinha + w * 4), destLinha + 1)
-  }
-  const comprimido = deflateSync(bruto, { level: 6 })
-  return Buffer.concat([
-    assinatura,
-    criarChunkPng('IHDR', ihdr),
-    criarChunkPng('IDAT', comprimido),
-    criarChunkPng('IEND', Buffer.alloc(0)),
-  ])
-}
+type Paleta = PaletaPixel
 
 type TelaPng = {
   readonly w: number
