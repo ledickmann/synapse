@@ -1540,3 +1540,176 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
     await ctxPausa.close()
   })
 })
+
+test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, R-04 marquee)', () => {
+  test('R-01=A (feixe perimetral) e R-03=A (varredura cabeçote fino) preservam o centro limpo, respeitam caixa suja e encerram em p=1', () => {
+    const eventoFeixe: EventoFx = { tipo: 'feixe', rect: { left: 40, top: 30, width: 120, height: 80 }, cor: 'acento' }
+    const instFeixe = criarInstanciaFx(eventoFeixe, 0, 11)
+    const sujaFeixe = calcularCaixaSujaFx(eventoFeixe, 2, 160, 120)
+    expect(sujaFeixe).not.toBeNull()
+
+    const qFeixe = criarQuadro(160, 120)
+    limparQuadro(qFeixe, PALETA_TESTE.fundoBaixo, 0)
+    expect(desenharInstanciaFx(qFeixe, instFeixe, instFeixe.duracaoMs * 0.45, 2, PALETA_TESTE)).toBe(true)
+
+    // Miolo do retângulo de feixe (`x0+4..x1-4`, `y0+4..y1-4`) fica 100% desobstruído para o conteúdo aberto.
+    let pixelsMioloFeixe = 0
+    for (let y = 19; y <= 51; y++) {
+      for (let x = 24; x <= 75; x++) {
+        if ((qFeixe.col[(y * qFeixe.w + x) * 4 + 3] ?? 0) > 0) pixelsMioloFeixe += 1
+      }
+    }
+    expect(pixelsMioloFeixe, 'feixe perimetral não cobre o conteúdo central').toBe(0)
+
+    // Todo pixel pintado em `col` e `lit` de `feixe` cabe na caixa suja (zero vazamento).
+    let vazamentoFeixe: string | null = null
+    if (sujaFeixe) {
+      for (let y = 0; y < qFeixe.h && vazamentoFeixe === null; y++) {
+        for (let x = 0; x < qFeixe.w; x++) {
+          const fora =
+            x < sujaFeixe.x || x >= sujaFeixe.x + sujaFeixe.w || y < sujaFeixe.y || y >= sujaFeixe.y + sujaFeixe.h
+          if (!fora) continue
+          const idx = (y * qFeixe.w + x) * 4
+          if (
+            (qFeixe.col[idx + 3] ?? 0) > 0 ||
+            (qFeixe.lit[idx] ?? 0) + (qFeixe.lit[idx + 1] ?? 0) + (qFeixe.lit[idx + 2] ?? 0) > 0
+          ) {
+            vazamentoFeixe = `feixe vazou em (${x},${y})`
+            break
+          }
+        }
+      }
+    }
+    expect(vazamentoFeixe).toBeNull()
+    expect(desenharInstanciaFx(qFeixe, instFeixe, instFeixe.duracaoMs + 10, 2, PALETA_TESTE)).toBe(false)
+
+    // R-03=A: varredura cabeçote fino mantém miolo mais leve que bordas e respeita caixa suja.
+    const eventoVar: EventoFx = { tipo: 'varredura', rect: { left: 40, top: 30, width: 120, height: 60 }, cor: 'azul' }
+    const instVar = criarInstanciaFx(eventoVar, 0, 12)
+    const sujaVar = calcularCaixaSujaFx(eventoVar, 2, 160, 120)
+    expect(sujaVar).not.toBeNull()
+
+    const qVar = criarQuadro(160, 120)
+    limparQuadro(qVar, PALETA_TESTE.fundoBaixo, 0)
+    expect(desenharInstanciaFx(qVar, instVar, instVar.duracaoMs * 0.4, 2, PALETA_TESTE)).toBe(true)
+
+    let pixelsBorda = 0
+    let pixelsCentro = 0
+    for (let x = 20; x < 80; x++) {
+      for (let y = 15; y < 45; y++) {
+        const opaco = (qVar.col[(y * qVar.w + x) * 4 + 3] ?? 0) > 0
+        if (!opaco) continue
+        if (y <= 17 || y >= 42) pixelsBorda += 1
+        else pixelsCentro += 1
+      }
+    }
+    expect(pixelsBorda, 'bordas do cabeçote fino acesas').toBeGreaterThan(10)
+    // Densidade por linha no miolo (24 linhas) deve ser bem menor que nas bordas (6 linhas).
+    expect(pixelsCentro / 24, 'miolo mais leve que as bordas').toBeLessThan(pixelsBorda / 6)
+
+    let vazamentoVar: string | null = null
+    if (sujaVar) {
+      for (let y = 0; y < qVar.h && vazamentoVar === null; y++) {
+        for (let x = 0; x < qVar.w; x++) {
+          const fora = x < sujaVar.x || x >= sujaVar.x + sujaVar.w || y < sujaVar.y || y >= sujaVar.y + sujaVar.h
+          if (!fora) continue
+          const idx = (y * qVar.w + x) * 4
+          if (
+            (qVar.col[idx + 3] ?? 0) > 0 ||
+            (qVar.lit[idx] ?? 0) + (qVar.lit[idx + 1] ?? 0) + (qVar.lit[idx + 2] ?? 0) > 0
+          ) {
+            vazamentoVar = `varredura vazou em (${x},${y})`
+            break
+          }
+        }
+      }
+    }
+    expect(vazamentoVar).toBeNull()
+    expect(desenharInstanciaFx(qVar, instVar, instVar.duracaoMs + 10, 2, PALETA_TESTE)).toBe(false)
+  })
+
+  test('R-02=A (Lâmina Facetada) é determinística, usa contraste de borda + cantoneiras e tolera entradas degeneradas', () => {
+    const qA = criarQuadro(LARGURA_FENDA, ALTURA_FENDA)
+    const qB = criarQuadro(LARGURA_FENDA, ALTURA_FENDA)
+    desenharFendaPrisma(qA, PALETA_TESTE, {
+      cor: 'azul',
+      progressoX: 0.5,
+      progressoY: 0.5,
+      intensidade: 1,
+      tempoMs: 180,
+    })
+    desenharFendaPrisma(qB, PALETA_TESTE, {
+      cor: 'azul',
+      progressoX: 0.5,
+      progressoY: 0.5,
+      intensidade: 1,
+      tempoMs: 180,
+    })
+    expect(qA.col).toEqual(qB.col)
+    expect(qA.lit).toEqual(qB.lit)
+
+    // Cantoneira superior esquerda (2,2) deve estar acesa no pico para garantir leitura no foco por teclado.
+    expect(qA.col[(2 * LARGURA_FENDA + 2) * 4 + 3]).toBeGreaterThan(150)
+
+    // Entradas degeneradas (NaN / quadro pequeno) não quebram.
+    const qPeq = criarQuadro(4, 4)
+    desenharFendaPrisma(qPeq, PALETA_TESTE, {
+      cor: 'dourado',
+      progressoX: Number.NaN,
+      progressoY: Number.POSITIVE_INFINITY,
+      intensidade: Number.NaN,
+      tempoMs: Number.NaN,
+    })
+    expect(contarPixelsVisiveis(qPeq.col)).toBe(0)
+  })
+
+  test('X4: Marquee (R-04=0 preservado por TBT) e Fenda de Prisma (R-02=A) congelam em movimento reduzido e pausa manual', async ({
+    browser,
+  }) => {
+    const verificarCongelamento = async (modo: 'reduzido' | 'pausa') => {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: modo === 'reduzido' ? 'reduce' : 'no-preference',
+      })
+      const page = await ctx.newPage()
+      await page.goto('/', { waitUntil: 'networkidle' })
+      if (modo === 'pausa') {
+        await page.locator('[data-testid="pausar-animacoes"]').click()
+        await expect(page.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
+      }
+
+      const animsMarquee = await page.evaluate(() => {
+        const trilho = document.querySelector('.sinapse-marquee-trilho')
+        const animsTrilho = trilho ? trilho.getAnimations().length : 0
+        const animsSeparadores = Array.from(document.querySelectorAll('.sinapse-papel')).reduce((acc, el) => {
+          return acc + el.getAnimations({ subtree: false }).length
+        }, 0)
+        return { animsTrilho, animsSeparadores }
+      })
+      expect(animsMarquee.animsTrilho, `trilho marquee congelado (${modo})`).toBe(0)
+      expect(animsMarquee.animsSeparadores, `separadores marquee congelados (${modo})`).toBe(0)
+
+      // Foca primeiro cartão de Trabalhos e confirma que o canvas da Fenda permanece zerado/estático.
+      const card = page.locator('#trabalhos .sinapse-trabalho-principal').first()
+      await card.focus()
+      const lerSomaFenda = () =>
+        page.evaluate(() => {
+          const canvas = document.querySelector('#trabalhos canvas.sinapse-trabalho-fenda') as HTMLCanvasElement | null
+          if (!canvas) return -1
+          const ctx2d = canvas.getContext('2d')
+          if (!ctx2d) return -1
+          const dados = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data
+          let soma = 0
+          for (let i = 3; i < dados.length; i += 4) soma += dados[i] ?? 0
+          return soma
+        })
+      const somaAntes = await lerSomaFenda()
+      expect(somaAntes, `fenda limpa (${modo})`).toBe(0)
+      await expect.poll(lerSomaFenda, { timeout: 600 }).toBe(somaAntes)
+      await ctx.close()
+    }
+
+    await verificarCongelamento('reduzido')
+    await verificarCongelamento('pausa')
+  })
+})

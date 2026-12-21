@@ -35,7 +35,7 @@ export type PropsFendaPrisma = {
 }
 
 /**
- * Camada Canvas 2D dual-buffer 32-bit em escala travada `4x` (`mix-blend-mode: screen`,
+ * Camada Canvas 2D dual-buffer 32-bit em escala travada `4x` (composição `source-over` normal,
  * `pointer-events: none`, `aria-hidden="true"`) carregada via `import()` lazy apenas em hover/foco,
  * preservando o orçamento inicial de JS (G10) e reutilizando buffers via `useRef`.
  */

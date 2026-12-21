@@ -316,51 +316,78 @@ function desenharFeixe(
 ): void {
   const cor = resolverCor(paleta, evento.cor, 'acento')
   const rampa = criarRampaPixel(cor, paleta, { fundo: paleta.fundoBaixo })
-  const acao = curvaAcao(p, { subida: 0.12, pico: 0.22, pausa: 0.3 })
+  const acao = curvaAcao(p, { subida: 0.15, pico: 0.35, pausa: 0.5 })
   const queda = acao.forca
   if (queda <= 0.02) return
 
   const x0 = Math.round(evento.rect.left / escala)
   const y0 = Math.round(evento.rect.top / escala)
-  const w = Math.max(6, Math.round(evento.rect.width / escala))
+  const w = Math.max(8, Math.round(evento.rect.width / escala))
   const h = Math.max(10, Math.round(evento.rect.height / escala))
-  const cx = x0 + Math.floor(w / 2)
-  const alcanceY = Math.round(h * easeOutCubic(seg(p, 0, 0.72)))
+  const x1 = x0 + w - 1
+  const y1 = y0 + h - 1
+  const cx = Math.floor((x0 + x1) / 2)
+  const meiaLarg = Math.max(2, Math.floor((x1 - x0) / 2))
 
-  for (let dy = 0; dy <= alcanceY; dy++) {
-    const py = y0 + dy
-    const fatorY = 1 - dy / Math.max(1, h)
-    const faixa = Math.max(2, Math.round(w * 0.48 * (1 - p * 0.42)))
-    for (let ox = -faixa; ox <= faixa; ox++) {
-      const px = cx + ox
-      const centro = 1 - Math.abs(ox) / Math.max(1, faixa)
-      const intensidade = queda * (0.22 + centro * 0.78) * (0.55 + fatorY * 0.45)
-      if (!bayerPassa(px, py, intensidade)) continue
-      const tom =
-        centro > 0.82 && p < 0.5 ? paleta.estrela : centro > 0.48 ? rampa.claro : centro > 0.22 ? cor : rampa.sombra
-      porPixel(f, px, py, tom)
-      somarLuz(f, px, py, cor, 0.36 * intensidade)
+  // 1. Subida rápida: barra superior acende do centro para as extremidades (0..0.30).
+  const progTopo = easeOutCubic(seg(p, 0, 0.3))
+  const alcanceX = Math.max(2, Math.round(meiaLarg * progTopo))
+  for (let dx = -alcanceX; dx <= alcanceX; dx++) {
+    const px = cx + dx
+    const ponta = Math.abs(dx) >= alcanceX - 2
+    if (!bayerPassa(px, y0, Math.min(1, queda * 1.35))) continue
+    const tom = ponta && acao.emPico ? paleta.estrela : Math.abs(dx) <= 4 ? rampa.pico : rampa.claro
+    porPixel(f, px, y0, tom)
+    somarLuz(f, px, y0, cor, 0.72 * queda)
+    // Franja Bayer sutil de 1 px sob a crista (mantém o conteúdo central 100% livre).
+    if (bayerPassa(px, y0 + 1, queda * 0.55)) {
+      porPixel(f, px, y0 + 1, cor)
+      somarLuz(f, px, y0 + 1, cor, 0.3 * queda)
     }
   }
 
-  // Barra superior com queda em alfa + dither (zero pop-out no último frame).
-  const alfaLinha = Math.round(255 * Math.min(1, queda * 1.25))
-  if (alfaLinha > 8) {
-    desenharLinha(f, x0, y0, x0 + w, y0, acao.emPico ? paleta.estrela : rampa.claro, cor, 0.68 * queda, alfaLinha)
+  // 2. Trilhas laterais descem pelas duas bordas (0.18..0.78), sem cobrir o texto.
+  const progLado = easeOutCubic(seg(p, 0.18, 0.78))
+  const alturaLado = Math.round((y1 - y0) * progLado)
+  if (alturaLado > 0) {
+    for (let dy = 1; dy <= alturaLado; dy++) {
+      const py = y0 + dy
+      const distCabeca = alturaLado - dy
+      const pesoCauda = Math.max(0.25, 1 - distCabeca / Math.max(8, y1 - y0))
+      const intensidade = queda * pesoCauda
+      if (!bayerPassa(x0, py, Math.min(1, intensidade * 1.4))) continue
+
+      const tom = distCabeca <= 1 ? paleta.estrela : distCabeca <= 4 ? rampa.claro : cor
+      porPixel(f, x0, py, tom)
+      porPixel(f, x1, py, tom)
+      somarLuz(f, x0, py, cor, 0.62 * intensidade)
+      somarLuz(f, x1, py, cor, 0.62 * intensidade)
+
+      if (distCabeca <= 6 && x1 - x0 >= 6 && bayerPassa(x0 + 1, py, intensidade * 0.7)) {
+        porPixel(f, x0 + 1, py, rampa.sombra)
+        porPixel(f, x1 - 1, py, rampa.sombra)
+      }
+    }
+    const yCab = y0 + alturaLado
+    if (p < 0.85) {
+      somarBrilho(f, x0, yCab, 2.5, cor, 0.65 * queda)
+      somarBrilho(f, x1, yCab, 2.5, cor, 0.65 * queda)
+    }
   }
-  const yFrente = y0 + alcanceY
-  if (alcanceY > 2 && p < 0.78) {
-    desenharLinha(
-      f,
-      cx - Math.floor(w * 0.36),
-      yFrente,
-      cx + Math.floor(w * 0.36),
-      yFrente,
-      rampa.claro,
-      cor,
-      0.45 * queda,
-      Math.round(220 * queda),
-    )
+
+  // 3. Cantoneiras inferiores travam na pausa/queda (0.58..0.85) sinalizando bloco aberto.
+  const progTrava = seg(p, 0.58, 0.85)
+  if (progTrava > 0) {
+    const compMax = Math.min(6, Math.max(2, Math.floor(w * 0.16)))
+    const comp = Math.max(1, Math.round(compMax * progTrava))
+    for (let i = 0; i < comp; i++) {
+      if (!bayerPassa(x0 + i, y1, queda * 1.15)) continue
+      const tom = i === 0 ? rampa.claro : cor
+      porPixel(f, x0 + i, y1, tom)
+      porPixel(f, x1 - i, y1, tom)
+      somarLuz(f, x0 + i, y1, cor, 0.45 * queda)
+      somarLuz(f, x1 - i, y1, cor, 0.45 * queda)
+    }
   }
 }
 
@@ -681,8 +708,9 @@ function desenharFaisca(
 }
 
 /**
- * Varredura horizontal em limiar Bayer 4x4 (inspirada em `patch-gg/pixelfx/src/fx/transitions`),
- * com frente especular de 2 px cruzando `rect` da esquerda para a direita sem corte seco.
+ * Varredura horizontal em cabeçote fino 32-bit (vencedora R-03=A):
+ * frente especular de 2 px reforçada nas bordas superior/inferior com cauda Bayer curta
+ * e miolo arejado para complementar o roteamento PCB (`E-02`) e a redigitação LCD (`E-04`).
  */
 function desenharVarredura(
   f: QuadroDual,
@@ -693,7 +721,7 @@ function desenharVarredura(
 ): void {
   const cor = resolverCor(paleta, evento.cor, 'azul')
   const rampa = criarRampaPixel(cor, paleta, { fundo: paleta.fundoBaixo })
-  const acao = curvaAcao(p, { subida: 0.12, pico: 0.22, pausa: 0.34 })
+  const acao = curvaAcao(p, { subida: 0.13, pico: 0.31, pausa: 0.47 })
   const queda = acao.forca
   if (queda <= 0.02) return
 
@@ -701,24 +729,36 @@ function desenharVarredura(
   const y0 = Math.round(evento.rect.top / escala)
   const w = Math.max(8, Math.round(evento.rect.width / escala))
   const h = Math.max(6, Math.round(evento.rect.height / escala))
-  const frente = x0 + Math.round(w * easeOutCubic(p))
-  const larguraCauda = Math.max(6, Math.min(22, Math.round(w * 0.24)))
+  const y1 = y0 + h - 1
+  const frente = x0 + Math.round((w - 1) * easeOutCubic(p))
+  const caudaBorda = Math.max(5, Math.min(10, Math.round(w * 0.16)))
+  const caudaMiolo = Math.max(3, Math.min(5, Math.round(w * 0.07)))
 
-  const xIni = Math.max(x0, frente - larguraCauda)
-  const xFim = Math.min(x0 + w - 1, frente + 1)
+  for (let py = y0; py <= y1; py++) {
+    const naBorda = py <= y0 + 2 || py >= y1 - 2
+    const densidadeFrente = naBorda ? 1.4 : py % 2 === 0 ? 1.05 : 0.45
+    if (bayerPassa(frente, py, Math.min(1, queda * densidadeFrente))) {
+      porPixel(f, frente, py, naBorda || acao.emPico ? paleta.estrela : rampa.pico)
+      somarLuz(f, frente, py, cor, (naBorda ? 0.72 : 0.42) * queda)
+    }
 
-  for (let py = y0; py < y0 + h; py++) {
-    const scanline = py % 2 === 0 ? 1 : 0.72
-    for (let px = xIni; px <= xFim; px++) {
-      const dist = Math.max(0, frente - px)
-      const perfil = 1 - dist / Math.max(1, larguraCauda)
-      const intensidade = perfil * queda * scanline
+    const cauda = naBorda ? caudaBorda : caudaMiolo
+    const xIni = Math.max(x0, frente - cauda)
+    for (let px = xIni; px < frente; px++) {
+      const dist = frente - px
+      const perfil = 1 - dist / Math.max(1, cauda)
+      const peso = naBorda ? perfil * 1.15 : perfil * (py % 2 === 0 ? 0.52 : 0.2)
+      const intensidade = peso * queda
       if (!bayerPassa(px, py, intensidade)) continue
-      const tom = dist <= 1 ? (acao.emPico ? paleta.estrela : rampa.pico) : dist <= 4 ? rampa.claro : cor
-      misturarPixel(f, px, py, tom, Math.round(215 * intensidade))
-      somarLuz(f, px, py, cor, 0.45 * intensidade)
+      const tom = dist <= 2 ? rampa.claro : cor
+      misturarPixel(f, px, py, tom, Math.round(230 * Math.min(1, intensidade * 1.1)))
+      somarLuz(f, px, py, cor, 0.44 * intensidade)
     }
   }
+
+  // Pontos brilhantes nas duas extremidades do cabeçote óptico.
+  somarBrilho(f, frente, y0, 2.2, cor, 0.65 * queda)
+  somarBrilho(f, frente, y1, 2.2, cor, 0.65 * queda)
 }
 
 /**

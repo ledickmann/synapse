@@ -19,6 +19,7 @@ const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../com
 const { CONTRATOS_PASSAGENS_LOTE4, desenharPassagemLote4 } = await import('../componentes/pixel/passagens.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
 const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/pixel/efeitos.ts')
+const { desenharFendaPrisma } = await import('../componentes/pixel/fenda.ts')
 const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
 const { desenharSpriteNoQuadro } = await import('../componentes/pixel/spriteQuadro.ts')
 const { ALTURA_OPERADOR, desenharAtuacaoOperador, LARGURA_OPERADOR } = await import('../componentes/rede/atuacao.ts')
@@ -295,12 +296,13 @@ const itensOperador: ItemFolha[] = quadrosOperador.map((cfg) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'operador-act.png'), montarFolha5Colunas(itensOperador, paleta))
 
-// 4. Folha dos PixelFX (incluindo os novos `faisca` e `varredura`, mais `mira` e `ondas`).
+// 4. Folha dos PixelFX (incluindo os refatorados `feixe` R-01=A e `varredura` R-03=A, mais `mira`, `ondas` e `faisca`).
 const amostrasFx = [
   criarInstanciaFx({ tipo: 'mira', rect: { left: 24, top: 20, width: 72, height: 32 }, cor: 'dourado' }, 0, 1),
   criarInstanciaFx({ tipo: 'ondas', x: 60, y: 36, cor: 'azul' }, 0, 2),
   criarInstanciaFx({ tipo: 'faisca', x: 60, y: 36, cor: 'whatsapp' }, 0, 3),
-  criarInstanciaFx({ tipo: 'varredura', rect: { left: 16, top: 16, width: 88, height: 40 }, cor: 'azul' }, 0, 4),
+  criarInstanciaFx({ tipo: 'feixe', rect: { left: 16, top: 12, width: 92, height: 52 }, cor: 'acento' }, 0, 4),
+  criarInstanciaFx({ tipo: 'varredura', rect: { left: 16, top: 16, width: 88, height: 40 }, cor: 'azul' }, 0, 5),
 ]
 const itensFx: ItemFolha[] = amostrasFx.map((inst) => {
   const q = criarQuadro(64, 40)
@@ -375,4 +377,21 @@ for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'passagens-secoes.png'), montarFolha5Colunas(itensPassagens, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (8 arquivos).`)
+// 9. Folha da Fenda de Prisma 32-bit refatorada (Lâmina Facetada R-02=A em azul, dourado e pêssego).
+const amostrasFenda = [
+  { cor: 'azul' as const, progressoX: 0.25, progressoY: 0.48, intensidade: 0.85, tempoMs: 120 },
+  { cor: 'azul' as const, progressoX: 0.55, progressoY: 0.44, intensidade: 1, tempoMs: 360 },
+  { cor: 'dourado' as const, progressoX: 0.5, progressoY: 0.46, intensidade: 1, tempoMs: 450 },
+  { cor: 'pessego' as const, progressoX: 0.72, progressoY: 0.5, intensidade: 0.9, tempoMs: 630 },
+]
+const itensFenda: ItemFolha[] = amostrasFenda.map((estado) => {
+  const q = criarQuadro(64, 48)
+  limparQuadro(q, paleta.fundoBaixo, 0)
+  desenharFendaPrisma(q, paleta, estado)
+  const rgba = new Uint8ClampedArray(q.col.length)
+  descarregarQuadro(q, rgba)
+  return { w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo }
+})
+writeFileSync(path.join(PASTA_SAIDA, 'fenda-prisma.png'), montarFolha5Colunas(itensFenda, paleta))
+
+console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (9 arquivos).`)

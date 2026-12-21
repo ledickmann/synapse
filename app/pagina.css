@@ -1571,14 +1571,14 @@ main#conteudo-principal:focus {
     transform var(--dur-sinapse-media) var(--ease-sinapse-pulso);
 }
 
-/* Fenda de Prisma 32-bit em escala travada 4x (Zero Mixels) sobre a prévia 4:3. */
+/* Fenda de Prisma 32-bit (Lâmina Facetada R-02=A) em escala travada 4x (Zero Mixels) sobre a prévia 4:3.
+ * Composição source-over normal preserva a micro-borda de contraste também sobre prévias claras. */
 .sinapse-trabalho-fenda {
   position: absolute;
   top: 0;
   left: 0;
   max-width: none;
   pointer-events: none;
-  mix-blend-mode: screen;
   image-rendering: pixelated;
 }
 
