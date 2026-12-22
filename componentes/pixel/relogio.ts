@@ -1,10 +1,11 @@
 // Relógio compartilhado (timer-paced VSync) para animações discretas em Canvas 2D.
 // Mantém no máximo 1 par (setTimeout + requestAnimationFrame) ativo na página inteira,
-// eliminando wakeups ociosos a 60 Hz em pixel art de 8-22 fps e zerando rAF quando pausado ou oculto.
+// eliminando wakeups ociosos a 60 Hz em pixel art de 8-22 fps, coalescendo tarefas harmônicas
+// na mesma grade de fase e zerando rAF quando pausado ou oculto.
 
 /** Opções de registro de uma tarefa no relógio compartilhado de pixel art. */
 export type OpcoesTarefaRelogio = {
-  /** Intervalo alvo entre quadros em milissegundos (ex.: 66 ms para ~15 fps, 100 ms para 10 fps). */
+  /** Intervalo alvo entre quadros em milissegundos (ex.: 66 ms para ~15 fps, 132 ms para ~8 fps). */
   readonly intervaloMs: number
   /** Callback executado alinhado ao VSync quando chega a vez da tarefa pintar. */
   readonly aoTique: (agoraMs: number) => void
@@ -31,12 +32,17 @@ type TarefaInterna = {
 
 const LIMIAR_TIMER_MS = 20
 const MARGEM_ANTECIPACAO_MS = 8
-const TOLERANCIA_VSYNC_MS = 12
+/** Uma janela inteira de VSync a 60 Hz (~16,67 ms) para coalescer tarefas no mesmo quadro. */
+const TOLERANCIA_VSYNC_MS = 16
 const MIN_INTERVALO_MS = 16
+const LIMIAR_GRADE_FASE_MS = 33
+const TOLERANCIA_TIMER_MS = 4
 
 const tarefas = new Set<TarefaInterna>()
 let timerId = 0
+let alvoTimerMs = 0
 let rafId = 0
+let ancoraFaseMs: number | null = null
 let visibilidadeAssinada = false
 
 function normalizarIntervalo(ms: number): number {
@@ -44,11 +50,16 @@ function normalizarIntervalo(ms: number): number {
   return Math.max(MIN_INTERVALO_MS, Math.round(ms))
 }
 
-function cancelarAgendamentos(): void {
+function cancelarTimer(): void {
   if (timerId !== 0 && typeof window !== 'undefined') {
     window.clearTimeout(timerId)
     timerId = 0
+    alvoTimerMs = 0
   }
+}
+
+function cancelarAgendamentos(): void {
+  cancelarTimer()
   if (rafId !== 0 && typeof cancelAnimationFrame === 'function') {
     cancelAnimationFrame(rafId)
     rafId = 0
@@ -59,29 +70,60 @@ function documentoOculto(): boolean {
   return typeof document !== 'undefined' && document.hidden
 }
 
+/**
+ * Calcula o próximo instante da tarefa alinhado à grade da fase global (`ancoraFaseMs`),
+ * fazendo tarefas harmônicas (ex.: 66 ms do Fundo e 132 ms do Dendê) dividirem o mesmo rAF.
+ */
+function proximoNaGrade(agoraMs: number, intervaloMs: number): number {
+  if (intervaloMs < LIMIAR_GRADE_FASE_MS) return agoraMs + intervaloMs
+  if (ancoraFaseMs === null || agoraMs < ancoraFaseMs) {
+    ancoraFaseMs = agoraMs
+    return agoraMs + intervaloMs
+  }
+  const decorrido = agoraMs - ancoraFaseMs
+  const passo = Math.max(1, Math.ceil((decorrido + intervaloMs * 0.5) / intervaloMs))
+  return ancoraFaseMs + passo * intervaloMs
+}
+
 function agendarProximo(agoraBase?: number): void {
   if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return
-  cancelarAgendamentos()
-  if (documentoOculto()) return
+  if (documentoOculto()) {
+    cancelarAgendamentos()
+    return
+  }
 
   let menorProximo = Number.POSITIVE_INFINITY
   for (const tarefa of tarefas) {
     if (!tarefa.ativa) continue
     if (tarefa.proximoMs < menorProximo) menorProximo = tarefa.proximoMs
   }
-  if (!Number.isFinite(menorProximo)) return
+  if (!Number.isFinite(menorProximo)) {
+    ancoraFaseMs = null
+    cancelarAgendamentos()
+    return
+  }
 
   const agora = agoraBase ?? performance.now()
   const espera = menorProximo - agora
 
   if (espera > LIMIAR_TIMER_MS) {
     const atraso = Math.max(1, Math.floor(espera - MARGEM_ANTECIPACAO_MS))
+    const alvo = agora + atraso
+    if (rafId === 0 && timerId !== 0 && Math.abs(alvoTimerMs - alvo) <= TOLERANCIA_TIMER_MS) {
+      return
+    }
+    cancelarAgendamentos()
+    alvoTimerMs = alvo
     timerId = window.setTimeout(() => {
       timerId = 0
-      if (documentoOculto()) return
+      alvoTimerMs = 0
+      if (documentoOculto() || rafId !== 0) return
       rafId = requestAnimationFrame(executarQuadro)
     }, atraso)
   } else {
+    // Reaproveita o rAF já pendente para o próximo VSync, evitando cancel/re-request redundante.
+    cancelarTimer()
+    if (rafId !== 0) return
     rafId = requestAnimationFrame(executarQuadro)
   }
 }
@@ -96,7 +138,7 @@ function executarQuadro(agoraMs: number): void {
   for (const tarefa of lista) {
     if (!tarefa.ativa) continue
     if (agoraMs + TOLERANCIA_VSYNC_MS < tarefa.proximoMs) continue
-    tarefa.proximoMs = agoraMs + tarefa.intervaloMs
+    tarefa.proximoMs = proximoNaGrade(agoraMs, tarefa.intervaloMs)
     tarefa.aoTique(agoraMs)
   }
 
@@ -108,6 +150,7 @@ function aoMudarVisibilidade(): void {
     cancelarAgendamentos()
   } else {
     const agora = performance.now()
+    ancoraFaseMs = agora
     for (const tarefa of tarefas) {
       if (tarefa.ativa && tarefa.proximoMs < agora) {
         tarefa.proximoMs = agora
@@ -153,8 +196,9 @@ export function registrarTarefaRelogio(opcoes: OpcoesTarefaRelogio): ControleTar
     retomar(imediato = false) {
       if (destruida) return
       const agora = typeof performance !== 'undefined' ? performance.now() : 0
+      if (ancoraFaseMs === null) ancoraFaseMs = agora
       tarefa.ativa = true
-      tarefa.proximoMs = imediato ? agora : agora + tarefa.intervaloMs
+      tarefa.proximoMs = imediato ? agora : proximoNaGrade(agora, tarefa.intervaloMs)
       agendarProximo(agora)
     },
     definirIntervalo(ms: number) {
@@ -164,8 +208,9 @@ export function registrarTarefaRelogio(opcoes: OpcoesTarefaRelogio): ControleTar
       tarefa.intervaloMs = novo
       if (tarefa.ativa) {
         const agora = typeof performance !== 'undefined' ? performance.now() : 0
-        if (tarefa.proximoMs > agora + novo) {
-          tarefa.proximoMs = agora + novo
+        const candidato = proximoNaGrade(agora, novo)
+        if (tarefa.proximoMs > candidato) {
+          tarefa.proximoMs = candidato
         }
         agendarProximo(agora)
       }
