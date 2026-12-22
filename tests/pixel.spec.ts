@@ -70,6 +70,7 @@ import {
   type LetraHolograma,
 } from '../componentes/pixel/holograma.ts'
 import { comporFaiscasNebulosa, gerarNebulosaBase } from '../componentes/pixel/nebulosa.ts'
+import { registrarTarefaRelogio } from '../componentes/pixel/relogio.ts'
 import {
   criarRampaPixel,
   deslocarTom,
@@ -1711,5 +1712,130 @@ test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, 
 
     await verificarCongelamento('reduzido')
     await verificarCongelamento('pausa')
+  })
+})
+
+test.describe('Relógio compartilhado (componentes/pixel/relogio.ts)', () => {
+  test('coalesce tarefas harmônicas (66 ms e 132 ms) na mesma grade de fase e evita rAF duplicado em retomar(true)', () => {
+    const g = globalThis as Record<string, unknown>
+    const origWindow = g.window
+    const origRaf = g.requestAnimationFrame
+    const origCancelRaf = g.cancelAnimationFrame
+    const origPerformance = g.performance
+
+    let agoraMs = 0
+    let proximoId = 1
+    let chamadasRaf = 0
+    const timers = new Map<number, { readonly quando: number; readonly fn: () => void }>()
+    const rafs = new Map<number, { readonly quando: number; readonly fn: (ts: number) => void }>()
+
+    const mockWindow = {
+      setTimeout(fn: () => void, ms: number): number {
+        const id = proximoId++
+        timers.set(id, { quando: agoraMs + Math.max(0, ms), fn })
+        return id
+      },
+      clearTimeout(id: number): void {
+        timers.delete(id)
+      },
+    }
+    const mockRaf = (fn: (ts: number) => void): number => {
+      chamadasRaf += 1
+      const id = proximoId++
+      // Simula VSync real de 60 Hz (~16 ms após o pedido).
+      rafs.set(id, { quando: agoraMs + 16, fn })
+      return id
+    }
+    const mockCancelRaf = (id: number): void => {
+      rafs.delete(id)
+    }
+
+    g.window = mockWindow
+    g.requestAnimationFrame = mockRaf
+    g.cancelAnimationFrame = mockCancelRaf
+    g.performance = { now: () => agoraMs }
+
+    let tFundo: ReturnType<typeof registrarTarefaRelogio> | null = null
+    let tDende: ReturnType<typeof registrarTarefaRelogio> | null = null
+    try {
+      let tiquesFundo = 0
+      let tiquesDende = 0
+      tFundo = registrarTarefaRelogio({
+        intervaloMs: 66,
+        aoTique() {
+          tiquesFundo += 1
+        },
+      })
+      tDende = registrarTarefaRelogio({
+        intervaloMs: 132,
+        aoTique() {
+          tiquesDende += 1
+        },
+      })
+
+      // 1. Múltiplos `retomar(true)` antes do próximo VSync devem solicitar apenas 1 rAF (zero cancel/re-request).
+      tFundo.retomar(true)
+      tFundo.retomar(true)
+      tDende.retomar(true)
+      expect(chamadasRaf, 'apenas 1 rAF agendado para múltiplos retomar(true)').toBe(1)
+
+      // 2. Simula 2000 ms com Fundo (66 ms) e Dendê (132 ms) defasados inicialmente: devem coalescer em <= 32 rAFs.
+      chamadasRaf = 0
+      tFundo.pausar()
+      tDende.pausar()
+      agoraMs = 0
+      tDende.retomar(false)
+      agoraMs = 40
+      tFundo.retomar(true)
+
+      while (agoraMs <= 2000) {
+        let proxTempo = Number.POSITIVE_INFINITY
+        let tipo: 'timer' | 'raf' | null = null
+        let idEscolhido = 0
+
+        for (const [id, t] of timers) {
+          if (t.quando < proxTempo) {
+            proxTempo = t.quando
+            tipo = 'timer'
+            idEscolhido = id
+          }
+        }
+        for (const [id, r] of rafs) {
+          if (r.quando < proxTempo) {
+            proxTempo = r.quando
+            tipo = 'raf'
+            idEscolhido = id
+          }
+        }
+        if (tipo === null || proxTempo > 2000) break
+        agoraMs = proxTempo
+        if (tipo === 'timer') {
+          const item = timers.get(idEscolhido)
+          timers.delete(idEscolhido)
+          item?.fn()
+        } else {
+          const item = rafs.get(idEscolhido)
+          rafs.delete(idEscolhido)
+          item?.fn(agoraMs)
+        }
+      }
+
+      expect(tiquesFundo, 'Fundo pintou regularmente em 2s').toBeGreaterThanOrEqual(24)
+      expect(tiquesDende, 'Dendê pintou regularmente em 2s').toBeGreaterThanOrEqual(12)
+      expect(chamadasRaf, 'tarefas 66 ms + 132 ms coalescidas bem abaixo do teto de 40 rAFs/2s').toBeLessThanOrEqual(32)
+
+      // 3. Ao pausar todas as tarefas, nenhum timer nem rAF resta agendado.
+      tFundo.pausar()
+      tDende.pausar()
+      expect(timers.size, 'zero timers após pausar').toBe(0)
+      expect(rafs.size, 'zero rAFs pendentes após pausar').toBe(0)
+    } finally {
+      tFundo?.destruir()
+      tDende?.destruir()
+      g.window = origWindow
+      g.requestAnimationFrame = origRaf
+      g.cancelAnimationFrame = origCancelRaf
+      g.performance = origPerformance
+    }
   })
 })

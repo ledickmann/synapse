@@ -52,6 +52,7 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
     let idleId: number | null = null
     let fallbackTimer = 0
     let tarefa: ControleTarefaRelogio | null = null
+    let tarefaAtiva = false
 
     function desenhar() {
       if (!basePixels || !imgData || !ctx || !paleta) return
@@ -84,6 +85,7 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
       intervaloMs: PASSO_QUADRO_MS,
       aoTique(agora) {
         if (!montado || document.hidden) {
+          tarefaAtiva = false
           tarefa?.pausar()
           return
         }
@@ -94,13 +96,15 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
         desenhar()
         if (faiscas.length === 0) {
           ultimo = 0
+          tarefaAtiva = false
           tarefa?.pausar()
         }
       },
     })
 
     function acordar() {
-      if (!document.hidden && faiscas.length > 0) {
+      if (!document.hidden && faiscas.length > 0 && !tarefaAtiva) {
+        tarefaAtiva = true
         if (ultimo === 0) ultimo = performance.now()
         tarefa?.retomar(true)
       }
@@ -166,8 +170,10 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
     }
     const aoVisibilidade = () => {
       if (document.hidden) {
+        tarefaAtiva = false
         tarefa?.pausar()
-      } else if (faiscas.length > 0) {
+      } else if (faiscas.length > 0 && !tarefaAtiva) {
+        tarefaAtiva = true
         ultimo = performance.now()
         tarefa?.retomar(true)
       }
