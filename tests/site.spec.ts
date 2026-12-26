@@ -1728,9 +1728,13 @@ async function descerPagina(page: Page): Promise<void> {
   })
 }
 
-/** Foca o primeiro trabalho, que é o que pede o desenho da Fenda de Prisma. */
+/** Foca o primeiro trabalho, que é o que pede o desenho da Fenda de Prisma. Dá para repetir: antes, tira o foco. */
 async function focarTrabalho(page: Page): Promise<void> {
-  await page.evaluate(() => document.querySelector<HTMLElement>('.sinapse-trabalho a')?.focus())
+  await page.evaluate(() => {
+    const trabalho = document.querySelector<HTMLElement>('.sinapse-trabalho a')
+    trabalho?.blur()
+    trabalho?.focus()
+  })
 }
 
 /** Abre a página inteira e devolve os scripts que ela pede sem estarem no HTML. O nome deles muda a cada build. */
@@ -1748,14 +1752,21 @@ async function descobrirTardios(page: Page): Promise<string[]> {
   )
   const tardios = () => [...pedidos].filter((url) => !noHtml.has(url))
   await esperarEntrada(page)
-  await page.waitForLoadState('networkidle')
-  const naCarga = tardios().length
-  expect(naCarga, 'scripts tardios pedidos logo depois da carga').toBeGreaterThan(0)
-  await descerPagina(page)
-  await expect.poll(() => tardios().length, 'scripts tardios pedidos ao rolar').toBeGreaterThan(naCarga)
+  let contados = 0
+  const pararamDeCrescer = () => {
+    const iguais = contados > 0 && tardios().length === contados
+    contados = tardios().length
+    return iguais
+  }
+  await expect.poll(pararamDeCrescer, { message: 'scripts tardios da carga', intervals: [1_000] }).toBe(true)
+  const naCarga = contados
+  await expect
+    .poll(() => descerPagina(page).then(() => tardios().length), 'scripts tardios pedidos ao rolar')
+    .toBeGreaterThan(naCarga)
   const aoRolar = tardios().length
-  await focarTrabalho(page)
-  await expect.poll(() => tardios().length, 'script tardio pedido ao focar um trabalho').toBeGreaterThan(aoRolar)
+  await expect
+    .poll(() => focarTrabalho(page).then(() => tardios().length), 'script tardio pedido ao focar um trabalho')
+    .toBeGreaterThan(aoRolar)
   return tardios()
 }
 
@@ -1773,11 +1784,19 @@ async function quedasSemScript(context: BrowserContext, url: string, inteira: Le
     if (mensagem.type() === 'error' && mensagem.text().includes('Failed to load chunk')) falhou = true
   })
   await page.route(url, (rota) => rota.abort())
-  await page.goto('/', { waitUntil: 'networkidle' })
-  await descerPagina(page)
-  await focarTrabalho(page)
-  // O Turbopack pede o script de novo antes de desistir: a recusa sozinha ainda não é a falha.
-  await expect.poll(() => falhou, `falha de ${nome} chegou à página`).toBe(true)
+  await page.goto('/')
+  // Repete a visita até a falha chegar: numa máquina lenta, a página ainda não acordou quando a rede fica parada, e o
+  // Turbopack pede o script de novo antes de desistir.
+  await expect
+    .poll(
+      async () => {
+        await descerPagina(page)
+        await focarTrabalho(page)
+        return falhou
+      },
+      { message: `falha de ${nome} chegou à página`, timeout: 20_000 },
+    )
+    .toBe(true)
   await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
   const leitura = await lerPagina(page)
   const mudou = (Object.keys(inteira) as (keyof LeituraDaPagina)[]).filter(
@@ -1829,8 +1848,8 @@ test('X9: sem o script do Operador, a chave da rede ainda leva ao serviço escol
     recusados++
     return rota.abort()
   })
-  await page.goto('/', { waitUntil: 'networkidle' })
-  expect(recusados, 'script do Operador recusado').toBeGreaterThan(0)
+  await page.goto('/')
+  await expect.poll(() => recusados, { message: 'script do Operador recusado', timeout: 20_000 }).toBeGreaterThan(0)
   const chave = page.locator('.sinapse-rede-chave[data-servico="manutencao"]')
   await chave.scrollIntoViewIfNeeded()
   await chave.click()
