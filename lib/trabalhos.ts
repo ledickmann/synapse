@@ -36,8 +36,8 @@ export const TRABALHOS: readonly Trabalho[] = [
       'Cofundador da loja em Blumenau: migração de Wix para Shopify sob medida em 9 meses, sem tirar a loja do ar.',
     detalhe:
       'Cofundador da loja virtual de moda feminina e beleza em Blumenau. Migração de Wix para Shopify sob medida em 9 meses, sem tirar a loja do ar.',
-    imagem: '/trabalhos/belezuura.webp',
-    imagemPequena: '/trabalhos/belezuura-640.webp',
+    imagem: '/trabalhos/belezuura-colecoes.webp',
+    imagemPequena: '/trabalhos/belezuura-colecoes-640.webp',
     link: 'https://belezuura.com.br/',
     repositorio: null,
   },

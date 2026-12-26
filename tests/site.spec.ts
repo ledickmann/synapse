@@ -604,11 +604,12 @@ test.describe('G27 cabeçalhos e 404 da exportação', () => {
       'public, max-age=31536000, immutable',
     )
 
-    const imagemTrabalho = await request.get('/trabalhos/belezuura-640.webp')
-    expect(imagemTrabalho.status(), 'status de /trabalhos/belezuura-640.webp').toBe(200)
-    expect(imagemTrabalho.headers()['content-type'], 'Content-Type de /trabalhos/belezuura-640.webp').toContain(
-      'image/webp',
-    )
+    const imagemTrabalho = await request.get('/trabalhos/belezuura-colecoes-640.webp')
+    expect(imagemTrabalho.status(), 'status de /trabalhos/belezuura-colecoes-640.webp').toBe(200)
+    expect(
+      imagemTrabalho.headers()['content-type'],
+      'Content-Type de /trabalhos/belezuura-colecoes-640.webp',
+    ).toContain('image/webp')
     expect(imagemTrabalho.headers()['cache-control'], 'Cache-Control de /trabalhos/*').toBe(
       'public, max-age=604800, stale-while-revalidate=86400',
     )
