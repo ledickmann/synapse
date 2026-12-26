@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/ledickmann/synapse/compare/v1.1.0...v1.2.0) (2026-12-26)
+
+
+### Novidades
+
+* **mascote:** amplia rigor e variedade das animações pixel art 32-bit ([#39](https://github.com/ledickmann/synapse/issues/39)) ([dbb3e39](https://github.com/ledickmann/synapse/commit/dbb3e39bf1a817dac0f34466fc702b356255753b))
+* **trabalhos:** mostra a loja Belezuura no computador e no celular ([#45](https://github.com/ledickmann/synapse/issues/45)) ([13f6c8d](https://github.com/ledickmann/synapse/commit/13f6c8da7e639d0d337199d660eaf53c4464cfae))
+
+
+### Correções
+
+* devolve o respiro entre títulos e textos e o WhatsApp do cabeçalho em 768 px ([#43](https://github.com/ledickmann/synapse/issues/43)) ([394bac3](https://github.com/ledickmann/synapse/commit/394bac3d9887c06228ee81dbd44d4ca723df9a8a))
+* **fundo:** coalesce tarefas harmônicas e evita rAF duplicado no relógio ([#41](https://github.com/ledickmann/synapse/issues/41)) ([a1bab00](https://github.com/ledickmann/synapse/commit/a1bab00a3a374ea6925db2e60fa10c39bd41de73))
+* mantém o site de pé quando um script tardio falha ([#44](https://github.com/ledickmann/synapse/issues/44)) ([22acbf8](https://github.com/ledickmann/synapse/commit/22acbf885ef4ce895a0801e179a47526ad9c0585))
+
 ## [1.1.0](https://github.com/ledickmann/synapse/compare/v1.0.0...v1.1.0) (2026-12-20)
 
 
