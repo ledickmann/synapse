@@ -28,8 +28,9 @@
   opacity: calc(0.62 + var(--p, 1) * 0.38);
 }
 
+/* O vão acompanha a largura porque a cedilha de "SERVIÇOS" desce além da caixa do título e cresce com ele (X8). */
 .sinapse-servicos-apoio {
-  margin-top: 18px;
+  margin-top: clamp(24px, 4vw, 36px);
   padding: 10px 14px;
   color: var(--color-sinapse-texto-suave);
   max-width: 50ch;

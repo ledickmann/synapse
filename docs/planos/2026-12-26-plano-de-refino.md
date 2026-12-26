@@ -551,4 +551,13 @@ Frase que abre a primeira frente, depois do merge: _"Leia `docs/planos/2026-12-2
 
 # Desvios
 
-(vazio; cada frente registra aqui o que fugiu do plano, com data e motivo)
+Cada frente registra aqui o que fugiu do plano, com data e motivo.
+
+**Frente 1 (2026-12-26)**
+
+- **O vão de SERVIÇOS e TRABALHOS é fluido, sem degraus.** Com 24 px fixos até 767, sobrariam 15,5 px sob a cedilha em 767, e o mínimo é 16. O vão cresce com a janela: 24 px até 600, 30,7 em 768 e 36 a partir de 900. Os mínimos da tabela 1.1 continuam valendo.
+- **O cabeçalho só aperta de 768 a 863 px, e não até 1023.** Ele já cabia inteiro a partir de 832 px, ou de 847 com a barra de rolagem do Windows. De 864 em diante, ficou como estava.
+- **O texto do cabeçalho ganhou `text-rendering: geometricPrecision` nessa faixa.** O Chromium do Linux, que é o do CI, arredonda a largura de cada letra: sem isso, o botão passava 23 px do respiro em 768 mesmo com os vãos apertados.
+- **O X1 mede de 768 a 880 px e contra o respiro do cabeçalho, não só contra a borda da tela.** Em 768, o botão passava 24 px da tela, mas 64 px do respiro. Medir só a borda aceitaria o botão colado nela.
+- **Correção da causa em 2.3.** O teste antigo não via o vazamento porque o cabeçalho é fixo, e não porque `.sinapse-invol` corta o excesso: sem o corte, a rolagem continua igual.
+- **Correção de medida.** A cedilha desce 16 px em 1440, e não 15.

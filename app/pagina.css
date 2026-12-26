@@ -21,12 +21,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.sinapse-invol h1,
-.sinapse-invol h2,
-.sinapse-invol h3,
-.sinapse-invol h4,
-.sinapse-invol p,
-.sinapse-invol pre {
+/* Sem especificidade de propósito: um seletor mais forte venceria a margem escrita na classe de cada texto (X8). */
+:where(.sinapse-invol) :where(h1, h2, h3, h4, p, pre) {
   margin: 0;
 }
 
@@ -594,6 +590,34 @@ main#conteudo-principal:focus {
 
   .sinapse-cabecalho-whatsapp {
     display: inline-flex;
+  }
+}
+
+/* Faixa em que os itens podem não caber com os vãos normais, contando a barra de rolagem do Windows.
+   O vazamento não gera rolagem que avise, porque o cabeçalho é fixo (X1). */
+@media (min-width: 768px) and (max-width: 863.98px) {
+  .sinapse-cabecalho {
+    gap: 10px;
+    padding-inline: clamp(24px, calc(50vw - 360px), var(--gutter));
+    /* O Chromium do Linux arredonda a largura de cada letra; sem isto, o menu fica mais largo que a faixa. */
+    text-rendering: geometricPrecision;
+  }
+
+  .sinapse-cabecalho .sinapse-marca {
+    gap: 8px;
+  }
+
+  .sinapse-nav {
+    gap: 6px;
+  }
+
+  .sinapse-nav-link {
+    gap: 3px;
+  }
+
+  .sinapse-cabecalho-whatsapp {
+    gap: 6px;
+    padding: 0 10px;
   }
 }
 

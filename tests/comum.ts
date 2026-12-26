@@ -10,6 +10,8 @@ export const CELULAR = {
 }
 // A primeira tela vale também em 375×667 (X1).
 export const CELULAR_375 = { ...CELULAR, viewport: { width: 375, height: 667 } }
+// Celular largo: a largura do aparelho em que o Lucas confere cada preview.
+export const CELULAR_455 = { ...CELULAR, viewport: { width: 455, height: 844 } }
 export const DESKTOP = { viewport: { width: 1440, height: 900 } }
 
 // A entrada acaba em ≤ 440 ms depois da hidratação: cortina suave em losangos (380 ms) e decodificação do nome
