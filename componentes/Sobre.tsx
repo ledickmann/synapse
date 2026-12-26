@@ -2,7 +2,6 @@
 
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { linkWhatsApp } from '@/lib/contato'
 import { urlHttpsSegura } from '@/lib/dados-estruturados'
 import { MUNICIPIO } from '@/lib/marca'
 import { PERFIL_LINKEDIN, TRAJETORIA, linhasCondicionais } from '@/lib/oferta'
@@ -10,9 +9,6 @@ import {
   AVISO_NOVA_ABA,
   COORDENADAS,
   SOBRE_ATENDIMENTO,
-  SOBRE_BOTAO_COPIAR,
-  SOBRE_COPIADO_STATUS,
-  SOBRE_COPIAR_INDISPONIVEL,
   SOBRE_DIP_DESCRICAO,
   SOBRE_DIP_RAIO_X,
   SOBRE_LIDE,
@@ -23,19 +19,11 @@ import {
   SOBRE_XRAY_TEXTO,
   TRECHOS,
   coordenadaFormatada,
-  numeroFormatado,
 } from '@/lib/texto'
-import {
-  SPRITE_CONVERSA,
-  SPRITE_COPIAR,
-  SPRITE_COPIAR_ERRO,
-  SPRITE_COPIAR_OK,
-  SPRITE_JANELA_SAIDA,
-  SPRITE_PINO,
-  SPRITE_SINAL,
-} from '@/lib/sprites/catalogo'
+import { SPRITE_JANELA_SAIDA, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
+import { LinhaDireta } from './LinhaDireta'
 import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
@@ -63,8 +51,6 @@ const LeitorDende = dynamic(
 
 const COORDENADA_GRAUS = coordenadaFormatada()
 const LINHAS_CONDICIONAIS = linhasCondicionais()
-const TELEFONE_FORMATADO = numeroFormatado()
-const WHATSAPP_HREF = linkWhatsApp()
 const LINKEDIN_HREF = urlHttpsSegura(PERFIL_LINKEDIN)
 
 /** Os trechos de script são desenhados por `content: attr(...)`: decoração que não vira texto (X3). */
@@ -93,59 +79,9 @@ function IconeSinal() {
   return <PixelSprite sprite={SPRITE_SINAL} escala={2} className="sinapse-rota-icone sinapse-rota-icone-longe" />
 }
 
-/** Balão de conversa em pixel art (10x10 -> 20x20, 2x inteiro), sem imitar ícone de marca. */
-function IconeConversa() {
-  return <PixelSprite sprite={SPRITE_CONVERSA} escala={2} className="sinapse-numero-icone" />
-}
+type PulsoPlaca = 'nenhum' | 'leitura' | 'escrita'
 
-/** Ícone pixelado (8x8 -> 16x16, 2x inteiro) de cópia para o botão "Copiar número". */
-function IconeCopiar() {
-  return <PixelSprite sprite={SPRITE_COPIAR} escala={2} className="sinapse-acao-icone" />
-}
-
-/** Tenta copiar texto via Clipboard API e, em contextos sem permissão/HTTP local, recorre a textarea temporária. */
-async function copiarTextoSeguro(texto: string): Promise<boolean> {
-  try {
-    if (
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard &&
-      typeof navigator.clipboard.writeText === 'function'
-    ) {
-      await navigator.clipboard.writeText(texto)
-      return true
-    }
-  } catch {
-    // Segue para fallback abaixo quando a permissão da Clipboard API não está concedida.
-  }
-
-  if (typeof document === 'undefined' || !document.body) return false
-  const campo = document.createElement('textarea')
-  campo.value = texto
-  campo.setAttribute('readonly', '')
-  campo.setAttribute('aria-hidden', 'true')
-  campo.style.position = 'fixed'
-  campo.style.opacity = '0'
-  campo.style.pointerEvents = 'none'
-  document.body.appendChild(campo)
-  try {
-    campo.select()
-    return document.execCommand('copy')
-  } catch {
-    return false
-  } finally {
-    campo.remove()
-  }
-}
-
-type PulsoPlaca = 'nenhum' | 'leitura' | 'escrita' | 'copiado'
-
-/**
- * Seção Quem faz (`#quem`): documento de apresentação à esquerda (trajetória confirmada,
- * `linhasCondicionais()` com formação da UNIVALI, rotas e link verificado do LinkedIn)
- * e placa de hardware interativa à direita (leitor LCD de coordenadas, pente de RAM em slot DIMM com
- * holograma 32-bit `"DLK"`, Dendê leitor rosa interativo, mostrador de WhatsApp em linha única validado
- * pelo X7 e faixa de ações com `Copiar número` e chave DIP `"Bastidores técnicos"`).
- */
+/** Seção Quem faz (`#quem`): o documento de quem faz e a placa interativa, que nunca mostra o telefone (X7). */
 export function Sobre({
   movimento,
   raioX = false,
@@ -156,9 +92,8 @@ export function Sobre({
   readonly aoAlternarRaioX?: () => void
 }) {
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
-  const numero = useAtivo()
+  const linhaDireta = useAtivo()
   const coord = useAtivo()
-  const copiar = useAtivo()
   const dip = useAtivo()
   const linkedin = useAtivo()
   const [decimal, setDecimal] = useState(false)
@@ -166,16 +101,8 @@ export function Sobre({
   const [pulso, setPulso] = useState<PulsoPlaca>('nenhum')
   const [pulsoExterno, setPulsoExterno] = useState<PulsoRam | null>(null)
   const [gatilhoCiclo, setGatilhoCiclo] = useState(0)
-  const [copiado, setCopiado] = useState(false)
-  const [copiaFalhou, setCopiaFalhou] = useState(false)
-  const [falhaAnim, setFalhaAnim] = useState(false)
-  const [statusCopia, setStatusCopia] = useState('')
-  const [sinalCopia, setSinalCopia] = useState<{ readonly id: number; readonly ok: boolean } | null>(null)
   const seqPulso = useRef(0)
-  const seqCopia = useRef(0)
   const timerPulso = useRef(0)
-  const timerCopia = useRef(0)
-  const montadoRef = useRef(true)
 
   const pulsarTrilhas = useCallback(
     (tipo: Exclude<PulsoPlaca, 'nenhum'>) => {
@@ -187,14 +114,7 @@ export function Sobre({
     [movimento],
   )
 
-  useEffect(() => {
-    montadoRef.current = true
-    return () => {
-      montadoRef.current = false
-      window.clearTimeout(timerPulso.current)
-      window.clearTimeout(timerCopia.current)
-    }
-  }, [])
+  useEffect(() => () => window.clearTimeout(timerPulso.current), [])
 
   const aoClicarCoordenadas = (evento: MouseEvent<HTMLButtonElement>) => {
     setDecimal((anterior) => !anterior)
@@ -211,37 +131,6 @@ export function Sobre({
   const aoAcionarLeitor = useCallback(() => {
     setGatilhoCiclo((n) => n + 1)
   }, [])
-
-  const aoCopiarNumero = async (evento: MouseEvent<HTMLButtonElement>) => {
-    const rect = evento.currentTarget.getBoundingClientRect()
-    const x = evento.clientX > 0 ? evento.clientX : rect.left + rect.width / 2
-    const y = evento.clientY > 0 ? evento.clientY : rect.top + rect.height / 2
-
-    const ok = await copiarTextoSeguro(TELEFONE_FORMATADO)
-
-    if (!montadoRef.current) return
-
-    setCopiado(ok)
-    setCopiaFalhou(!ok)
-    setFalhaAnim(!ok)
-    setSinalCopia({ id: ++seqCopia.current, ok })
-    setStatusCopia(ok ? SOBRE_COPIADO_STATUS : SOBRE_COPIAR_INDISPONIVEL)
-    window.clearTimeout(timerCopia.current)
-    timerCopia.current = window.setTimeout(() => {
-      if (!montadoRef.current) return
-      setCopiado(false)
-      setFalhaAnim(false)
-    }, 2400)
-
-    if (ok) {
-      pulsarTrilhas('copiado')
-      if (movimento && x > 0 && y > 0) {
-        emitirFx({ tipo: 'selo', x, y, texto: '+COPIADO', cor: 'whatsapp' })
-      }
-    } else if (movimento && x > 0 && y > 0) {
-      emitirFx({ tipo: 'faisca', x, y, cor: 'acento' })
-    }
-  }
 
   const aoClicarDip = (evento: MouseEvent<HTMLButtonElement>) => {
     aoAlternarRaioX?.()
@@ -368,13 +257,13 @@ export function Sobre({
               <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" aria-hidden="true" />
             </div>
 
-            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} sinalCopia={sinalCopia} />
+            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
           </div>
 
           <Memoria
             ativo={movimento}
             modo={modoRam}
-            escrevendo={numero.ativo}
+            escrevendo={linhaDireta.ativo}
             pulsoExterno={pulsoExterno}
             gatilhoCiclo={gatilhoCiclo}
             aoMudarModo={setModoRam}
@@ -383,81 +272,27 @@ export function Sobre({
 
           <div className="sinapse-placa-base">
             <span className="sinapse-placa-trilha sinapse-placa-trilha-base" aria-hidden="true" />
-            <a
-              href={WHATSAPP_HREF}
-              className="sinapse-numero"
+            <LinhaDireta ativo={linhaDireta.ativo} eventos={linhaDireta.props} />
+
+            <button
+              type="button"
+              className="sinapse-dip-btn sinapse-chave-tactil"
+              aria-pressed={raioX}
+              aria-describedby="sinapse-dip-desc"
               data-efeito=""
-              data-ativo={numero.ativo ? 'true' : 'false'}
-              {...numero.props}
+              data-ativo={dip.ativo ? 'true' : 'false'}
+              onClick={aoClicarDip}
+              {...dip.props}
             >
-              <span className="sinapse-numero-cabecalho">
-                <IconeConversa />
-                <span className="sinapse-numero-rotulo">WhatsApp </span>
+              <span className="sinapse-dip-trilho" aria-hidden="true">
+                <span className="sinapse-dip-pino" />
               </span>
-              <span className="sinapse-numero-digitos">{TELEFONE_FORMATADO}</span>
-            </a>
-
-            <div className="sinapse-placa-acoes">
-              <button
-                type="button"
-                className="sinapse-copiar-btn"
-                data-efeito=""
-                data-ativo={copiar.ativo ? 'true' : 'false'}
-                data-copiado={copiado ? 'true' : 'false'}
-                data-falhou={falhaAnim ? 'true' : 'false'}
-                onClick={aoCopiarNumero}
-                {...copiar.props}
-              >
-                {copiado ? (
-                  <PixelSpriteAnimado
-                    sprite={SPRITE_COPIAR_OK}
-                    escala={2}
-                    className="sinapse-acao-icone sinapse-copiar-anim"
-                    classeTira="sinapse-copiar-ok-tira"
-                  />
-                ) : falhaAnim ? (
-                  <PixelSpriteAnimado
-                    sprite={SPRITE_COPIAR_ERRO}
-                    escala={2}
-                    className="sinapse-acao-icone sinapse-copiar-anim"
-                    classeTira="sinapse-copiar-erro-tira"
-                  />
-                ) : (
-                  <IconeCopiar />
-                )}
-                <span>{SOBRE_BOTAO_COPIAR}</span>
-                <span className="sinapse-copiar-scan" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                className="sinapse-dip-btn sinapse-chave-tactil"
-                aria-pressed={raioX}
-                aria-describedby="sinapse-dip-desc"
-                data-efeito=""
-                data-ativo={dip.ativo ? 'true' : 'false'}
-                onClick={aoClicarDip}
-                {...dip.props}
-              >
-                <span className="sinapse-dip-trilho" aria-hidden="true">
-                  <span className="sinapse-dip-pino" />
-                </span>
-                <span className="sinapse-dip-rotulo">{SOBRE_DIP_RAIO_X}</span>
-              </button>
-            </div>
+              <span className="sinapse-dip-rotulo">{SOBRE_DIP_RAIO_X}</span>
+            </button>
 
             <p id="sinapse-dip-desc" className="sinapse-dip-desc">
               {SOBRE_DIP_DESCRICAO}
             </p>
-
-            <span
-              className="sinapse-copiado-status"
-              role="status"
-              aria-live="polite"
-              data-erro={copiaFalhou ? 'true' : undefined}
-            >
-              {statusCopia}
-            </span>
           </div>
         </div>
       </div>

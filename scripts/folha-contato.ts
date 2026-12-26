@@ -330,7 +330,7 @@ for (const contrato of CONTRATOS_BOTOES_LOTE1) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'botoes-ctas.png'), montarFolha5Colunas(itensBotoes, paleta))
 
-// 6. Folha das animações de estados sem retorno do Lote 2 (E-01 ok/erro, E-06 standby, E-07 404).
+// 6. Folha das animações de estados sem retorno do Lote 2 (E-06 standby, E-07 404).
 const pontosEstado = [0, 0.3, 0.55, 0.82] as const
 const itensEstados: ItemFolha[] = []
 for (const contrato of CONTRATOS_ESTADOS_LOTE2) {

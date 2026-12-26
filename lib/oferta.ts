@@ -100,8 +100,10 @@ export const REGIAO = {
 } as const
 
 export const ATENDIMENTO = 'Direto, sem intermediário: quem conversa é quem constrói'
+export const DIAS_ATENDIMENTO = 'segunda a sexta'
+export const HORAS_ATENDIMENTO = 'das 9h às 12h e das 14h às 17h'
 /** Horário confirmado de atendimento direto pelo WhatsApp (docs/especificacao.md §1). */
-export const HORARIO_ATENDIMENTO = 'segunda a sexta, das 9h às 12h e das 14h às 17h'
+export const HORARIO_ATENDIMENTO = `${DIAS_ATENDIMENTO}, ${HORAS_ATENDIMENTO}`
 export const REUNIAO_PRESENCIAL = true
 
 /** Perfil público verificado no LinkedIn (fonte única usada em `#quem` e `sameAs` do JSON-LD). */

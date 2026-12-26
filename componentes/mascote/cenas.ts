@@ -208,69 +208,6 @@ export function desenharAderecoMiniRede(
 }
 
 /**
- * Adereço `D-02=A` do Dendê Leitor (Sobre): carimbo de selo verde (`ok`) ou fumaça Bayer (`!ok`).
- */
-export function desenharAderecoCarimbo(
-  f: QuadroDual,
-  cx: number,
-  cy: number,
-  paleta: PaletaPixel,
-  ok: boolean,
-  forca: number,
-): void {
-  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(forca) || forca <= 0.05) return
-  const x0 = Math.round(cx)
-  const y0 = Math.round(cy)
-  const inten = limitar01(forca)
-
-  if (ok) {
-    // Plaquinha de carimbo verde 7x5 com visto ✓ em estrela.
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -3; dx <= 3; dx++) {
-        if (inten < 0.9 && !bayerPassa(x0 + dx, y0 + dy, inten * 1.25)) continue
-        const borda = Math.abs(dx) === 3 || Math.abs(dy) === 2
-        porPixel(f, x0 + dx, y0 + dy, borda ? paleta.whatsapp : paleta.fundoBaixo)
-      }
-    }
-    const visto: readonly (readonly [number, number])[] = [
-      [-2, 0],
-      [-1, 1],
-      [0, 0],
-      [1, -1],
-      [2, -1],
-    ]
-    for (const [dx, dy] of visto) {
-      if (bayerPassa(x0 + dx, y0 + dy, inten * 1.35)) {
-        porPixel(f, x0 + dx, y0 + dy, paleta.estrela)
-        somarLuz(f, x0 + dx, y0 + dy, paleta.whatsapp, 0.65 * inten)
-      }
-    }
-    somarBrilho(f, x0, y0, 3.2, paleta.whatsapp, 0.45 * inten)
-    return
-  }
-
-  // Falha de cópia: fumaça Bayer em poeira/ferrugem + X em acento.
-  const pontos: readonly (readonly [number, number, Rgb])[] = [
-    [-2, -2, paleta.acento],
-    [2, -2, paleta.acento],
-    [-1, -1, paleta.estrela],
-    [1, -1, paleta.estrela],
-    [0, 0, paleta.estrela],
-    [-1, 1, paleta.acento],
-    [1, 1, paleta.acento],
-    [-2, 2, paleta.ferrugem],
-    [2, 2, paleta.ferrugem],
-    [0, -2, paleta.poeira],
-  ]
-  for (const [dx, dy, rgb] of pontos) {
-    if (bayerPassa(x0 + dx, y0 + dy, inten * 1.2)) {
-      porPixel(f, x0 + dx, y0 + dy, rgb)
-      somarLuz(f, x0 + dx, y0 + dy, paleta.acento, 0.35 * inten)
-    }
-  }
-}
-
-/**
  * Adereço `D-02=A` do Dendê Acenando (Contato): indicador pixelado apontando para o chip escolhido.
  */
 export function desenharAderecoSinalChip(

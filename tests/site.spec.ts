@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test'
-import { linkWhatsApp, montarMensagemWhatsApp } from '../lib/contato.ts'
+import { linkWhatsApp, montarMensagemWhatsApp, NUMERO_WHATSAPP } from '../lib/contato.ts'
 import { MUNICIPIO, NOME_COMPLETO } from '../lib/marca.ts'
 import { DESCRICAO, OG_ALT, OG_ALTURA, OG_IMAGEM_CAMINHO, OG_LARGURA, TITULO } from '../lib/metadados.ts'
 import { CIDADES_REGIAO, HORARIO_ATENDIMENTO, PERFIL_LINKEDIN, SERVICOS } from '../lib/oferta.ts'
@@ -42,6 +42,34 @@ async function conferirLinksWhatsApp(page: Page, minimo: number): Promise<void> 
     hrefs.filter((href) => href !== linkWhatsApp()),
     'links de WhatsApp diferentes de linkWhatsApp()',
   ).toEqual([])
+}
+
+/**
+ * Lugares da página em que o telefone aparece fora do `href` de um link do WhatsApp, com ou sem DDI, DDD e separadores.
+ * Devolve só o lugar, nunca o número: a mensagem de falha vai para o log público do CI.
+ */
+async function lugaresComTelefone(page: Page): Promise<string[]> {
+  const padrao = NUMERO_WHATSAPP.slice(-8).split('').join('[\\s().+/-]{0,3}')
+  return page.evaluate((fonte) => {
+    const telefone = new RegExp(fonte)
+    const lugares: string[] = []
+    const nos = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT)
+    let texto = ''
+    while (nos.nextNode()) {
+      const pai = nos.currentNode.parentElement
+      const codigo =
+        pai?.tagName === 'STYLE' || (pai?.tagName === 'SCRIPT' && pai.getAttribute('type') !== 'application/ld+json')
+      if (!codigo) texto += nos.currentNode.nodeValue ?? ''
+    }
+    if (telefone.test(texto)) lugares.push('texto ou JSON-LD')
+    for (const el of document.querySelectorAll('*')) {
+      for (const { name, value } of Array.from(el.attributes)) {
+        const linkDoWhatsApp = el.tagName === 'A' && name === 'href' && value.startsWith('https://wa.me/')
+        if (!linkDoWhatsApp && telefone.test(value)) lugares.push(`${el.tagName.toLowerCase()}[${name}]`)
+      }
+    }
+    return lugares
+  }, padrao)
 }
 
 /** Algum elemento do seletor está visível e inteiro dentro da viewport. */
@@ -824,7 +852,7 @@ test.describe('G29 SEO técnico, rastreamento e JSON-LD Schema.org', () => {
     const pessoa = pessoas[0]
     if (pessoa) {
       expect(lerStringJson(pessoa, 'name'), 'Person.name').toBe(NOME_COMPLETO)
-      expect(lerStringJson(pessoa, 'telephone'), 'Person.telephone E.164').toMatch(/^\+\d{12,13}$/)
+      expect(Object.hasOwn(pessoa, 'telephone'), 'Person sem telephone').toBe(false)
       expect(Object.hasOwn(pessoa, 'areaServed'), 'Person sem areaServed').toBe(false)
       expect(
         Array.isArray(pessoa.sameAs) && pessoa.sameAs.includes('https://github.com/ledickmann'),
@@ -1384,20 +1412,105 @@ test.describe('X5 rede vertical responde a hover, foco e chaves (1440)', () => {
   })
 })
 
-test.describe('X7 telefone em linha única e placa interativa de Quem faz', () => {
-  test('X7: .sinapse-numero-digitos fica em 1 linha dentro de .sinapse-sobre-dados em 375, 390, 768, 1024, 1280 e 1440', async ({
+test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
+  for (const [nome, rota] of [
+    ['página', '/'],
+    ['404', '/nao-existe'],
+  ] as const) {
+    test(`X7: o telefone só existe no link do WhatsApp (${nome})`, async ({ page }) => {
+      await page.goto(rota, { waitUntil: 'networkidle' })
+      await conferirLinksWhatsApp(page, 1)
+      expect(await lugaresComTelefone(page), 'lugares com o telefone fora do link').toEqual([])
+    })
+  }
+
+  test('X7: um toque na linha direta leva ao WhatsApp', async ({ browser, baseURL }) => {
+    const contexto = await browser.newContext({ ...CELULAR_455, baseURL })
+    try {
+      const page = await contexto.newPage()
+      await page.route('https://wa.me/**', (rota) => rota.fulfill({ status: 200, body: 'ok' }))
+      await page.goto('/')
+      await esperarEntrada(page)
+      await page.locator('.sinapse-direta').tap()
+      await page.waitForURL((url) => url.href === linkWhatsApp())
+    } finally {
+      await contexto.close()
+    }
+  })
+
+  test('X7: hover e foco encaixam o plugue no conector e acendem a memória da placa', async ({
+    page,
     browser,
     baseURL,
   }) => {
-    const perfis: { largura: number; opcoes: BrowserContextOptions }[] = [
-      { largura: 375, opcoes: CELULAR_375 },
-      { largura: 390, opcoes: CELULAR },
-      { largura: 768, opcoes: { viewport: { width: 768, height: 900 } } },
-      { largura: 1024, opcoes: { viewport: { width: 1024, height: 900 } } },
-      { largura: 1280, opcoes: { viewport: { width: 1280, height: 900 } } },
-      { largura: 1440, opcoes: DESKTOP },
-    ]
-    for (const { largura, opcoes } of perfis) {
+    const distancia = (alvo: Page) =>
+      alvo.evaluate(() => {
+        const plugue = document.querySelector('.sinapse-direta-plugue')?.getBoundingClientRect()
+        const conector = document.querySelector('.sinapse-direta-conector')?.getBoundingClientRect()
+        return plugue && conector ? plugue.left - conector.right : null
+      })
+    await page.goto('/')
+    await esperarEntrada(page)
+    const link = page.locator('.sinapse-direta')
+    const acesas = page.locator('.sinapse-ram-chip i[data-aceso="escrita"]')
+    await link.scrollIntoViewIfNeeded()
+    expect(await distancia(page), 'plugue solto em repouso').toBeGreaterThan(0)
+
+    await link.hover()
+    await expect.poll(() => distancia(page), 'plugue encaixado com o mouse').toBeLessThan(0)
+    await expect(acesas.first()).toBeAttached()
+
+    await page.mouse.move(0, 0)
+    await expect.poll(() => distancia(page), 'plugue solto ao sair').toBeGreaterThan(0)
+    await expect(acesas).toHaveCount(0)
+
+    await page.locator('.sinapse-ram-chip[data-chip="7"]').focus()
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await expect.poll(() => distancia(page), 'plugue encaixado com o teclado').toBeLessThan(0)
+    await expect(acesas.first()).toBeAttached()
+
+    for (const modo of ['movimento reduzido', 'pausa manual'] as const) {
+      const contexto = await browser.newContext({
+        ...DESKTOP,
+        baseURL,
+        reducedMotion: modo === 'movimento reduzido' ? 'reduce' : 'no-preference',
+      })
+      try {
+        const parada = await contexto.newPage()
+        await parada.goto('/')
+        await esperarEntrada(parada)
+        if (modo === 'pausa manual') await parada.getByTestId('pausar-animacoes').click()
+        await expect(parada.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
+        const linkParado = parada.locator('.sinapse-direta')
+        await linkParado.hover()
+        await expect(linkParado).toHaveAttribute('data-ativo', 'true')
+        expect(await distancia(parada), `plugue já encaixado, sem trajeto (${modo})`).toBeLessThan(0)
+        await expect
+          .poll(() => linkParado.evaluate((el) => el.getAnimations({ subtree: true }).length), `animações (${modo})`)
+          .toBe(0)
+      } finally {
+        await contexto.close()
+      }
+    }
+  })
+
+  const perfis: { largura: number; opcoes: BrowserContextOptions }[] = [
+    { largura: 320, opcoes: { ...CELULAR, viewport: { width: 320, height: 568 } } },
+    { largura: 375, opcoes: CELULAR_375 },
+    { largura: 390, opcoes: CELULAR },
+    { largura: 412, opcoes: { ...CELULAR, viewport: { width: 412, height: 844 } } },
+    { largura: 455, opcoes: CELULAR_455 },
+    { largura: 768, opcoes: { viewport: { width: 768, height: 900 } } },
+    { largura: 1024, opcoes: { viewport: { width: 1024, height: 900 } } },
+    { largura: 1280, opcoes: { viewport: { width: 1280, height: 900 } } },
+    { largura: 1440, opcoes: DESKTOP },
+  ]
+  for (const { largura, opcoes } of perfis) {
+    test(`X7: a frase da linha direta fica em 1 linha dentro da placa em ${largura} px`, async ({
+      browser,
+      baseURL,
+    }) => {
       const contexto = await browser.newContext({ ...opcoes, baseURL })
       try {
         const page = await contexto.newPage()
@@ -1407,61 +1520,75 @@ test.describe('X7 telefone em linha única e placa interativa de Quem faz', () =
         await page.locator('#quem').scrollIntoViewIfNeeded()
 
         const medicao = await page.evaluate(() => {
-          const digitos = document.querySelector('.sinapse-numero-digitos')
+          const frase = document.querySelector('.sinapse-direta-frase')
+          const cabo = document.querySelector('.sinapse-direta-cabo-lado')
+          const horas = document.querySelector('.sinapse-direta-horas')
           const placa = document.querySelector('.sinapse-sobre-dados')
-          if (!digitos || !placa) return null
+          if (!frase || !cabo || !horas || !placa) return null
           const range = document.createRange()
-          range.selectNodeContents(digitos)
-          const retangulos = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
-          const topos = new Set(retangulos.map((r) => Math.round(r.top)))
+          const contarLinhas = (el: Element) => {
+            range.selectNodeContents(el)
+            const retangulos = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
+            return new Set(retangulos.map((r) => Math.round(r.top))).size
+          }
+          const linhasHoras = contarLinhas(horas)
+          const linhas = contarLinhas(frase)
           const caixaTexto = range.getBoundingClientRect()
           const caixaPlaca = placa.getBoundingClientRect()
+          const caixaCabo = cabo.getBoundingClientRect()
           const estiloPlaca = getComputedStyle(placa)
-          const bordaEsq = Number.parseFloat(estiloPlaca.borderLeftWidth)
-          const bordaDir = Number.parseFloat(estiloPlaca.borderRightWidth)
           return {
-            linhas: topos.size,
+            linhas,
+            linhasHoras,
             textoEsq: caixaTexto.left,
             textoDir: caixaTexto.right,
-            placaInternaEsq: caixaPlaca.left + bordaEsq,
-            placaInternaDir: caixaPlaca.right - bordaDir,
+            caboEsq: caixaCabo.left,
+            caboDir: caixaCabo.right,
+            placaInternaEsq: caixaPlaca.left + Number.parseFloat(estiloPlaca.borderLeftWidth),
+            placaInternaDir: caixaPlaca.right - Number.parseFloat(estiloPlaca.borderRightWidth),
           }
         })
 
-        expect(medicao, `medição de .sinapse-numero-digitos em ${largura} px`).not.toBeNull()
-        if (!medicao) continue
-        expect(medicao.linhas, `número de linhas do telefone em ${largura} px`).toBe(1)
-        expect(medicao.textoEsq, `borda esquerda do telefone em ${largura} px`).toBeGreaterThanOrEqual(
+        expect(medicao, `medição da linha direta em ${largura} px`).not.toBeNull()
+        if (!medicao) return
+        expect(medicao.linhas, `número de linhas da frase em ${largura} px`).toBe(1)
+        expect(medicao.linhasHoras, `intervalo das horas inteiro na mesma linha em ${largura} px`).toBe(1)
+        expect(medicao.textoEsq, `borda esquerda da frase em ${largura} px`).toBeGreaterThanOrEqual(
           medicao.placaInternaEsq - 0.5,
         )
-        expect(medicao.textoDir, `borda direita do telefone em ${largura} px`).toBeLessThanOrEqual(
+        expect(medicao.textoDir, `frase sem encostar no cabo em ${largura} px`).toBeLessThan(medicao.caboEsq)
+        expect(medicao.caboDir, `cabo dentro da placa em ${largura} px`).toBeLessThanOrEqual(
           medicao.placaInternaDir + 0.5,
         )
-
-        // Em 1440 px, valida nomes acessíveis, chip LCD de coordenadas e chips da RAM.
-        if (largura === 1440) {
-          const lcd = page.locator('.sinapse-coordenadas')
-          const numero = page.locator('.sinapse-numero')
-          await expect(lcd).toHaveAccessibleName(/26,9189° S.*49,0658° O/)
-          await expect(numero).toHaveAccessibleName(/WhatsApp/i)
-          await expect(lcd).toHaveAttribute('aria-pressed', 'false')
-          await expect(lcd).toContainText('26,9189° S')
-          await expect(lcd).toContainText('49,0658° O')
-          await lcd.click()
-          await expect(lcd).toHaveAttribute('aria-pressed', 'true')
-          await expect(lcd).toContainText('-26.9189')
-          await expect(lcd).toContainText('-49.0658')
-          await lcd.click()
-          await expect(lcd).toHaveAttribute('aria-pressed', 'false')
-          await expect(lcd).toContainText('26,9189° S')
-          await expect(lcd).toContainText('49,0658° O')
-        }
       } finally {
         await contexto.close()
       }
-    }
+    })
+  }
 
-    // Valida clique num chip da RAM de forma independente (sem clique prévio no LCD) e em movimento reduzido.
+  test('X7: o LCD alterna o formato das coordenadas e a linha direta tem nome e destino', async ({ page }) => {
+    await page.goto('/')
+    await esperarEntrada(page)
+    const linhaDireta = page.locator('.sinapse-direta')
+    await expect(linhaDireta).toHaveAttribute('href', linkWhatsApp())
+    await expect(linhaDireta).toHaveAccessibleName(/^WhatsApp Fale direto comigo Segunda a sexta, das 9h/)
+
+    const lcd = page.locator('.sinapse-coordenadas')
+    await expect(lcd).toHaveAccessibleName(/26,9189° S.*49,0658° O/)
+    await expect(lcd).toHaveAttribute('aria-pressed', 'false')
+    await expect(lcd).toContainText('26,9189° S')
+    await expect(lcd).toContainText('49,0658° O')
+    await lcd.click()
+    await expect(lcd).toHaveAttribute('aria-pressed', 'true')
+    await expect(lcd).toContainText('-26.9189')
+    await expect(lcd).toContainText('-49.0658')
+    await lcd.click()
+    await expect(lcd).toHaveAttribute('aria-pressed', 'false')
+    await expect(lcd).toContainText('26,9189° S')
+    await expect(lcd).toContainText('49,0658° O')
+  })
+
+  test('X7: os chips da RAM respondem ao clique, também com movimento reduzido', async ({ browser, baseURL }) => {
     const contextoRam = await browser.newContext({ ...DESKTOP, baseURL })
     try {
       const pageRam = await contextoRam.newPage()
@@ -2231,9 +2358,9 @@ test.describe('Fase 5: Trabalhos com 3 projetos WebP, filtros, Fenda de Prisma 3
   })
 })
 
-test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor, Copiar número e DIP Raio-X (1440)', () => {
+test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP Raio-X (1440)', () => {
   test.use(DESKTOP)
-  test('Quem faz: holograma RAM 120×27, Dendê Leitor aciona chips/modo, Copiar atualiza aria-live e DIP alterna Raio-X', async ({
+  test('Quem faz: holograma RAM 120×27, Dendê Leitor aciona chips/modo e DIP alterna Raio-X', async ({
     page,
     browser,
     baseURL,
@@ -2271,7 +2398,7 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor, Copiar
     await expect(holograma).toHaveAttribute('height', '27')
     await expect(holograma).toHaveAttribute('aria-hidden', 'true')
 
-    // Dendê Leitor Rosa 32-bit ampliado (72x72 no desktop) com canvas data-mascote e mini-balão via attr().
+    // Dendê Leitor Rosa 32-bit ampliado com canvas data-mascote e mini-balão via attr().
     const leitorBtn = secao.locator('.sinapse-ram-mascote-btn')
     await expect(leitorBtn).toBeVisible()
     await expect(leitorBtn.locator('canvas.sinapse-mascote')).toHaveAttribute('data-mascote', '')
@@ -2300,19 +2427,6 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor, Copiar
     await expect(secao.locator('.sinapse-ram-chip[data-chip="1"]')).toHaveAttribute('data-selecionado', 'true')
     await expect(secao.locator('.sinapse-ram-endereco')).toHaveAttribute('data-modo', 'leitura')
     await expect(balao).toHaveAttribute('data-fala', 'lendo DLK')
-
-    // Botão Copiar número (>= 44px) e região role="status" aria-live="polite" vazia no carregamento inicial (X3).
-    const statusCopia = secao.locator('.sinapse-copiado-status')
-    await expect(statusCopia).toHaveAttribute('role', 'status')
-    await expect(statusCopia).toHaveAttribute('aria-live', 'polite')
-    await expect(statusCopia).toHaveText('')
-
-    const copiarBtn = secao.locator('.sinapse-copiar-btn')
-    const caixaCopiar = await copiarBtn.boundingBox()
-    expect(caixaCopiar, 'dimensões do botão Copiar número').not.toBeNull()
-    if (caixaCopiar) expect(caixaCopiar.height).toBeGreaterThanOrEqual(44)
-    await copiarBtn.click()
-    await expect(statusCopia).not.toHaveText('')
 
     // Chave DIP "Bastidores técnicos" (>= 44px) com descrição ligada por aria-describedby alterna data-xray="true".
     const invol = page.locator('.sinapse-invol')

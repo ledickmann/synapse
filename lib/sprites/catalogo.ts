@@ -47,7 +47,7 @@ export const SPRITE_SINAL: SpritePixel = {
   ],
 }
 
-/** Balão de conversa (10x10 -> 20x20, escala inteira 2x) para o mostrador de telefone em Quem faz. */
+/** Balão de conversa da linha direta: quadro 0 em repouso; nos seguintes, os três pontos entram um a um. */
 export const SPRITE_CONVERSA: SpritePixel = {
   id: 'conversa',
   largura: 10,
@@ -66,16 +66,127 @@ export const SPRITE_CONVERSA: SpritePixel = {
       '.@@.......',
       '..........',
     ],
+    [
+      '..........',
+      '.@@@@@@@@.',
+      '@@@@@@@@@@',
+      '@@o@@@@@@@',
+      '@@o@@@@@@@',
+      '@@@@@@@@@@',
+      '.@@@@@@@@.',
+      '..@@......',
+      '.@@.......',
+      '..........',
+    ],
+    [
+      '..........',
+      '.@@@@@@@@.',
+      '@@@@@@@@@@',
+      '@@o@oo@@@@',
+      '@@o@oo@@@@',
+      '@@@@@@@@@@',
+      '.@@@@@@@@.',
+      '..@@......',
+      '.@@.......',
+      '..........',
+    ],
+    [
+      '..........',
+      '.@@@@@@@@.',
+      '@@@@@@@@@@',
+      '@@o@oo@o@@',
+      '@@o@oo@o@@',
+      '@@@@@@@@@@',
+      '.@@@@@@@@.',
+      '..@@......',
+      '.@@.......',
+      '..........',
+    ],
   ],
 }
 
-/** Duas folhas sobrepostas (8x8 -> 16x16, escala inteira 2x) para o botão "Copiar número". */
-export const SPRITE_COPIAR: SpritePixel = {
-  id: 'copiar',
-  largura: 8,
-  altura: 8,
-  paleta: { '@': 'current' },
-  quadros: [['.@@@@@..', '.@......', '.@.@@@@@', '.@.@...@', '.@.@...@', '...@...@', '...@...@', '...@@@@@']],
+/** Conector da placa de Quem faz; o símbolo `+` é o LED. */
+export const SPRITE_CONECTOR: SpritePixel = {
+  id: 'conector',
+  largura: 12,
+  altura: 14,
+  paleta: { '@': 'azul', '*': 'estrela', s: 'ceu', x: 'linha', o: 'fundoBaixo', '+': 'linha' },
+  quadros: [
+    [
+      '@@@@@@@@@@..',
+      '@********@..',
+      '@sxxxxxxx@@.',
+      '@sxooooooo@.',
+      '@sxooooooo@.',
+      '@sxxxxxxx@@.',
+      '@sx++xxxx@..',
+      '@sx++xxxx@..',
+      '@sxxxxxxx@@.',
+      '@sxooooooo@.',
+      '@sxooooooo@.',
+      '@sxxxxxxx@@.',
+      '@ssssssss@..',
+      '@@@@@@@@@@..',
+    ],
+  ],
+}
+
+/** Plugue da linha direta, com os pinos `*` e `+` à esquerda: eles entram nas fendas de `SPRITE_CONECTOR`. */
+export const SPRITE_PLUGUE: SpritePixel = {
+  id: 'plugue',
+  largura: 16,
+  altura: 14,
+  paleta: { '@': 'brasa', h: 'pessego', x: 'acento', s: 'brasa', '*': 'dourado', '+': 'pessego' },
+  quadros: [
+    [
+      '......@@@@@@@@..',
+      '.....@hhhhhhhh@.',
+      '.....@hxxxxxxx@.',
+      '*****@hxxxxxxx@.',
+      '+++++@hxxxxxxx@.',
+      '.....@hxxssxxx@@',
+      '.....@hxxssxxxx@',
+      '.....@hxxssxxxx@',
+      '.....@hxxssxxx@@',
+      '*****@hxxxxxxx@.',
+      '+++++@hxxxxxxx@.',
+      '.....@hxxxxxxx@.',
+      '.....@ssssssss@.',
+      '......@@@@@@@@..',
+    ],
+  ],
+}
+
+/** Faísca do encaixe: quadro 0 = clarão, 1 = estilhaços. */
+export const SPRITE_FAISCA_ENCAIXE: SpritePixel = {
+  id: 'faisca-encaixe',
+  largura: 9,
+  altura: 9,
+  paleta: { '*': 'estrela', o: 'dourado' },
+  quadros: [
+    [
+      '.........',
+      '....*....',
+      '....*....',
+      '...***...',
+      '.*******.',
+      '...***...',
+      '....*....',
+      '....*....',
+      '.........',
+    ],
+    [
+      '*...*...*',
+      '.o.....o.',
+      '..o...o..',
+      '.........',
+      '*.......*',
+      '.........',
+      '..o...o..',
+      '.o.....o.',
+      '*...*...*',
+    ],
+  ],
 }
 
 /** Ícone de pausa (8x8 -> 16x16, escala inteira 2x) para o controle do marquee no Hero. */
@@ -396,39 +507,5 @@ export const SPRITE_JANELA_SAIDA: SpritePixel = {
       '.@.........@',
       '.@@@@@@@@@@@',
     ],
-  ],
-}
-
-/**
- * Scanner LCD e selo carimbado de cópia bem-sucedida (8x8 em 16x16 no 2x, 4 quadros — E-01=C).
- * Quadros: 0 = varredura no topo, 1 = varredura no meio, 2 = selo estrela + tique, 3 = selo whatsapp assentado.
- */
-export const SPRITE_COPIAR_OK: SpritePixel = {
-  id: 'copiar-ok',
-  largura: 8,
-  altura: 8,
-  paleta: { '@': 'whatsapp', '*': 'estrela', p: 'fundoBaixo' },
-  quadros: [
-    ['********', '@@@@@@@@', '@......@', '@......@', '@......@', '@......@', '@......@', '@@@@@@@@'],
-    ['@@@@@@@@', '@......@', '@......@', '********', '@@@@@@@@', '@......@', '@......@', '@@@@@@@@'],
-    ['********', '*@@@@@@*', '*@@@@p@*', '*@@@p@@*', '*@pp@@@*', '*@@p@@@*', '*@@@@@@*', '********'],
-    ['@@@@@@@@', '@@@@@@@@', '@@@@@p@@', '@@@@p@@@', '@@pp@@@@', '@@@p@@@@', '@@@@@@@@', '@@@@@@@@'],
-  ],
-}
-
-/**
- * Scanner LCD travado e selo de alerta de falha ao copiar (8x8 em 16x16 no 2x, 4 quadros — E-01=C).
- * Quadros: 0 = barra travada, 1 = moldura alerta, 2 = pico estrela + !, 3 = selo brasa/dourado assentado.
- */
-export const SPRITE_COPIAR_ERRO: SpritePixel = {
-  id: 'copiar-erro',
-  largura: 8,
-  altura: 8,
-  paleta: { s: 'brasa', h: 'dourado', '*': 'estrela' },
-  quadros: [
-    ['hhhhhhhh', 'h......h', 'h......h', 's.s.s.s.', 'h......h', 'h......h', 'h......h', 'hhhhhhhh'],
-    ['hhhhhhhh', 'hssssssh', 'hss**ssh', 'hss**ssh', 'hssssssh', 'hss**ssh', 'hssssssh', 'hhhhhhhh'],
-    ['********', '*ssssss*', '*ss**ss*', '*ss**ss*', '*ssssss*', '*ss**ss*', '*ssssss*', '********'],
-    ['hhhhhhhh', 'hssssssh', 'hss**ssh', 'hss**ssh', 'hssssssh', 'hss**ssh', 'hssssssh', 'hhhhhhhh'],
   ],
 }

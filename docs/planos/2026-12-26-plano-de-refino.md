@@ -570,3 +570,12 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 - **A 404 e a tela de erro dividem a moldura** (`componentes/TelaAviso.tsx`). A marcação da 404 ficou idêntica.
 - **Limite do Next.** Se quem falhar for o roteador dele, a tela continua a embutida, em inglês. O Next não deixa trocar essa.
 - **Script inicial que falha não precisou de nada.** Recusados um a um, os 11 deixaram o HTML do servidor de pé, com título e WhatsApp.
+
+**Frente 3, placa sem número (2026-12-26)**
+
+- **O Lucas escolheu a B, Tomada, e não a A recomendada.** O mostrador é `componentes/LinhaDireta.tsx`: a trilha da memória termina num conector, e o cabo do plugue dá a volta na frase. No toque não há encaixe: ele é só para mouse e teclado.
+- **A placa ficou mais alta, e não mais baixa.** O horário e a volta do cabo ocupam mais do que a cópia liberou: de 542 para 589 px em 455, de 618 para 628 em 1024 e de 589 para 635 em 1440. No computador, segue mais baixa que a coluna de texto.
+- **O horário quebra entre os dias e as horas.** Em 390 e em 1024 ele não cabe numa linha, e a quebra livre cortava um intervalo no meio. Em `lib/oferta.ts`, `HORARIO_ATENDIMENTO` passou a juntar `DIAS_ATENDIMENTO` e `HORAS_ATENDIMENTO`; o texto é o mesmo.
+- **A chave "Bastidores técnicos" ocupa só a largura do rótulo.** Esticada na faixa inteira, competiria com o link.
+- **Saiu também o que só a cópia usava por baixo:** o ramo de 4 quadros e o laço `one-shot` de `componentes/pixel/estados.ts`, e quatro letras da fonte dos selos.
+- **O X7 mede também 320, 412 e 455 px**, com um teste por largura.

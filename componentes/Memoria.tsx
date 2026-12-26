@@ -20,10 +20,6 @@ const HologramaRam = dynamic(
   { ssr: false, loading: HologramaReservado },
 )
 
-// Memória RAM em slot DIMM: 8 chips clicáveis de 16 células que guardam "DLK" em ASCII repetido
-// (16 bytes, 2 por chip: 0x44, 0x4C, 0x4B). Sem laço infinito nem animação CSS nas células:
-// o barramento corre em rajadas finitas (entrada na tela por IntersectionObserver, ativação do
-// telefone em rosa e clique/toque direto em qualquer chip ou no leitor de coordenadas).
 // Endereço e legenda saem por `content: attr(...)` em nós `aria-hidden` para preservar o X3.
 
 /** Modo de operação do barramento da RAM (controla cor das células e pontas do Dendê leitor). */
@@ -351,7 +347,7 @@ export function Memoria({
     }
   }, [ativo, cancelarRajada, dispararRajadaGeral])
 
-  // Reage à entrada em modo de escrita (ex.: ativação do link de telefone na placa).
+  // Reage à entrada em modo de escrita (ex.: ativação da linha direta na placa).
   useEffect(() => {
     const st = estadoRef.current
     const entrou = escrevendo && !st.escrevendoAnt
