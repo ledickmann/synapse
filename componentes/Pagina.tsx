@@ -17,8 +17,8 @@ import { Sobre } from './Sobre'
 import { comReserva } from './tardio'
 import { Trabalhos } from './Trabalhos'
 
-// Camadas canvas puramente visuais carregadas sob demanda pós-hidratação (`ssr: false`),
-// mantendo o JS inicial com folga confortável abaixo dos 200 kB (G10) e evitando baixá-las sob movimento reduzido.
+// Camadas canvas puramente visuais, carregadas depois da hidratação: ficam fora do JS inicial (G10) e nem são baixadas
+// sob movimento reduzido.
 const Fundo = dynamic(() => comReserva(import('./Fundo').then((m) => m.Fundo)), { ssr: false })
 const CamadaFx = dynamic(() => comReserva(import('./pixel/CamadaFx').then((m) => m.CamadaFx)), { ssr: false })
 

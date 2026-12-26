@@ -22,8 +22,8 @@ function BotaoRecarregar() {
 }
 
 /**
- * Tela de quando a página inteira falha (X9). Recarrega de verdade, em vez do `retry` do Next, porque um script
- * que não carregou só volta a ser pedido com a página nova.
+ * Tela de quando a página inteira falha (X9). Recarrega, em vez de usar o `retry` do Next, que remontaria a página
+ * com os mesmos módulos e o mesmo estado do navegador em que ela quebrou.
  */
 export function TelaErro() {
   return (

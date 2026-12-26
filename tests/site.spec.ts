@@ -1672,22 +1672,48 @@ test('X8: pelo menos 16 px livres abaixo da cedilha de SERVIÇOS, de 320 a 1440'
   expect(apertadas, 'larguras com a cedilha perto demais do apoio').toEqual([])
 })
 
-const NOVA_TENTATIVA_MS = 700
+// Camadas com reserva no próprio lugar. As quatro que faltam não reservam espaço: fundo, efeitos, Fenda e Dendê do menu.
+const LUGARES_DAS_CAMADAS = [
+  '.sinapse-pouso',
+  '.sinapse-rede',
+  '.sinapse-operador',
+  '.sinapse-trilhos-jaco-caixa',
+  '#trabalhos .sinapse-mascote-dourado',
+  '.sinapse-ram-mascote',
+  '.sinapse-ram-holograma',
+  '.sinapse-mascote-perguntas',
+  '.sinapse-aceno',
+] as const
 
-type LeituraDaPagina = { viva: boolean; texto: string; h1: number; whatsapp: number; menu: number; alturas: number[] }
+type LeituraDaPagina = {
+  viva: boolean
+  texto: string
+  h1: number
+  whatsapp: number
+  menu: number
+  alturas: number[]
+  lugares: string[]
+}
 
-/** O que a falha de um script não pode mudar: texto, links e a altura de cada seção. */
+/** O que a falha de um script não pode mudar: texto, links, a altura de cada seção e o lugar de cada camada. */
 async function lerPagina(page: Page): Promise<LeituraDaPagina> {
   const { visivel, h1 } = await textoDoMain(page)
-  const resto = await page.evaluate((href) => {
-    const contar = (seletor: string) => document.querySelectorAll(seletor).length
-    return {
-      viva: contar('[data-pronto="true"]') === 1,
-      whatsapp: Array.from(document.querySelectorAll('a')).filter((a) => a.getAttribute('href') === href).length,
-      menu: contar('header a, header [aria-expanded]'),
-      alturas: Array.from(document.querySelectorAll('section'), (secao) => Math.round(secao.offsetHeight)),
-    }
-  }, linkWhatsApp())
+  const resto = await page.evaluate(
+    ({ href, seletores }) => {
+      const contar = (seletor: string) => document.querySelectorAll(seletor).length
+      return {
+        lugares: seletores.map((seletor) => {
+          const camada = document.querySelector<HTMLElement>(seletor)
+          return camada ? `${seletor} ${camada.offsetWidth}×${camada.offsetHeight}` : `${seletor} ausente`
+        }),
+        viva: contar('[data-pronto="true"]') === 1,
+        whatsapp: Array.from(document.querySelectorAll('a')).filter((a) => a.getAttribute('href') === href).length,
+        menu: contar('header a, header [aria-expanded]'),
+        alturas: Array.from(document.querySelectorAll('section'), (secao) => Math.round(secao.offsetHeight)),
+      }
+    },
+    { href: linkWhatsApp(), seletores: LUGARES_DAS_CAMADAS },
+  )
   return { ...resto, texto: visivel, h1 }
 }
 
@@ -1738,19 +1764,21 @@ async function quedasSemScript(context: BrowserContext, url: string, inteira: Le
   const nome = new URL(url).pathname.split('/').pop()
   const page = await context.newPage()
   const quedas: string[] = []
-  let ultimaRecusa = Infinity
-  page.on('pageerror', (erro) => quedas.push(`${nome}: erro sem tratamento (${erro.message.slice(0, 120)})`))
-  await page.route(url, (rota) => {
-    ultimaRecusa = Date.now()
-    return rota.abort()
+  let falhou = false
+  page.on('pageerror', (erro) => {
+    falhou = true
+    quedas.push(`${nome}: erro sem tratamento (${erro.message.slice(0, 120)})`)
   })
+  page.on('console', (mensagem) => {
+    if (mensagem.type() === 'error' && mensagem.text().includes('Failed to load chunk')) falhou = true
+  })
+  await page.route(url, (rota) => rota.abort())
   await page.goto('/', { waitUntil: 'networkidle' })
   await descerPagina(page)
   await focarTrabalho(page)
-  // O Turbopack pede o script de novo antes de desistir, e só a última recusa vira falha na página.
-  await expect
-    .poll(() => Date.now() - ultimaRecusa, `${nome} pedido e recusado até o fim`)
-    .toBeGreaterThan(NOVA_TENTATIVA_MS)
+  // O Turbopack pede o script de novo antes de desistir: a recusa sozinha ainda não é a falha.
+  await expect.poll(() => falhou, `falha de ${nome} chegou à página`).toBe(true)
+  await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
   const leitura = await lerPagina(page)
   const mudou = (Object.keys(inteira) as (keyof LeituraDaPagina)[]).filter(
     (chave) => JSON.stringify(leitura[chave]) !== JSON.stringify(inteira[chave]),
@@ -1774,6 +1802,10 @@ for (const [tela, opcoes] of [
       const tardios = await descobrirTardios(page)
       const inteira = await lerPagina(page)
       expect(inteira.viva && inteira.whatsapp > 0 && inteira.menu > 0, 'página de referência inteira').toBe(true)
+      expect(
+        inteira.lugares.filter((lugar) => lugar.endsWith('ausente')),
+        'camadas ausentes na página de referência',
+      ).toEqual([])
 
       const fila = [...tardios]
       const quedas: string[] = []
@@ -1851,9 +1883,26 @@ for (const [tela, opcoes] of [
             opcoes.viewport.height,
           )
         }
+        for (const botao of [recarregar, whatsapp]) {
+          await botao.hover()
+          await expect(botao, 'efeito com o mouse').toHaveAttribute('data-ativo', 'true')
+          await page.mouse.move(0, 0)
+          await expect(botao, 'efeito sem o mouse').toHaveAttribute('data-ativo', 'false')
+        }
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('Tab')
+        await expect(recarregar, 'segundo Tab, depois da marca').toBeFocused()
+        await expect(recarregar, 'efeito com o foco').toHaveAttribute('data-ativo', 'true')
+        const contorno = await recarregar.evaluate((el) => Number.parseFloat(getComputedStyle(el).outlineWidth))
+        expect(contorno, 'contorno de foco de recarregar').toBeGreaterThanOrEqual(3)
+
         await page.setViewportSize({ width: 320, height: 568 })
-        const rolagem = await page.evaluate(() => document.documentElement.scrollWidth)
-        expect(rolagem, 'scrollWidth com janela de 320 px').toBeLessThanOrEqual(320)
+        // Pela borda de cada um, porque o overflow-x: clip do invólucro esconde do scrollWidth o que passa da tela.
+        for (const alvo of [page.locator('h1'), page.getByText(ERRO_TEXTO), recarregar, whatsapp]) {
+          const caixa = await alvo.boundingBox()
+          expect(caixa?.x ?? -1, 'borda esquerda em 320 px').toBeGreaterThanOrEqual(0)
+          expect((caixa?.x ?? 0) + (caixa?.width ?? Infinity), 'borda direita em 320 px').toBeLessThanOrEqual(320)
+        }
 
         await recarregar.click()
         await expect(page.locator('[data-pronto="true"] h1')).toBeVisible()

@@ -78,8 +78,8 @@ function TrilhosReservados() {
   )
 }
 
-// Carrega os motores canvas da rede neural sob demanda (ssr: false) com placeholder estático SSR
-// de placa desligada (E-06=A, 0 B JS, CLS = 0) liberando ~30 kB do chunk inicial de JS (G10).
+// Os motores canvas ficam fora do JS inicial (G10). A placa desligada (E-06=A) já sai no HTML com a altura final, então
+// nada se move quando eles chegam.
 const Rede = dynamic(
   () =>
     comReserva(
