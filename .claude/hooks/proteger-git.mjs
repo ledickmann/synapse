@@ -1,7 +1,7 @@
 // PreToolUse (Bash|PowerShell): nega commit em main ou develop, qualquer jeito de pular o hook commit-msg
-// (--no-verify e as abreviações que o git aceita, -n no commit, HUSKY=0, core.hooksPath) e push em qualquer forma.
-// Push, PR e merge são do Lucas. A regra `deny` de .claude/settings.json pega `git push`, mas não `git -C . push`
-// nem o git dentro de subshell, $( ), crase, chaves, heredoc ou bash -c; este hook lê esses lugares também.
+// (--no-verify e as abreviações que o git aceita, -n no commit, HUSKY=0, core.hooksPath) e push forçado ou que apaga
+// branch remota. PR e merge são do Lucas, pela regra `deny` de .claude/settings.json. Este hook lê também o git
+// dentro de subshell, $( ), crase, chaves, heredoc ou bash -c.
 // É uma rede contra engano, não uma barreira: comando montado em variável, alias do git e script em arquivo passam.
 import path from 'node:path'
 import { git, lerEntrada, negar } from './comum.mjs'
@@ -347,8 +347,8 @@ function avaliarGit(g, cwd, estado) {
   if (mudaHooksPath(g)) {
     return 'Mudar o core.hooksPath desliga o hook commit-msg do commitlint.'
   }
-  if (g.sub === 'push') {
-    return 'Push é do Lucas: a tarefa termina nos commits, com o aviso (commits, comandos de push e PR sugerido).'
+  if (g.sub === 'push' && g.args.some((t) => /^(?:--force|--delete|--mirror|--prune|-[a-z]*[fd]|[+:])/.test(t))) {
+    return 'Push forçado ou que apaga branch remota é do Lucas.'
   }
   const opcoes = opcoesDe(g.args)
   if (opcoes.some(ehNoVerify)) {
