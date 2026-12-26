@@ -1,6 +1,6 @@
 ---
 name: fechar-fase
-description: Fecha a tarefa da branch atual sem publicar nada. Confere a árvore limpa e que a branch sai do develop atual, roda o /verificar, confere o padrão de todos os commits e escreve o aviso final ao Lucas com a lista de commits, os comandos de push e o título e a descrição sugeridos para o PR. Com main, prepara o PR de develop para main com o trecho do CHANGELOG.
+description: Fecha a tarefa da branch atual. Confere a árvore limpa e que a branch sai do develop atual, roda o /verificar, confere o padrão de todos os commits e escreve o aviso final ao Lucas com a lista de commits, a situação do push e o título e a descrição sugeridos para o PR. Com main, prepara o PR de develop para main com o trecho do CHANGELOG.
 disable-model-invocation: true
 argument-hint: '[develop|main]'
 allowed-tools:
@@ -20,7 +20,7 @@ allowed-tools:
 
 Destino do PR: `$ARGUMENTS` (vazio vale `develop`).
 
-Esta skill não faz push, não abre PR e não roda `gh pr create`: isso é do Lucas. Depois do aviso, a sessão para.
+O push é só da branch da tarefa e só quando o Lucas pedir: se ele já pediu, faça depois do passo 5, com tudo passando; se não, o aviso diz que falta pedir. PR, merge e release são do Lucas, e `gh pr create` não roda aqui. Depois do aviso, a sessão para.
 
 ## Destino develop
 
@@ -36,18 +36,14 @@ Esta skill não faz push, não abre PR e não roda `gh pr create`: isso é do Lu
 7. **Aviso.** Escreva, nesta ordem:
 
 ````markdown
-Branch `<branch>` pronta, com a árvore limpa. Nada foi publicado.
+Branch `<branch>` pronta, com a árvore limpa.
 
 **Commits** (`git log --oneline develop..HEAD`):
 <a lista, como o git imprime>
 
 **Verificação:** <uma linha por etapa do /verificar, com a evidência>
 
-**Push:**
-
-```sh
-git push -u origin <branch>
-```
+**Push:** <"feito: `<hash>` está no GitHub" ou "falta: é só pedir">
 
 **PR para `develop`** (squash):
 
