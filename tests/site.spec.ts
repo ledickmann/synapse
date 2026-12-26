@@ -7,6 +7,7 @@ import { linkWhatsApp, montarMensagemWhatsApp } from '../lib/contato.ts'
 import { MUNICIPIO, NOME_COMPLETO } from '../lib/marca.ts'
 import { DESCRICAO, OG_ALT, OG_ALTURA, OG_IMAGEM_CAMINHO, OG_LARGURA, TITULO } from '../lib/metadados.ts'
 import { CIDADES_REGIAO, HORARIO_ATENDIMENTO, PERFIL_LINKEDIN, SERVICOS } from '../lib/oferta.ts'
+import { NAV } from '../lib/texto.ts'
 import { TRABALHOS_REAIS } from '../lib/trabalhos.ts'
 import { CELULAR, CELULAR_375, CELULAR_455, DESKTOP, esperarEntrada } from './comum.ts'
 
@@ -902,7 +903,7 @@ for (const [tela, opcoes, ehDesktop] of [
   })
 }
 
-test.describe('X1 largura intermediária sem rolagem horizontal (768 e 1024)', () => {
+test.describe('X1 largura intermediária sem rolagem horizontal nem cabeçalho cortado (768 a 1024)', () => {
   for (const larguraAlvo of [768, 1024] as const) {
     test(`X1 ${larguraAlvo}px: cabeçalho com atalho WhatsApp sem overflow horizontal`, async ({ browser, baseURL }) => {
       const contexto = await browser.newContext({ viewport: { width: larguraAlvo, height: 800 }, baseURL })
@@ -923,6 +924,36 @@ test.describe('X1 largura intermediária sem rolagem horizontal (768 e 1024)', (
       }
     })
   }
+
+  // O scrollWidth não vê este vazamento: o que passa da largura num elemento fixo não aumenta a rolagem da página.
+  test('X1 768 a 880 px: atalho WhatsApp inteiro dentro do respiro do cabeçalho, sem perder item nem altura', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 800 })
+    await page.goto('/')
+    await esperarEntrada(page)
+    const vazamentos: string[] = []
+    for (const largura of [768, 772, 776, 780, 784, 788, 792, 796, 800, 816, 832, 848, 863, 864, 880]) {
+      await page.setViewportSize({ width: largura, height: 800 })
+      const medida = await page.locator('.sinapse-cabecalho').evaluate((cabecalho) => {
+        const atalho = cabecalho.querySelector('[data-testid="whatsapp-cabecalho"]')
+        const itens = [...cabecalho.querySelectorAll('.sinapse-nav-link'), ...(atalho ? [atalho] : [])]
+        const limite = cabecalho.getBoundingClientRect().right - parseFloat(getComputedStyle(cabecalho).paddingRight)
+        return {
+          janela: innerWidth,
+          passou: atalho ? atalho.getBoundingClientRect().right - limite : Infinity,
+          visiveis: itens.filter((item) => item.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+            .length,
+          menorAltura: Math.min(...itens.map((item) => item.getBoundingClientRect().height)),
+        }
+      })
+      expect(medida.janela, 'largura aplicada à janela').toBe(largura)
+      expect(medida.visiveis, `itens visíveis do cabeçalho em ${largura} px`).toBe(NAV.length + 1)
+      expect(medida.menorAltura, `altura dos itens do cabeçalho em ${largura} px`).toBeGreaterThanOrEqual(44)
+      if (medida.passou > 0.5) vazamentos.push(`${largura} px: ${medida.passou.toFixed(1)} px além do respiro`)
+    }
+    expect(vazamentos, 'larguras em que o atalho invade o respiro direito do cabeçalho').toEqual([])
+  })
 })
 
 test.describe('X1 refluxo 320 px (WCAG 1.4.10) e espaçamento de texto (WCAG 1.4.12)', () => {

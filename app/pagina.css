@@ -593,6 +593,34 @@ main#conteudo-principal:focus {
   }
 }
 
+/* Faixa em que os itens podem não caber com os vãos normais, contando a barra de rolagem do Windows.
+   O vazamento não gera rolagem que avise, porque o cabeçalho é fixo (X1). */
+@media (min-width: 768px) and (max-width: 863.98px) {
+  .sinapse-cabecalho {
+    gap: 10px;
+    padding-inline: clamp(24px, calc(50vw - 360px), var(--gutter));
+    /* O Chromium do Linux arredonda a largura de cada letra; sem isto, o menu fica mais largo que a faixa. */
+    text-rendering: geometricPrecision;
+  }
+
+  .sinapse-cabecalho .sinapse-marca {
+    gap: 8px;
+  }
+
+  .sinapse-nav {
+    gap: 6px;
+  }
+
+  .sinapse-nav-link {
+    gap: 3px;
+  }
+
+  .sinapse-cabecalho-whatsapp {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+
 @media (min-width: 1024px) {
   .sinapse-cabecalho {
     gap: 16px;
