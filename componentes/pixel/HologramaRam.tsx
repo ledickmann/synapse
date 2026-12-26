@@ -23,7 +23,7 @@ export type PropsHologramaRam = {
 
 /**
  * Canvas 2D dual-buffer 32-bit (`120x27`, degraus CSS inteiros `1x/2x/3x` — Zero Mixels)
- * com carregamento lazy do renderizador via `import('./holograma')` sob `IntersectionObserver` (G10)
+ * com o renderizador pedido por `import()` ao chegar perto da tela ou na primeira rajada (G10)
  * e varredura finita controlada pelo relógio compartilhado `relogio.ts` (0 `rAF` ocioso / G7 / X4).
  */
 export function HologramaRam({ letra, modo, animando, movimento }: PropsHologramaRam) {
@@ -100,20 +100,26 @@ export function HologramaRam({ letra, modo, animando, movimento }: PropsHologram
     const garantirPronto = () => {
       if (!montado || pronto || carregando) return
       carregando = true
-      void import('./holograma').then((mod) => {
-        carregando = false
-        if (!montado) return
-        ctx = canvas.getContext('2d')
-        if (!ctx) return
-        desenharFn = mod.desenharHologramaRam
-        paleta = lerPaletaPixel(document.documentElement)
-        quadro = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-        imgData = ctx.createImageData(quadro.w, quadro.h)
-        if (canvas.width !== quadro.w) canvas.width = quadro.w
-        if (canvas.height !== quadro.h) canvas.height = quadro.h
-        pronto = true
-        sincronizar()
-      })
+      void import('./holograma').then(
+        (mod) => {
+          carregando = false
+          if (!montado) return
+          ctx = canvas.getContext('2d')
+          if (!ctx) return
+          desenharFn = mod.desenharHologramaRam
+          paleta = lerPaletaPixel(document.documentElement)
+          quadro = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
+          imgData = ctx.createImageData(quadro.w, quadro.h)
+          if (canvas.width !== quadro.w) canvas.width = quadro.w
+          if (canvas.height !== quadro.h) canvas.height = quadro.h
+          pronto = true
+          sincronizar()
+        },
+        (erro: unknown) => {
+          carregando = false
+          console.error(erro)
+        },
+      )
     }
 
     redesenharRef.current = sincronizar

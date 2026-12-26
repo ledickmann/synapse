@@ -29,15 +29,24 @@ import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { dividirTrechoAlterado } from './pixel/trecho'
 import { useRevelar } from './revelar'
+import { comReserva } from './tardio'
 
-const AcenoDende = dynamic(() => import('./mascote/AcenoDende').then((m) => m.AcenoDende), {
-  ssr: false,
-  loading: () => (
+function AcenoReservado() {
+  return (
     <span className="sinapse-aceno" aria-hidden="true">
       <span className="sinapse-aceno-btn" />
     </span>
-  ),
-})
+  )
+}
+
+const AcenoDende = dynamic(
+  () =>
+    comReserva(
+      import('./mascote/AcenoDende').then((m) => m.AcenoDende),
+      AcenoReservado,
+    ),
+  { ssr: false, loading: AcenoReservado },
+)
 
 function LinkRodape({ href, rotulo }: { readonly href: string; readonly rotulo: string }) {
   const { ativo, props } = useAtivo()

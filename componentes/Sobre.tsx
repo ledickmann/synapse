@@ -42,15 +42,24 @@ import { emitirFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
+import { comReserva } from './tardio'
 
-const LeitorDende = dynamic(() => import('./mascote/LeitorDende').then((m) => m.LeitorDende), {
-  ssr: false,
-  loading: () => (
+function LeitorReservado() {
+  return (
     <span className="sinapse-ram-mascote" aria-hidden="true">
       <span className="sinapse-ram-mascote-btn" />
     </span>
-  ),
-})
+  )
+}
+
+const LeitorDende = dynamic(
+  () =>
+    comReserva(
+      import('./mascote/LeitorDende').then((m) => m.LeitorDende),
+      LeitorReservado,
+    ),
+  { ssr: false, loading: LeitorReservado },
+)
 
 const COORDENADA_GRAUS = coordenadaFormatada()
 const LINHAS_CONDICIONAIS = linhasCondicionais()

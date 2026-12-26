@@ -36,7 +36,7 @@ export type PropsFendaPrisma = {
 
 /**
  * Camada Canvas 2D dual-buffer 32-bit em escala travada `4x` (composição `source-over` normal,
- * `pointer-events: none`, `aria-hidden="true"`) carregada via `import()` lazy apenas em hover/foco,
+ * `pointer-events: none`, `aria-hidden="true"`), com o desenho pedido por `import()` só no hover ou no foco,
  * preservando o orçamento inicial de JS (G10) e reutilizando buffers via `useRef`.
  */
 export function FendaPrisma({ cor, ativo, movimento, ponteiroRef }: PropsFendaPrisma) {
@@ -171,10 +171,13 @@ export function FendaPrisma({ cor, ativo, movimento, ponteiroRef }: PropsFendaPr
     if (desenharFnRef.current !== null) {
       iniciar(desenharFnRef.current)
     } else {
-      void import('./fenda').then((mod) => {
-        desenharFnRef.current = mod.desenharFendaPrisma
-        iniciar(mod.desenharFendaPrisma)
-      })
+      void import('./fenda').then(
+        (mod) => {
+          desenharFnRef.current = mod.desenharFendaPrisma
+          iniciar(mod.desenharFendaPrisma)
+        },
+        (erro: unknown) => console.error(erro),
+      )
     }
 
     return () => {

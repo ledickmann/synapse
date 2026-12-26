@@ -245,6 +245,11 @@ export const NAO_ENCONTRADA_TEXTO =
   'O endereço que você tentou abrir não existe ou foi movido. Volte para a página inicial ou fale direto comigo pelo WhatsApp.'
 export const NAO_ENCONTRADA_VOLTAR = 'Voltar para o início'
 
+export const ERRO_TITULO = 'Esta página não abriu direito'
+export const ERRO_TEXTO =
+  'Uma parte do site falhou. Recarregue a página para tentar de novo ou fale direto comigo pelo WhatsApp.'
+export const ERRO_RECARREGAR = 'Recarregar a página'
+
 /** Trechos de script que flutuam atrás do texto (decorativos, aria-hidden). "01000100 01001100 01001011" é DLK em ASCII. */
 export const TRECHOS: readonly (readonly string[])[] = [
   ['const disparar = (x) =>', '  x > limiar ? x : 0', 'rede.camadas.map(disparar)'],

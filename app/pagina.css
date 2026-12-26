@@ -2348,6 +2348,7 @@ main#conteudo-principal:focus {
   background: var(--color-sinapse-fundo);
   border: 2px solid var(--color-sinapse-ceu);
   border-radius: var(--radius-sinapse-botao);
+  cursor: pointer;
   transition:
     background-color 140ms var(--ease-sinapse-pulso),
     border-color 140ms var(--ease-sinapse-pulso),

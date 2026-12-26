@@ -18,9 +18,12 @@ import type { EstadoFioPasseio } from './mascote/PasseioDende'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+import { comReserva } from './tardio'
 
 // Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
-const PasseioDende = dynamic(() => import('./mascote/PasseioDende').then((m) => m.PasseioDende), { ssr: false })
+const PasseioDende = dynamic(() => comReserva(import('./mascote/PasseioDende').then((m) => m.PasseioDende)), {
+  ssr: false,
+})
 
 const SECOES_OBSERVADAS = ['topo', 'servicos', 'trabalhos', 'quem', 'perguntas', 'contato'] as const
 const CONSULTA_MOBILE = '(max-width: 767.98px)'

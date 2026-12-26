@@ -30,12 +30,10 @@ import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import type { AcaoRede, TelemetriaRede } from './Rede'
 import { useProgresso, useRevelar } from './revelar'
+import { comReserva } from './tardio'
 
-// Carrega os motores canvas da rede neural sob demanda (ssr: false) com placeholder estático SSR
-// de placa desligada (E-06=A, 0 B JS, CLS = 0) liberando ~30 kB do chunk inicial de JS (G10).
-const Rede = dynamic(() => import('./Rede').then((m) => m.Rede), {
-  ssr: false,
-  loading: () => (
+function RedeReservada() {
+  return (
     <div className="sinapse-rede sinapse-rede-standby" aria-hidden="true">
       <div className="sinapse-rede-standby-placa">
         <span className="sinapse-rede-standby-led" />
@@ -47,11 +45,11 @@ const Rede = dynamic(() => import('./Rede').then((m) => m.Rede), {
         </span>
       </div>
     </div>
-  ),
-})
-const Operador = dynamic(() => import('./Operador').then((m) => m.Operador), {
-  ssr: false,
-  loading: () => (
+  )
+}
+
+function OperadorReservado() {
+  return (
     <span className="sinapse-operador" data-estado="parado" data-mascote="" aria-hidden="true">
       <canvas
         className="sinapse-mascote sinapse-operador-canvas"
@@ -61,16 +59,51 @@ const Operador = dynamic(() => import('./Operador').then((m) => m.Operador), {
         aria-hidden="true"
       />
     </span>
-  ),
-})
-const TrilhosEscadaJaco = dynamic(() => import('./rede/TrilhosEscadaJaco').then((m) => m.TrilhosEscadaJaco), {
-  ssr: false,
-  loading: () => (
+  )
+}
+
+/** Sem o Dendê para encostar no conector, a reserva responde ao pedido: a rede só solta a onda depois disso. */
+function OperadorAusente({ pedido }: { readonly pedido: PedidoOperador | null }) {
+  useEffect(() => {
+    pedido?.aoEncostar()
+  }, [pedido])
+  return <OperadorReservado />
+}
+
+function TrilhosReservados() {
+  return (
     <div className="sinapse-trilhos-jaco-caixa sinapse-trilhos-jaco-standby" aria-hidden="true">
       <canvas className="sinapse-trilhos-jaco" width={320} height={44} aria-hidden="true" />
     </div>
-  ),
-})
+  )
+}
+
+// Os motores canvas ficam fora do JS inicial (G10). A placa desligada (E-06=A) já sai no HTML com a altura final, então
+// nada se move quando eles chegam.
+const Rede = dynamic(
+  () =>
+    comReserva(
+      import('./Rede').then((m) => m.Rede),
+      RedeReservada,
+    ),
+  { ssr: false, loading: RedeReservada },
+)
+const Operador = dynamic(
+  () =>
+    comReserva(
+      import('./Operador').then((m) => m.Operador),
+      OperadorAusente,
+    ),
+  { ssr: false, loading: OperadorReservado },
+)
+const TrilhosEscadaJaco = dynamic(
+  () =>
+    comReserva(
+      import('./rede/TrilhosEscadaJaco').then((m) => m.TrilhosEscadaJaco),
+      TrilhosReservados,
+    ),
+  { ssr: false, loading: TrilhosReservados },
+)
 
 const SPRITE_SERVICO: Readonly<Record<Servico, SpritePixel>> = {
   site: SPRITE_SERVICO_SITE,

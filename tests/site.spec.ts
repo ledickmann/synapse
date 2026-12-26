@@ -2,12 +2,12 @@
 // Uso: pnpm build && pnpm verificar:testes   (um só: pnpm verificar:testes tests/site.spec.ts -g "X2")
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test, type BrowserContextOptions, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test'
 import { linkWhatsApp, montarMensagemWhatsApp } from '../lib/contato.ts'
 import { MUNICIPIO, NOME_COMPLETO } from '../lib/marca.ts'
 import { DESCRICAO, OG_ALT, OG_ALTURA, OG_IMAGEM_CAMINHO, OG_LARGURA, TITULO } from '../lib/metadados.ts'
 import { CIDADES_REGIAO, HORARIO_ATENDIMENTO, PERFIL_LINKEDIN, SERVICOS } from '../lib/oferta.ts'
-import { NAV } from '../lib/texto.ts'
+import { ERRO_RECARREGAR, ERRO_TEXTO, ERRO_TITULO, NAV } from '../lib/texto.ts'
 import { TRABALHOS_REAIS } from '../lib/trabalhos.ts'
 import { CELULAR, CELULAR_375, CELULAR_455, DESKTOP, esperarEntrada } from './comum.ts'
 
@@ -861,7 +861,7 @@ test.describe('G29 SEO técnico, rastreamento e JSON-LD Schema.org', () => {
   })
 })
 
-// Checagens da página (docs/especificacao.md §5): X1 a X5, X7 e X8 (X6 em tests/rede.spec.ts).
+// Checagens da página (docs/especificacao.md §5): X1 a X5 e X7 a X9 (X6 em tests/rede.spec.ts).
 
 for (const [tela, opcoes, ehDesktop] of [
   ['375×667', CELULAR_375, false],
@@ -1671,6 +1671,264 @@ test('X8: pelo menos 16 px livres abaixo da cedilha de SERVIÇOS, de 320 a 1440'
   }
   expect(apertadas, 'larguras com a cedilha perto demais do apoio').toEqual([])
 })
+
+// Camadas com reserva no próprio lugar. As quatro que faltam não reservam espaço: fundo, efeitos, Fenda e Dendê do menu.
+const LUGARES_DAS_CAMADAS = [
+  '.sinapse-pouso',
+  '.sinapse-rede',
+  '.sinapse-operador',
+  '.sinapse-trilhos-jaco-caixa',
+  '#trabalhos .sinapse-mascote-dourado',
+  '.sinapse-ram-mascote',
+  '.sinapse-ram-holograma',
+  '.sinapse-mascote-perguntas',
+  '.sinapse-aceno',
+] as const
+
+type LeituraDaPagina = {
+  viva: boolean
+  texto: string
+  h1: number
+  whatsapp: number
+  menu: number
+  alturas: number[]
+  lugares: string[]
+}
+
+/** O que a falha de um script não pode mudar: texto, links, a altura de cada seção e o lugar de cada camada. */
+async function lerPagina(page: Page): Promise<LeituraDaPagina> {
+  const { visivel, h1 } = await textoDoMain(page)
+  const resto = await page.evaluate(
+    ({ href, seletores }) => {
+      const contar = (seletor: string) => document.querySelectorAll(seletor).length
+      return {
+        lugares: seletores.map((seletor) => {
+          const camada = document.querySelector<HTMLElement>(seletor)
+          return camada ? `${seletor} ${camada.offsetWidth}×${camada.offsetHeight}` : `${seletor} ausente`
+        }),
+        viva: contar('[data-pronto="true"]') === 1,
+        whatsapp: Array.from(document.querySelectorAll('a')).filter((a) => a.getAttribute('href') === href).length,
+        menu: contar('header a, header [aria-expanded]'),
+        alturas: Array.from(document.querySelectorAll('section'), (secao) => Math.round(secao.offsetHeight)),
+      }
+    },
+    { href: linkWhatsApp(), seletores: LUGARES_DAS_CAMADAS },
+  )
+  return { ...resto, texto: visivel, h1 }
+}
+
+/** Desce a página inteira: há script que só é pedido quando a camada dele chega perto da tela. */
+async function descerPagina(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const passo = innerHeight * 0.8
+    for (let y = 0; y < document.documentElement.scrollHeight; y += passo) {
+      window.scrollTo({ top: y, behavior: 'instant' })
+      await new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir)))
+    }
+  })
+}
+
+/** Foca o primeiro trabalho, que é o que pede o desenho da Fenda de Prisma. Dá para repetir: antes, tira o foco. */
+async function focarTrabalho(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const trabalho = document.querySelector<HTMLElement>('.sinapse-trabalho a')
+    trabalho?.blur()
+    trabalho?.focus()
+  })
+}
+
+/** Abre a página inteira e devolve os scripts que ela pede sem estarem no HTML. O nome deles muda a cada build. */
+async function descobrirTardios(page: Page): Promise<string[]> {
+  const pedidos = new Set<string>()
+  page.on('request', (pedido) => {
+    if (new URL(pedido.url()).pathname.endsWith('.js')) pedidos.add(pedido.url())
+  })
+  const resposta = await page.goto('/')
+  const html = (await resposta?.text()) ?? ''
+  const noHtml = new Set(
+    Array.from(html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/gi), ([, endereco]) =>
+      endereco ? new URL(endereco, page.url()).href : '',
+    ),
+  )
+  const tardios = () => [...pedidos].filter((url) => !noHtml.has(url))
+  await esperarEntrada(page)
+  let contados = 0
+  const pararamDeCrescer = () => {
+    const iguais = contados > 0 && tardios().length === contados
+    contados = tardios().length
+    return iguais
+  }
+  await expect.poll(pararamDeCrescer, { message: 'scripts tardios da carga', intervals: [1_000] }).toBe(true)
+  const naCarga = contados
+  await expect
+    .poll(() => descerPagina(page).then(() => tardios().length), 'scripts tardios pedidos ao rolar')
+    .toBeGreaterThan(naCarga)
+  const aoRolar = tardios().length
+  await expect
+    .poll(() => focarTrabalho(page).then(() => tardios().length), 'script tardio pedido ao focar um trabalho')
+    .toBeGreaterThan(aoRolar)
+  return tardios()
+}
+
+/** Abre a página com um script recusado e devolve o que mudou em relação à página inteira. */
+async function quedasSemScript(context: BrowserContext, url: string, inteira: LeituraDaPagina): Promise<string[]> {
+  const nome = new URL(url).pathname.split('/').pop()
+  const page = await context.newPage()
+  const quedas: string[] = []
+  let falhou = false
+  page.on('pageerror', (erro) => {
+    falhou = true
+    quedas.push(`${nome}: erro sem tratamento (${erro.message.slice(0, 120)})`)
+  })
+  page.on('console', (mensagem) => {
+    if (mensagem.type() === 'error' && mensagem.text().includes('Failed to load chunk')) falhou = true
+  })
+  await page.route(url, (rota) => rota.abort())
+  await page.goto('/')
+  // Repete a visita até a falha chegar: numa máquina lenta, a página ainda não acordou quando a rede fica parada, e o
+  // Turbopack pede o script de novo antes de desistir.
+  await expect
+    .poll(
+      async () => {
+        await descerPagina(page)
+        await focarTrabalho(page)
+        return falhou
+      },
+      { message: `falha de ${nome} chegou à página`, timeout: 20_000 },
+    )
+    .toBe(true)
+  await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
+  const leitura = await lerPagina(page)
+  const mudou = (Object.keys(inteira) as (keyof LeituraDaPagina)[]).filter(
+    (chave) => JSON.stringify(leitura[chave]) !== JSON.stringify(inteira[chave]),
+  )
+  if (mudou.length > 0) quedas.push(`${nome}: mudou ${mudou.join(', ')}`)
+  await page.close()
+  return quedas
+}
+
+for (const [tela, opcoes] of [
+  ['390×844', CELULAR],
+  ['1440×900', DESKTOP],
+] as const) {
+  test.describe(`X9 falha de script tardio (${tela})`, () => {
+    test.use(opcoes)
+
+    test(`X9 ${tela}: sem um dos scripts tardios, textos, links e WhatsApp continuam de pé`, async ({
+      page,
+      context,
+    }) => {
+      const tardios = await descobrirTardios(page)
+      const inteira = await lerPagina(page)
+      expect(inteira.viva && inteira.whatsapp > 0 && inteira.menu > 0, 'página de referência inteira').toBe(true)
+      expect(
+        inteira.lugares.filter((lugar) => lugar.endsWith('ausente')),
+        'camadas ausentes na página de referência',
+      ).toEqual([])
+
+      const fila = [...tardios]
+      const quedas: string[] = []
+      const esvaziarFila = async () => {
+        for (let url = fila.shift(); url !== undefined; url = fila.shift()) {
+          quedas.push(...(await quedasSemScript(context, url, inteira)))
+        }
+      }
+      await Promise.all([esvaziarFila(), esvaziarFila(), esvaziarFila()])
+      expect(quedas, `falhas ao recusar um a um os ${tardios.length} scripts tardios`).toEqual([])
+    })
+  })
+}
+
+test('X9: sem o script do Operador, a chave da rede ainda leva ao serviço escolhido', async ({ page }) => {
+  let recusados = 0
+  await page.route('**/_next/static/**/*.js', async (rota) => {
+    const resposta = await rota.fetch()
+    // Atributo que só o Operador escreve: o nome do arquivo muda a cada build.
+    if (!(await resposta.text()).includes('data-rapido')) return rota.fulfill({ response: resposta })
+    recusados++
+    return rota.abort()
+  })
+  await page.goto('/')
+  await expect.poll(() => recusados, { message: 'script do Operador recusado', timeout: 20_000 }).toBeGreaterThan(0)
+  const chave = page.locator('.sinapse-rede-chave[data-servico="manutencao"]')
+  await chave.scrollIntoViewIfNeeded()
+  await chave.click()
+  await expect(page.locator('#servicos [data-lendo]'), 'serviço eleito pela rede').toHaveAttribute(
+    'data-vencedora',
+    'manutencao',
+    { timeout: 5_000 },
+  )
+})
+
+/** Quebra só a primeira visita da aba: depois de recarregar, o site abre inteiro. */
+function quebrarPrimeiraVisita(onde: 'na página' | 'fora da página'): void {
+  if (sessionStorage.getItem('x9') !== null) return
+  sessionStorage.setItem('x9', 'quebrou')
+  const quebrar = () => {
+    throw new Error('X9: falha provocada')
+  }
+  if (onde === 'na página') window.matchMedia = quebrar
+  // O anunciador de rotas do Next cria um shadow root ao montar, acima do error.tsx: quem segura é o global-error.tsx.
+  else Element.prototype.attachShadow = quebrar
+}
+
+for (const [tela, opcoes] of [
+  ['375×667', CELULAR_375],
+  ['1440×900', DESKTOP],
+] as const) {
+  test.describe(`X9 tela de erro (${tela})`, () => {
+    test.use(opcoes)
+
+    for (const onde of ['na página', 'fora da página'] as const) {
+      test(`X9 ${tela}: falha ${onde} mostra a tela em português, com WhatsApp, e recarregar traz o site`, async ({
+        page,
+      }) => {
+        await page.addInitScript(quebrarPrimeiraVisita, onde)
+        await page.goto('/')
+        await expect(page.getByRole('alert').getByRole('heading', { level: 1 })).toHaveText(ERRO_TITULO)
+        await expect(page.getByText(ERRO_TEXTO)).toBeVisible()
+        await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+        expect(await page.title(), 'título da aba').not.toBe('')
+        await conferirLinksWhatsApp(page, 1)
+        const fonte = await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily)
+        expect(fonte, 'fonte do título da tela de erro').toMatch(/Archivo Black/i)
+
+        const recarregar = page.getByRole('button', { name: ERRO_RECARREGAR })
+        const whatsapp = page.locator('[data-testid="whatsapp-erro"]')
+        for (const botao of [recarregar, whatsapp]) {
+          const caixa = await botao.boundingBox()
+          expect(caixa?.height ?? 0, 'altura de cada botão').toBeGreaterThanOrEqual(44)
+          expect((caixa?.y ?? Infinity) + (caixa?.height ?? 0), 'botão na primeira tela').toBeLessThanOrEqual(
+            opcoes.viewport.height,
+          )
+        }
+        for (const botao of [recarregar, whatsapp]) {
+          await botao.hover()
+          await expect(botao, 'efeito com o mouse').toHaveAttribute('data-ativo', 'true')
+          await page.mouse.move(0, 0)
+          await expect(botao, 'efeito sem o mouse').toHaveAttribute('data-ativo', 'false')
+        }
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('Tab')
+        await expect(recarregar, 'segundo Tab, depois da marca').toBeFocused()
+        await expect(recarregar, 'efeito com o foco').toHaveAttribute('data-ativo', 'true')
+        const contorno = await recarregar.evaluate((el) => Number.parseFloat(getComputedStyle(el).outlineWidth))
+        expect(contorno, 'contorno de foco de recarregar').toBeGreaterThanOrEqual(3)
+
+        await page.setViewportSize({ width: 320, height: 568 })
+        // Pela borda de cada um, porque o overflow-x: clip do invólucro esconde do scrollWidth o que passa da tela.
+        for (const alvo of [page.locator('h1'), page.getByText(ERRO_TEXTO), recarregar, whatsapp]) {
+          const caixa = await alvo.boundingBox()
+          expect(caixa?.x ?? -1, 'borda esquerda em 320 px').toBeGreaterThanOrEqual(0)
+          expect((caixa?.x ?? 0) + (caixa?.width ?? Infinity), 'borda direita em 320 px').toBeLessThanOrEqual(320)
+        }
+
+        await recarregar.click()
+        await expect(page.locator('[data-pronto="true"] h1')).toBeVisible()
+      })
+    }
+  })
+}
 
 test.describe('Fase 2: gaveta mobile em 375×667', () => {
   test.use(CELULAR_375)

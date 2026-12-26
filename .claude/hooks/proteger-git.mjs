@@ -1,7 +1,7 @@
 // PreToolUse (Bash|PowerShell): nega commit em main ou develop, qualquer jeito de pular o hook commit-msg
-// (--no-verify e as abreviações que o git aceita, -n no commit, HUSKY=0, core.hooksPath) e push em qualquer forma.
-// Push, PR e merge são do Lucas. A regra `deny` de .claude/settings.json pega `git push`, mas não `git -C . push`
-// nem o git dentro de subshell, $( ), crase, chaves, heredoc ou bash -c; este hook lê esses lugares também.
+// (--no-verify e as abreviações que o git aceita, -n no commit, HUSKY=0, core.hooksPath) e todo push que não seja o
+// da branch da tarefa para a de mesmo nome no origin, sem força. PR e merge são do Lucas, pela regra `deny` de
+// .claude/settings.json. Este hook lê também o git dentro de subshell, $( ), crase, chaves, heredoc ou bash -c.
 // É uma rede contra engano, não uma barreira: comando montado em variável, alias do git e script em arquivo passam.
 import path from 'node:path'
 import { git, lerEntrada, negar } from './comum.mjs'
@@ -23,6 +23,23 @@ const COMMIT_COM_VALOR_COLADO = new Set(['u', 'S'])
 const GLOBAIS_COM_VALOR = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'])
 // Opções do `git switch` e do `git checkout` que criam a branch do argumento seguinte e vão para ela.
 const CRIAM_BRANCH = new Set(['-c', '-C', '-b', '-B', '--create', '--force-create', '--orphan'])
+// Opções do `git push` que não mudam o que é enviado. Qualquer outra é negada, o que pega também as abreviações que o
+// git aceita (--dele, --mirr).
+const PUSH_INOFENSIVAS = new Set([
+  '-u',
+  '--set-upstream',
+  '-v',
+  '--verbose',
+  '-q',
+  '--quiet',
+  '-n',
+  '--dry-run',
+  '--porcelain',
+  '--progress',
+  '--no-progress',
+])
+// Valores do push.default que só enviam a branch atual para a de mesmo nome. Vazio é o padrão do git.
+const PUSH_SO_A_ATUAL = new Set(['', 'simple', 'current'])
 const DESTACADO = '(HEAD destacado)'
 const HUSKY = /^(?:HUSKY=|\$\{?env:HUSKY\b|env:HUSKY$)/i
 const ESCAPE = { bash: '\\', powershell: '`', cmd: '^' }
@@ -343,18 +360,50 @@ function destinoDaTroca(g, onde, estado) {
   return g.sub === 'switch' || ehBranch(nome, onde, estado) ? nome : null
 }
 
+/** Os argumentos sem os redirecionamentos do shell (`2>&1`, `> arquivo`), que chegam aqui como palavras. */
+function semRedirecionamento(args) {
+  const saida = []
+  for (let i = 0; i < args.length; i++) {
+    const operador = /^(?:\d*|[&*])(?:>>?|<)(.*)$/.exec(args[i])
+    if (!operador) saida.push(args[i])
+    else if (operador[1] === '') i++
+  }
+  return saida
+}
+
+/** Motivo para negar um `git push`, ou null se ele só envia a branch da tarefa, que é a atual, para o origin. */
+function motivoDoPush(g, onde, estado) {
+  const branch = branchDoCommit(onde, estado)
+  if (branch === null || branch === 'HEAD' || branch === DESTACADO || PROTEGIDAS.has(branch)) {
+    return `Push a partir de ${branch ?? 'fora de um repositório'}: só a branch da tarefa (<tipo>/<assunto>) vai para o GitHub. develop e main só recebem PR.`
+  }
+  const args = semRedirecionamento(g.args).filter((t) => t !== '--')
+  const [remoto = 'origin', ...refs] = args.filter((t) => !t.startsWith('-'))
+  const destinos = [branch, `refs/heads/${branch}`]
+  const origens = [...destinos, 'HEAD', '@']
+  const soATarefa =
+    remoto === 'origin' &&
+    args.every((t) => !t.startsWith('-') || PUSH_INOFENSIVAS.has(t)) &&
+    refs.every((ref) => {
+      const [de, para, ...resto] = ref.split(':')
+      return origens.includes(de) && (para === undefined || destinos.includes(para)) && resto.length === 0
+    }) &&
+    !g.configs.some((c) => /^(?:push|remote|branch|url)\./i.test(c)) &&
+    PUSH_SO_A_ATUAL.has(git(['config', '--get', 'push.default'], onde).saida)
+  if (soATarefa) return null
+  return `Só passa o push da branch da tarefa: \`git push -u origin ${branch}\`. develop, main, outra branch, tag, outro remoto, push forçado e apagar branch remota são do Lucas.`
+}
+
 function avaliarGit(g, cwd, estado) {
   if (mudaHooksPath(g)) {
     return 'Mudar o core.hooksPath desliga o hook commit-msg do commitlint.'
-  }
-  if (g.sub === 'push') {
-    return 'Push é do Lucas: a tarefa termina nos commits, com o aviso (commits, comandos de push e PR sugerido).'
   }
   const opcoes = opcoesDe(g.args)
   if (opcoes.some(ehNoVerify)) {
     return '--no-verify (ou uma abreviação dele) pula o hook commit-msg do commitlint. Corrija a mensagem em vez de pular a checagem.'
   }
   const onde = path.resolve(cwd, g.dir ?? '.')
+  if (g.sub === 'push') return motivoDoPush(g, onde, estado)
   const destino = destinoDaTroca(g, onde, estado)
   if (destino) {
     const repo = repoDe(onde, estado)
