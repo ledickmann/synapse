@@ -561,3 +561,12 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 - **O X1 mede de 768 a 880 px e contra o respiro do cabeçalho, não só contra a borda da tela.** Em 768, o botão passava 24 px da tela, mas 64 px do respiro. Medir só a borda aceitaria o botão colado nela.
 - **Correção da causa em 2.3.** O teste antigo não via o vazamento porque o cabeçalho é fixo, e não porque `.sinapse-invol` corta o excesso: sem o corte, a rolagem continua igual.
 - **Correção de medida.** A cedilha desce 16 px em 1440, e não 15.
+
+**Rede de segurança dos scripts, seção 2.4 (2026-12-26)**
+
+- **São 15 scripts tardios em 390 px e 16 em 1440, e não 14.** O 15º é o desenho da Fenda, que só é pedido com foco ou mouse num trabalho. Os que derrubavam o site continuam sendo 13 em 390, e são 14 em 1440.
+- **A reserva do Operador responde à rede.** Com o painel em espera, a rede só solta a onda depois que o Dendê encosta no conector: sem o script dele, a chave clicada nunca elegia o serviço. A reserva responde na hora. A frente 5 pode trocar isso pelo prazo de 450 ms.
+- **São duas telas de erro com o mesmo desenho.** `app/error.tsx` cobre a página, e `app/global-error.tsx`, o que quebra acima dela. As fontes foram do layout para `app/fontes.ts`, porque a segunda tela substitui o layout e precisa delas.
+- **A 404 e a tela de erro dividem a moldura** (`componentes/TelaAviso.tsx`). O HTML da 404 ficou idêntico.
+- **Limite do Next.** Se quem falhar for o roteador dele, a tela continua a embutida, em inglês. O Next não deixa trocar essa.
+- **Script inicial que falha não precisou de nada.** Recusados um a um, os 11 deixaram o HTML do servidor de pé, com título e WhatsApp.

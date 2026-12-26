@@ -100,20 +100,24 @@ export function HologramaRam({ letra, modo, animando, movimento }: PropsHologram
     const garantirPronto = () => {
       if (!montado || pronto || carregando) return
       carregando = true
-      void import('./holograma').then((mod) => {
-        carregando = false
-        if (!montado) return
-        ctx = canvas.getContext('2d')
-        if (!ctx) return
-        desenharFn = mod.desenharHologramaRam
-        paleta = lerPaletaPixel(document.documentElement)
-        quadro = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-        imgData = ctx.createImageData(quadro.w, quadro.h)
-        if (canvas.width !== quadro.w) canvas.width = quadro.w
-        if (canvas.height !== quadro.h) canvas.height = quadro.h
-        pronto = true
-        sincronizar()
-      })
+      import('./holograma')
+        .then((mod) => {
+          if (!montado) return
+          ctx = canvas.getContext('2d')
+          if (!ctx) return
+          desenharFn = mod.desenharHologramaRam
+          paleta = lerPaletaPixel(document.documentElement)
+          quadro = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
+          imgData = ctx.createImageData(quadro.w, quadro.h)
+          if (canvas.width !== quadro.w) canvas.width = quadro.w
+          if (canvas.height !== quadro.h) canvas.height = quadro.h
+          pronto = true
+          sincronizar()
+        })
+        .catch((erro: unknown) => console.error(erro))
+        .finally(() => {
+          carregando = false
+        })
     }
 
     redesenharRef.current = sincronizar

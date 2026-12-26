@@ -171,10 +171,12 @@ export function FendaPrisma({ cor, ativo, movimento, ponteiroRef }: PropsFendaPr
     if (desenharFnRef.current !== null) {
       iniciar(desenharFnRef.current)
     } else {
-      void import('./fenda').then((mod) => {
-        desenharFnRef.current = mod.desenharFendaPrisma
-        iniciar(mod.desenharFendaPrisma)
-      })
+      import('./fenda')
+        .then((mod) => {
+          desenharFnRef.current = mod.desenharFendaPrisma
+          iniciar(mod.desenharFendaPrisma)
+        })
+        .catch((erro: unknown) => console.error(erro))
     }
 
     return () => {

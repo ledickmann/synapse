@@ -26,11 +26,12 @@ import type { PonteiroFenda } from './pixel/FendaPrisma'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
+import { comReserva } from './tardio'
 
-const FendaPrisma = dynamic(() => import('./pixel/FendaPrisma').then((m) => m.FendaPrisma), { ssr: false })
-const TrabalhosDende = dynamic(() => import('./mascote/TrabalhosDende').then((m) => m.TrabalhosDende), {
-  ssr: false,
-  loading: () => (
+const FendaPrisma = dynamic(() => comReserva(import('./pixel/FendaPrisma').then((m) => m.FendaPrisma)), { ssr: false })
+
+function TrabalhosDendeReservado() {
+  return (
     <canvas
       className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-dourado"
       width={40}
@@ -38,8 +39,17 @@ const TrabalhosDende = dynamic(() => import('./mascote/TrabalhosDende').then((m)
       data-mascote=""
       aria-hidden="true"
     />
-  ),
-})
+  )
+}
+
+const TrabalhosDende = dynamic(
+  () =>
+    comReserva(
+      import('./mascote/TrabalhosDende').then((m) => m.TrabalhosDende),
+      TrabalhosDendeReservado,
+    ),
+  { ssr: false, loading: TrabalhosDendeReservado },
+)
 
 const SIZES_TRABALHO = '(max-width: 767px) calc(100vw - 68px), (max-width: 1199px) 46vw, 380px'
 

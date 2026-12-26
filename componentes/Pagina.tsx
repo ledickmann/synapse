@@ -14,12 +14,13 @@ import { Perguntas } from './Perguntas'
 import { DitherDivider } from './pixel/DitherDivider'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
+import { comReserva } from './tardio'
 import { Trabalhos } from './Trabalhos'
 
 // Camadas canvas puramente visuais carregadas sob demanda pós-hidratação (`ssr: false`),
 // mantendo o JS inicial com folga confortável abaixo dos 200 kB (G10) e evitando baixá-las sob movimento reduzido.
-const Fundo = dynamic(() => import('./Fundo').then((m) => m.Fundo), { ssr: false })
-const CamadaFx = dynamic(() => import('./pixel/CamadaFx').then((m) => m.CamadaFx), { ssr: false })
+const Fundo = dynamic(() => comReserva(import('./Fundo').then((m) => m.Fundo)), { ssr: false })
+const CamadaFx = dynamic(() => comReserva(import('./pixel/CamadaFx').then((m) => m.CamadaFx)), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
 export type PedidoServicoExterno = {

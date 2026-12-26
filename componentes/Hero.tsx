@@ -30,10 +30,10 @@ import { Decodificar } from './Decodificar'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+import { comReserva } from './tardio'
 
-const PousoDende = dynamic(() => import('./mascote/PousoDende').then((m) => m.PousoDende), {
-  ssr: false,
-  loading: () => (
+function PousoReservado() {
+  return (
     <span className="sinapse-pouso" aria-hidden="true">
       <span className="sinapse-pouso-btn">
         <canvas
@@ -44,8 +44,17 @@ const PousoDende = dynamic(() => import('./mascote/PousoDende').then((m) => m.Po
         />
       </span>
     </span>
-  ),
-})
+  )
+}
+
+const PousoDende = dynamic(
+  () =>
+    comReserva(
+      import('./mascote/PousoDende').then((m) => m.PousoDende),
+      PousoReservado,
+    ),
+  { ssr: false, loading: PousoReservado },
+)
 
 const CORES_PAPEL: readonly CorTokenFx[] = ['acento', 'dourado', 'azul', 'pessego', 'rosa']
 const COOLDOWN_REDECOD_MS = 450

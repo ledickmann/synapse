@@ -23,10 +23,10 @@ import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
+import { comReserva } from './tardio'
 
-const PerguntasDende = dynamic(() => import('./mascote/PerguntasDende').then((m) => m.PerguntasDende), {
-  ssr: false,
-  loading: () => (
+function PerguntasDendeReservado() {
+  return (
     <canvas
       className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-perguntas"
       width={40}
@@ -34,8 +34,17 @@ const PerguntasDende = dynamic(() => import('./mascote/PerguntasDende').then((m)
       data-mascote=""
       aria-hidden="true"
     />
-  ),
-})
+  )
+}
+
+const PerguntasDende = dynamic(
+  () =>
+    comReserva(
+      import('./mascote/PerguntasDende').then((m) => m.PerguntasDende),
+      PerguntasDendeReservado,
+    ),
+  { ssr: false, loading: PerguntasDendeReservado },
+)
 
 type FiltroPergunta = 'todas' | CategoriaPergunta
 
