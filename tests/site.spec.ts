@@ -8,7 +8,7 @@ import { MUNICIPIO, NOME_COMPLETO } from '../lib/marca.ts'
 import { DESCRICAO, OG_ALT, OG_ALTURA, OG_IMAGEM_CAMINHO, OG_LARGURA, TITULO } from '../lib/metadados.ts'
 import { CIDADES_REGIAO, HORARIO_ATENDIMENTO, PERFIL_LINKEDIN, SERVICOS } from '../lib/oferta.ts'
 import { TRABALHOS_REAIS } from '../lib/trabalhos.ts'
-import { CELULAR, CELULAR_375, DESKTOP, esperarEntrada } from './comum.ts'
+import { CELULAR, CELULAR_375, CELULAR_455, DESKTOP, esperarEntrada } from './comum.ts'
 
 const RAIZ_PROJETO = path.resolve(import.meta.dirname, '..')
 const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
@@ -860,7 +860,7 @@ test.describe('G29 SEO técnico, rastreamento e JSON-LD Schema.org', () => {
   })
 })
 
-// Checagens da página (docs/especificacao.md §5): X1 a X5 e X7 (X6 em tests/rede.spec.ts).
+// Checagens da página (docs/especificacao.md §5): X1 a X5, X7 e X8 (X6 em tests/rede.spec.ts).
 
 for (const [tela, opcoes, ehDesktop] of [
   ['375×667', CELULAR_375, false],
@@ -1471,6 +1471,174 @@ test.describe('X7 telefone em linha única e placa interativa de Quem faz', () =
       await contextoReduzido.close()
     }
   })
+})
+
+type FaixaLargura = 'celular' | 'tablet' | 'computador'
+
+type VaoMinimo = {
+  readonly nome: string
+  readonly acima: string
+  readonly abaixo: string
+  readonly minimo: Readonly<Record<FaixaLargura, number>>
+}
+
+const igualEmTodas = (px: number) => ({ celular: px, tablet: px, computador: px })
+
+const VAOS_PAGINA: readonly VaoMinimo[] = [
+  {
+    nome: 'título e apoio do topo',
+    acima: '#sinapse-h1',
+    abaixo: '.sinapse-apoio',
+    minimo: { celular: 10, tablet: 14, computador: 10 },
+  },
+  {
+    nome: 'SERVIÇOS e apoio',
+    acima: '#sinapse-servicos-titulo',
+    abaixo: '#servicos .sinapse-servicos-apoio',
+    minimo: { celular: 24, tablet: 28, computador: 36 },
+  },
+  {
+    nome: 'legenda e barra da rede',
+    acima: '.sinapse-rede-legenda',
+    abaixo: '.sinapse-rede-barra',
+    minimo: igualEmTodas(6),
+  },
+  {
+    nome: 'rede e frase de estado',
+    acima: '.sinapse-rede-palco',
+    abaixo: '.sinapse-rede-telemetria',
+    minimo: igualEmTodas(8),
+  },
+  {
+    nome: 'painel das etapas e frase gigante',
+    acima: '.sinapse-processo',
+    abaixo: '.sinapse-frase',
+    minimo: { celular: 64, tablet: 64, computador: 90 },
+  },
+  {
+    nome: 'TRABALHOS e apoio',
+    acima: '#sinapse-trabalhos-titulo',
+    abaixo: '#trabalhos .sinapse-servicos-apoio',
+    minimo: { celular: 24, tablet: 28, computador: 36 },
+  },
+  {
+    nome: 'chave Bastidores técnicos e descrição',
+    acima: '.sinapse-dip-btn',
+    abaixo: '.sinapse-dip-desc',
+    minimo: igualEmTodas(12),
+  },
+  {
+    nome: 'CONTATO e texto',
+    acima: '#sinapse-contato-titulo',
+    abaixo: '.sinapse-contato-texto',
+    minimo: igualEmTodas(24),
+  },
+]
+
+const VAOS_404: readonly VaoMinimo[] = [
+  {
+    nome: 'Erro 404 e título',
+    acima: '.sinapse-nao-encontrada-codigo',
+    abaixo: '.sinapse-nao-encontrada-cartao h1',
+    minimo: igualEmTodas(12),
+  },
+  {
+    nome: 'texto e botões',
+    acima: '.sinapse-nao-encontrada-texto',
+    abaixo: '.sinapse-nao-encontrada-acoes',
+    minimo: igualEmTodas(32),
+  },
+]
+
+const LIVRE_ABAIXO_DA_CEDILHA_PX = 16
+
+/** Vãos de caixa a caixa abaixo do mínimo, já com o valor medido, para a falha mostrar todos de uma vez. */
+async function vaosApertados(page: Page, vaos: readonly VaoMinimo[], faixa: FaixaLargura): Promise<string[]> {
+  const apertados: string[] = []
+  for (const { nome, acima, abaixo, minimo } of vaos) {
+    const base = await page.locator(acima).evaluate((el) => el.getBoundingClientRect().bottom + scrollY)
+    const topo = await page.locator(abaixo).evaluate((el) => el.getBoundingClientRect().top + scrollY)
+    const vao = topo - base
+    // A folga cobre só o arredondamento de subpixel da soma com scrollY.
+    if (vao < minimo[faixa] - 0.1) apertados.push(`${nome}: ${vao.toFixed(1)} px, mínimo ${minimo[faixa]}`)
+  }
+  return apertados
+}
+
+/**
+ * Distância entre a tinta do "Ç" de SERVIÇOS e o apoio. A cedilha desce além da caixa do título, então o vão de
+ * caixa a caixa não a enxerga. As letras entram deslocadas para baixo e sobem com a rolagem: a medida espera `--p`
+ * chegar a 1.
+ */
+async function livreAbaixoDaCedilha(page: Page): Promise<number> {
+  const titulo = page.locator('#sinapse-servicos-titulo')
+  await titulo.evaluate((el) => {
+    window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight * 0.2, behavior: 'instant' })
+  })
+  await expect
+    .poll(() => titulo.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--p'))), {
+      message: 'letras do título assentadas',
+    })
+    .toBe(1)
+  return titulo.evaluate((el) => {
+    const letra = Array.from(el.querySelectorAll('.sinapse-letra')).find((l) => /ç/i.test(l.textContent ?? ''))
+    const apoio = document.querySelector('#servicos .sinapse-servicos-apoio')
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!letra || !apoio || !ctx) throw new Error('sem o "Ç" do título, o apoio de Serviços ou o canvas de medida')
+    const estilo = getComputedStyle(letra)
+    ctx.font = `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`
+    const metrica = ctx.measureText('Ç')
+    const linha = document.createRange()
+    linha.selectNodeContents(letra)
+    const tinta = linha.getBoundingClientRect().top + metrica.fontBoundingBoxAscent + metrica.actualBoundingBoxDescent
+    return apoio.getBoundingClientRect().top - tinta
+  })
+}
+
+for (const [tela, opcoes, faixa] of [
+  ['390×844', CELULAR, 'celular'],
+  ['455×844', CELULAR_455, 'celular'],
+  ['768×1024', { viewport: { width: 768, height: 1024 } }, 'tablet'],
+  ['1440×900', DESKTOP, 'computador'],
+] as const) {
+  test.describe(`X8 respiro entre títulos e textos (${tela})`, () => {
+    test.use(opcoes)
+
+    test(`X8 ${tela}: vãos mínimos entre títulos, textos e controles da página`, async ({ page }) => {
+      await page.goto('/')
+      await esperarEntrada(page)
+      const secoes = page.locator('section')
+      for (let i = 0; i < (await secoes.count()); i++) {
+        await secoes.nth(i).scrollIntoViewIfNeeded()
+        await expect(secoes.nth(i), `section ${i} revelada`).not.toHaveAttribute('data-visto', 'false')
+      }
+      await esperarEntrada(page)
+      expect(await vaosApertados(page, VAOS_PAGINA, faixa), 'vãos abaixo do mínimo').toEqual([])
+    })
+
+    test(`X8 ${tela}: vãos mínimos da página 404`, async ({ page }) => {
+      await page.goto('/nao-existe')
+      await page.evaluate(() => document.fonts.ready)
+      expect(await vaosApertados(page, VAOS_404, faixa), 'vãos abaixo do mínimo na 404').toEqual([])
+    })
+  })
+}
+
+test('X8: pelo menos 16 px livres abaixo da cedilha de SERVIÇOS, de 320 a 1440', async ({ page }) => {
+  await page.goto('/')
+  await esperarEntrada(page)
+  await page.locator('#sinapse-servicos-titulo').scrollIntoViewIfNeeded()
+  await expect(page.locator('#servicos')).toHaveAttribute('data-visto', 'true')
+  await esperarEntrada(page)
+  const apertadas: string[] = []
+  // O pior caso fica perto de 580, onde o vão ainda está no mínimo e o título já cresceu com a janela.
+  // 740 e 767 pegam a volta de um vão fixo até a faixa do tablet.
+  for (const largura of [320, 390, 455, 540, 580, 620, 740, 767, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: largura, height: 900 })
+    const livre = await livreAbaixoDaCedilha(page)
+    if (livre < LIVRE_ABAIXO_DA_CEDILHA_PX) apertadas.push(`${largura} px: ${livre.toFixed(2)} px livres`)
+  }
+  expect(apertadas, 'larguras com a cedilha perto demais do apoio').toEqual([])
 })
 
 test.describe('Fase 2: gaveta mobile em 375×667', () => {

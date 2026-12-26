@@ -21,12 +21,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.sinapse-invol h1,
-.sinapse-invol h2,
-.sinapse-invol h3,
-.sinapse-invol h4,
-.sinapse-invol p,
-.sinapse-invol pre {
+/* Sem especificidade de propósito: um seletor mais forte venceria a margem escrita na classe de cada texto (X8). */
+:where(.sinapse-invol) :where(h1, h2, h3, h4, p, pre) {
   margin: 0;
 }
 
