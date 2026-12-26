@@ -14,8 +14,8 @@ import {
   type QuadroDual,
 } from '../pixel/buffer'
 import { criarRampaPixel, misturarRgb, type PaletaPixel } from '../pixel/paleta'
-import { DURACAO_ATUACAO_CURTA_MS, DURACAO_ECO_REDE_MS, desenharAderecoCarimbo, desenharFaiscaDende } from './cenas'
-import { desenharDende, type EstadoDende, type ExpressaoDende, type PoseExtraDende } from './dende'
+import { DURACAO_ECO_REDE_MS, desenharFaiscaDende } from './cenas'
+import { desenharDende, type EstadoDende, type ExpressaoDende } from './dende'
 import { DendeCanvas, type ContextoQuadroDende } from './DendeCanvas'
 import { useRedeDende } from './useRedeDende'
 
@@ -23,18 +23,11 @@ const CICLO_LEITOR_MS = 3400
 const DURACAO_SALTO_LASER_MS = 820
 const DURACAO_BALAO_MS = 2400
 
-/** Sinal disparado por `Sobre.tsx` quando o usuário tenta copiar o número (D-02=A). */
-export type SinalCopiaLeitor = {
-  readonly id: number
-  readonly ok: boolean
-}
-
 /** Propriedades do Dendê Leitor Rosa 32-bit montado sobre a borda da RAM em Quem faz. */
 export type PropsLeitorDende = {
   readonly movimento: boolean
   readonly modo: ModoRam
   readonly aoAcionar: () => void
-  readonly sinalCopia?: SinalCopiaLeitor | null
 }
 
 /** Desenha o feixe laser descendente 32-bit varrendo os chips da RAM abaixo do Dendê leitor. */
@@ -77,22 +70,16 @@ function desenharFeixeLaser(
 }
 
 /**
- * Dendê Leitor Rosa 32-bit interativo (`26x28` em canvas `48x48`, botão `64x64` no celular e
- * `72x72` no desktop):
- * - Ao clicar/ativar, executa salto com feixe laser sobre os chips da RAM e avisa a Rede (`D-01=A`).
- * - Ao copiar o número em `Sobre.tsx` (`sinalCopia`), carimba o chip com selo verde `✓` em sucesso
- *   ou fumaça Bayer em falha (`D-02=A`).
+ * Dendê Leitor Rosa 32-bit interativo:
+ * - No clique, salta com um feixe laser para baixo, aciona o próximo chip da RAM e avisa a Rede (`D-01=A`).
  * - Congela em quadro estático quando `!movimento` (D-05 / X4).
  */
-export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: PropsLeitorDende) {
+export function LeitorDende({ movimento, modo, aoAcionar }: PropsLeitorDende) {
   const { ativo, props } = useAtivo()
   const [falaForcada, setFalaForcada] = useState(false)
   const modoRef = useRef<ModoRam>(modo)
   const ativoRef = useRef(ativo)
   const saltoInicioRef = useRef(-DURACAO_SALTO_LASER_MS)
-  const carimboInicioRef = useRef(-DURACAO_ATUACAO_CURTA_MS)
-  const carimboOkRef = useRef(true)
-  const ultimoSinalIdRef = useRef(0)
   const timerBalaoRef = useRef(0)
   const { ecoRef, aoMudarVisibilidade, avisarRede } = useRedeDende('leitor', movimento)
 
@@ -100,14 +87,6 @@ export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: P
     modoRef.current = modo
     ativoRef.current = ativo
   }, [modo, ativo])
-
-  useEffect(() => {
-    if (!sinalCopia || sinalCopia.id === ultimoSinalIdRef.current) return
-    ultimoSinalIdRef.current = sinalCopia.id
-    carimboOkRef.current = sinalCopia.ok
-    carimboInicioRef.current = performance.now()
-    avisarRede(sinalCopia.ok ? 'whatsapp' : 'acento')
-  }, [sinalCopia, avisarRede])
 
   useEffect(() => {
     return () => {
@@ -159,11 +138,9 @@ export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: P
 
       const decorridoSalto = ctx.tempoMs - saltoInicioRef.current
       const emSalto = decorridoSalto >= 0 && decorridoSalto < DURACAO_SALTO_LASER_MS
-      const decCarimbo = ctx.tempoMs - carimboInicioRef.current
-      const emCarimbo = !emSalto && decCarimbo >= 0 && decCarimbo < DURACAO_ATUACAO_CURTA_MS
       const eco = ecoRef.current
       const ecoMs = eco ? ctx.tempoMs - eco.instanteMs : -1
-      const emEco = !emSalto && !emCarimbo && eco !== null && ecoMs >= 0 && ecoMs < DURACAO_ECO_REDE_MS
+      const emEco = !emSalto && eco !== null && ecoMs >= 0 && ecoMs < DURACAO_ECO_REDE_MS
 
       let oy = 14
       let crouch: -1 | 0 | 1 = 0
@@ -171,7 +148,6 @@ export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: P
       let crownSway: -1 | 0 | 1 = 0
       let expr: ExpressaoDende = 'normal'
       let estado: EstadoDende = 'idle'
-      let pose: PoseExtraDende = 'padrao'
       let spark = modoAtual === 'escrita' ? 0.52 : 0.3
       let pulseY: number | undefined
       let blink = false
@@ -211,17 +187,6 @@ export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: P
           expr = 'happy'
           spark = 0.68
         }
-      } else if (emCarimbo) {
-        // D-02=A: atuação curta de carimbo ao copiar o número em Quem faz.
-        const p = decCarimbo / DURACAO_ATUACAO_CURTA_MS
-        pose = p > 0.18 && p < 0.72 ? 'carimbo' : 'padrao'
-        crouch = p < 0.18 ? -1 : p < 0.62 ? 1 : 0
-        oy = p < 0.18 ? 12 : 14
-        estado = carimboOkRef.current ? 'happy' : 'attention'
-        expr = carimboOkRef.current ? (p < 0.25 ? 'focus' : 'happy') : 'surprised'
-        lookX = 0
-        lookY = 1
-        spark = 0.9
       } else if (emEco && eco) {
         estado = ecoMs < 360 ? 'attention' : 'happy'
         expr = ecoMs < 360 ? 'surprised' : 'happy'
@@ -254,12 +219,11 @@ export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: P
         body: paleta.rosa,
         shadow: sombraRosa,
         hi: luzRosa,
-        tip: emCarimbo && carimboOkRef.current ? paleta.whatsapp : tip,
-        core: emCarimbo && carimboOkRef.current ? paleta.whatsapp : core,
+        tip,
+        core,
         fundo: paleta.fundoBaixo,
         estrela: paleta.estrela,
         estado,
-        pose,
         crouch,
         crownLag,
         crownSway,
@@ -273,12 +237,7 @@ export function LeitorDende({ movimento, modo, aoAcionar, sinalCopia = null }: P
         groundShadow: oy >= 12,
       })
 
-      if (emCarimbo) {
-        const p = decCarimbo / DURACAO_ATUACAO_CURTA_MS
-        const forca = p < 0.2 ? p / 0.2 : p < 0.72 ? 1 : (1 - p) / 0.28
-        const cy = p < 0.2 ? Math.round(7 + (1 - p / 0.2) * 3) : 7
-        desenharAderecoCarimbo(quadro, 24, cy, paleta, carimboOkRef.current, forca)
-      } else if (emEco && eco && ecoMs < 520) {
+      if (emEco && eco && ecoMs < 520) {
         const fx = eco.direcaoX < 0 ? 15 : 33
         desenharFaiscaDende(quadro, fx, 12, paleta.rgb[eco.cor], paleta.estrela, 2, 1 - ecoMs / 520)
       }

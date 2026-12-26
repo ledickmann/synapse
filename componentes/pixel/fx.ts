@@ -12,8 +12,8 @@ export type RetanguloFx = {
 /** Tokens da paleta Carina + WhatsApp aceitos pelos PixelFX (mapeados em runtime via G26). */
 export type CorTokenFx = 'azul' | 'acento' | 'dourado' | 'pessego' | 'rosa' | 'estrela' | 'whatsapp'
 
-/** Selos textuais pixelados permitidos no efeito `selo` (fechados para manter bitmap compacto). */
-export type TextoSeloFx = '+WHATSAPP' | '+COPIADO'
+/** Texto permitido no efeito `selo`: letra nova pede um glifo novo em `efeitos.ts`. */
+export type TextoSeloFx = '+WHATSAPP'
 
 /** União discriminada dos 8 efeitos semânticos globais e das brasas do Hero. */
 export type EventoFx =

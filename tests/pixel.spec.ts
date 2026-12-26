@@ -1128,9 +1128,9 @@ test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
   })
 })
 
-test.describe('Animações de estados sem retorno do Lote 2 (E-01 a E-07)', () => {
+test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () => {
   test('contratos de estados têm dimensões inteiras, zero vazamento, paleta válida, contraste >= 3:1 e laço coerente', () => {
-    expect(CONTRATOS_ESTADOS_LOTE2.length).toBe(4)
+    expect(CONTRATOS_ESTADOS_LOTE2.length).toBe(2)
 
     for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
       const { sprite, fasesMs, fundo: nomeFundo, coresPermitidas, loop } = contrato
@@ -1211,9 +1211,6 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-01 a E-07)', () =
     browser,
   }) => {
     const seletoresLote2 = [
-      '.sinapse-copiar-ok-tira',
-      '.sinapse-copiar-erro-tira',
-      '.sinapse-copiar-scan',
       '.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta',
       '.sinapse-rede-chuvisco',
       '.sinapse-rede-restaurar',

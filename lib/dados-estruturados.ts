@@ -1,5 +1,4 @@
 // Grafo JSON-LD Schema.org puro a partir dos fatos verificados em `lib/` (sem visual — G21).
-import { NUMERO_WHATSAPP } from './contato'
 import { MUNICIPIO, NOME_COMPLETO, NOME_CURTO } from './marca'
 import {
   DESCRICAO,
@@ -26,18 +25,6 @@ const COMPETENCIAS_CONHECIDAS: readonly string[] = [
 ]
 
 /**
- * Converte telefone brasileiro com DDI+DDD para formato internacional E.164 (`+<digitos>`).
- * Aceita 12 dígitos (fixo) ou 13 dígitos (celular) e lança `RangeError` se inválido.
- */
-export function telefoneE164(numero: string = NUMERO_WHATSAPP): string {
-  const digitos = numero.replace(/\D/g, '')
-  if (digitos.length !== 12 && digitos.length !== 13) {
-    throw new RangeError(`Telefone fora do padrão brasileiro com DDI+DDD (12 ou 13 dígitos): "${numero}"`)
-  }
-  return `+${digitos}`
-}
-
-/**
  * Valida URLs externas aceitando exclusivamente o protocolo `https:`.
  * Retorna `null` para entradas ausentes, malformadas ou com protocolos não seguros.
  */
@@ -54,7 +41,7 @@ export function urlHttpsSegura(bruta: string | null | undefined): string | null 
 /**
  * Constrói o grafo Schema.org (`@graph`) interligado por `@id` com `WebSite`, `ProfilePage`,
  * `Person`, 3 `Service` com `areaServed` e `CreativeWork` dos trabalhos reais visíveis.
- * Omite `LocalBusiness`/`ProfessionalService` (sem endereço físico público) e qualquer dado pendente (§6).
+ * Omite `LocalBusiness`/`ProfessionalService` (sem endereço físico público), o telefone (X7) e qualquer dado pendente (§6).
  */
 export function construirGrafoJsonLd(): Record<string, unknown> {
   const base = `${SITE_URL}/`
@@ -111,7 +98,6 @@ export function construirGrafoJsonLd(): Record<string, unknown> {
     description: DESCRICAO,
     url: base,
     image: imagemOg,
-    telephone: telefoneE164(),
     address: {
       '@type': 'PostalAddress',
       addressLocality: MUNICIPIO,

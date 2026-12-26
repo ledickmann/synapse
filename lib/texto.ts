@@ -1,10 +1,11 @@
 // Todas as strings do site. Os fatos vêm dos outros arquivos de lib/.
-import { NUMERO_WHATSAPP } from './contato'
 import { CIDADE, MUNICIPIO, NOME_COMPLETO } from './marca'
 import {
   ATENDIMENTO,
   CIDADES_REGIAO,
+  DIAS_ATENDIMENTO,
   HORARIO_ATENDIMENTO,
+  HORAS_ATENDIMENTO,
   REGIAO,
   formatarListaCidades,
   type CategoriaPergunta,
@@ -95,9 +96,13 @@ export const AVISO_NOVA_ABA = '(abre em nova aba)'
 export const SOBRE_DENDE_ROTULO = 'Acionar Dendê leitor nos chips da RAM'
 export const SOBRE_DENDE_FALA_LEITURA = 'lendo DLK'
 export const SOBRE_DENDE_FALA_ESCRITA = 'gravando DLK'
-export const SOBRE_BOTAO_COPIAR = 'Copiar número'
-export const SOBRE_COPIADO_STATUS = 'Número copiado para a área de transferência.'
-export const SOBRE_COPIAR_INDISPONIVEL = 'Selecione o número acima para copiar.'
+/** Placa de Quem faz: o telefone nunca entra aqui, só no `href` do link (X7). */
+export const SOBRE_LINHA_DIRETA = {
+  rotulo: 'WhatsApp',
+  frase: 'Fale direto comigo',
+  dias: `${DIAS_ATENDIMENTO.charAt(0).toUpperCase()}${DIAS_ATENDIMENTO.slice(1)},`,
+  horas: HORAS_ATENDIMENTO,
+} as const
 export const SOBRE_DIP_RAIO_X = 'Bastidores técnicos'
 export const SOBRE_DIP_DESCRICAO =
   'Mostra detalhes técnicos de como cada seção foi construída (para quem avalia o código).'
@@ -129,20 +134,6 @@ export function coordenadaFormatada(coordenadas: { readonly lat: string; readonl
     lat: formatar(coordenadas.lat, 'N', 'S', 90),
     lon: formatar(coordenadas.lon, 'L', 'O', 180),
   }
-}
-
-/**
- * Formata telefone brasileiro com DDI+DDD: aceita 13 dígitos (celular `5-4`, ex.: `+55 (47) 98842-0692`)
- * ou 12 dígitos (fixo `4-4`), ignorando caracteres não numéricos; devolve o valor original se fora do padrão.
- */
-export function numeroFormatado(numero: string = NUMERO_WHATSAPP): string {
-  const digitos = numero.replace(/\D/g, '')
-  if (digitos.length !== 13 && digitos.length !== 12) return numero
-  const pais = digitos.slice(0, 2)
-  const ddd = digitos.slice(2, 4)
-  const resto = digitos.slice(4)
-  const corte = digitos.length === 13 ? 5 : 4
-  return `+${pais} (${ddd}) ${resto.slice(0, corte)}-${resto.slice(corte)}`
 }
 
 export const SERVICOS_TITULO = 'Serviços'
