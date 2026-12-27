@@ -20,6 +20,13 @@ export function desenharParado(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}, 
   })
 }
 
+/** Parado, com a marreta na mão, entre um serviço e outro. */
+export function descansarArmado(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}): void {
+  desenharParado(p, tMs, { ...corpo, semBracoD: true })
+  p.ferramenta('marreta', [29, 17], 10)
+  p.braco([29, 17])
+}
+
 /** Andando no lugar: quem muda a posição é a obra. */
 export function desenharAndando(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}): void {
   const { pose } = faseEm(tMs, [110, 110, 110, 110])

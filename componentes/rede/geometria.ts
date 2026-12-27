@@ -35,13 +35,6 @@ export type GeometriaRede = {
   readonly caixasSaida: readonly Caixa[]
 }
 
-/** Coordenadas de repouso e destino do Dendê operador na pista superior do palco. */
-export type PistaOperador = {
-  readonly inicioX: number
-  readonly destinoX: number
-  readonly destinoY: number
-}
-
 /** Coordenada discreta `(lin, col)` (0..11) de uma célula do sensor óptico 12×12. */
 export type CelulaSensor = {
   readonly lin: number
@@ -54,9 +47,6 @@ export type AlvoToqueRede =
   | { readonly tipo: 'saida'; readonly servico: Servico }
   | { readonly tipo: 'neuronio'; readonly k: 0 | 1 | 2; readonly i: number }
 
-const LARGURA_MASCOTE = 39
-const ALCANCE_AXONIO = 12
-const MARGEM_ESQ_OPERADOR = 14
 const RAIO_NEURONIO_SQ = 9 * 9
 
 function posicaoNoEixo(inicio: number, faixa: number, i: number, n: number): number {
@@ -119,7 +109,7 @@ export function calcularGeometria(
   const poolingX = sensorX + sensorLado + vaoBus
   const poolingY = Math.round(sensorY + (sensorLado - poolLado) / 2)
 
-  // Conector de sinapse na borda esquerda da câmara do sensor (onde o axônio do Dendê encosta).
+  // Conector de sinapse na borda esquerda da câmara do sensor.
   const conectorX = sensorX - 5
   const conectorY = Math.round(sensorY + sensorLado * 0.72)
 
@@ -220,19 +210,6 @@ export function calcularGeometria(
     modulosSaida,
     caixasSaida,
   }
-}
-
-/**
- * Calcula início e fim da pista do Dendê operador alinhando a linha 11,5 do axônio (+12 px) ao conector.
- * Garante sempre `MARGEM_ESQ_OPERADOR <= inicioX <= destinoX` para manter a doca dentro do trilho lateral.
- */
-export function calcularPistaOperador(geo: GeometriaRede): PistaOperador {
-  const destinoX = Math.max(MARGEM_ESQ_OPERADOR, Math.round(geo.conector.x - LARGURA_MASCOTE - ALCANCE_AXONIO))
-  // Percursos múltiplos exatos dos `steps(20/10)` (mobile: 2/4 px) e `steps(22/10)` (desktop: 5/11 px).
-  const percurso = geo.celular ? 40 : 110
-  const inicioX = Math.max(MARGEM_ESQ_OPERADOR, Math.min(destinoX, destinoX - percurso))
-  const destinoY = Math.max(geo.barraTopoH + 2, Math.round(geo.conector.y - 35))
-  return { inicioX, destinoX, destinoY }
 }
 
 /**

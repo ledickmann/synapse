@@ -158,7 +158,10 @@ export function poseDaBatida(tMs: number): { readonly mao: Ponto; readonly graus
 
 export const bater: DesenharAto = (p, tMs, opcoes) => {
   const { pose, ms } = faseEm(tMs, POSES_BATER)
-  const { mao, graus } = poseDaBatida(tMs)
+  const [ax, ay] = opcoes.alvo ?? ALVO_BATIDA
+  const sobe = pose > 0 && pose < 4 ? ay - ALVO_BATIDA[1] : 0
+  const { mao: naAltura, graus } = poseDaBatida(tMs)
+  const mao: Ponto = [naAltura[0], naAltura[1] + sobe]
   const { estrela, azul, dourado, acento } = p.paleta
   const corpo = naPose<OpcoesCorpo>(
     [
@@ -171,10 +174,9 @@ export const bater: DesenharAto = (p, tMs, opcoes) => {
     pose,
   )
   p.corpo({ lookX: 1, lookY: 1, semBracoD: true, ...chao(opcoes), ...corpo })
-  p.braco(mao, corpo.crouch, [Math.max(26, (mao[0] + 25) / 2), 17])
-  if (pose === 2) p.arco(30, 10, 9, 18, 128, 196, azul)
+  p.braco(mao, corpo.crouch, [Math.max(26, (mao[0] + 25) / 2), 17 + sobe / 2])
+  if (pose === 2) p.arco(30, 10 + sobe, 9, 18, 128, 196, azul)
   p.ferramenta('marreta', mao, graus, [4.5, 12])
-  const [ax, ay] = ALVO_BATIDA
   if (!opcoes.semPeca) {
     const desde = Math.max(0, (tMs % BATIDA.duracaoMs) - BATIDA.impactoMs)
     const x = entre(ax + 5, ax + 25, Math.min(1, desde / BATIDA.deslizaMs))

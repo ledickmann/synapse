@@ -23,7 +23,6 @@ const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/p
 const { desenharFendaPrisma } = await import('../componentes/pixel/fenda.ts')
 const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
 const { desenharSpriteNoQuadro } = await import('../componentes/pixel/spriteQuadro.ts')
-const { ALTURA_OPERADOR, desenharAtuacaoOperador, LARGURA_OPERADOR } = await import('../componentes/rede/atuacao.ts')
 const { CATALOGO_SPRITES } = await import('../lib/sprites/extras.ts')
 
 type Paleta = PaletaPixel
@@ -272,30 +271,6 @@ const itensSprites: ItemFolha[] = CATALOGO_SPRITES.map((sprite) => {
   return { w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo }
 })
 writeFileSync(path.join(PASTA_SAIDA, 'sprites-catalogo.png'), montarFolha5Colunas(itensSprites, paleta))
-
-// 3. Folha do Operador 32-bit cobrindo carregando + hit-stop congelado (0 e 45 ms) + arco ativo.
-const quadrosOperador = [
-  { estagio: 'carregando' as const, progresso: 0.7, tempoMs: 120 },
-  { estagio: 'disparando' as const, progresso: 0.05, tempoMs: 10 },
-  { estagio: 'disparando' as const, progresso: 0.2, tempoMs: 65 },
-  { estagio: 'disparando' as const, progresso: 0.55, tempoMs: 190 },
-]
-const itensOperador: ItemFolha[] = quadrosOperador.map((cfg) => {
-  const q = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-  desenharAtuacaoOperador(q, paleta, {
-    estagio: cfg.estagio,
-    progresso: cfg.progresso,
-    tempoMs: cfg.tempoMs,
-    servico: 'site',
-    lookX: 1,
-    lookY: 0,
-    movimento: true,
-  })
-  const rgba = new Uint8ClampedArray(q.col.length)
-  descarregarQuadro(q, rgba)
-  return { w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo }
-})
-writeFileSync(path.join(PASTA_SAIDA, 'operador-act.png'), montarFolha5Colunas(itensOperador, paleta))
 
 // 4. Folha dos PixelFX (incluindo os refatorados `feixe` R-01=A e `varredura` R-03=A, mais `mira`, `ondas` e `faisca`).
 const amostrasFx = [

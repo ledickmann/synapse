@@ -1,0 +1,379 @@
+import { expect, test, type Page } from '@playwright/test'
+import { atoDe, lerAcao } from '../componentes/mascote/lei.ts'
+import { contaDaEscrita } from '../componentes/memoria/conta.ts'
+import { codificarCamposDaRede } from '../componentes/memoria/codificar.ts'
+import { criarMemoria } from '../componentes/memoria/memoria.ts'
+import { comPixel, trocadosDe } from '../componentes/rede/edicao.ts'
+import { calcularGeometria } from '../componentes/rede/geometria.ts'
+import { ICONES, passadaGrade } from '../componentes/rede/modelo.ts'
+import { criarAgendaDaRede, REGRAVACAO_MS } from '../componentes/rede/obra.ts'
+import { CELULAR, DESKTOP, esperarEntrada, ligar } from './comum.ts'
+import { lerPlaca } from './placa.ts'
+
+/* ---------- A agenda do azul (contas puras) ---------- */
+
+test('X10 rede: um toque leva o elevador à linha em 240 ms, bate aos 410 e encaixa aos 600', () => {
+  const agenda = criarAgendaDaRede()
+  agenda.anotar(7)
+  expect(agenda.pedir({ tipo: 'bater', lin: 3, col: 5 }, 1000)).toEqual({ comecoMs: 1000, encaixeMs: 1600 })
+  expect(agenda.em(1000).linha).toBe(6)
+  expect(agenda.em(1240)).toMatchObject({ tipo: 'bater', linha: 3, ms: 240 })
+  expect(agenda.golpeDado(1409)).toBe(0)
+  expect(agenda.golpeDado(1410)).toBe(7)
+  expect(agenda.em(1780).tipo).toBe('descanso')
+  expect(agenda.em(9000).linha, 'fica onde trabalhou').toBe(3)
+})
+
+test('X10 rede: a regravação desce uma linha a cada 130 ms, de cima para baixo', () => {
+  const agenda = criarAgendaDaRede()
+  const { comecoMs, encaixeMs } = agenda.pedir({ tipo: 'regravar' }, 0)
+  expect(REGRAVACAO_MS).toBe(1560)
+  expect(encaixeMs - comecoMs).toBe(240 + 1560)
+  expect(agenda.em(240).linha).toBe(0)
+  for (let l = 1; l < 12; l++) expect(agenda.em(240 + l * 130).linha).toBeCloseTo(l)
+  expect(agenda.em(1799).linha).toBe(11)
+  expect(agenda.em(3000)).toMatchObject({ tipo: 'descanso', linha: 11 })
+})
+
+test('X10 rede: pedido novo passa na frente, menos do golpe que já está caindo, e chega em até 600 ms', () => {
+  for (let espera = 0; espera <= 900; espera += 10) {
+    const agenda = criarAgendaDaRede()
+    agenda.anotar(1)
+    agenda.pedir({ tipo: 'bater', lin: 0, col: 0 }, 0)
+    agenda.em(espera)
+    agenda.anotar(2)
+    const { comecoMs } = agenda.pedir({ tipo: 'puxar', lin: 11, col: 11 }, espera)
+    const golpeMs = comecoMs + 410
+    expect(golpeMs - espera, `clique ${espera} ms depois`).toBeLessThanOrEqual(600)
+    expect(agenda.golpeDado(golpeMs - 1), 'o primeiro só conta se a marreta já caía').toBe(espera >= 330 ? 1 : 0)
+    expect(agenda.golpeDado(golpeMs)).toBe(2)
+    expect(agenda.em(golpeMs)).toMatchObject({ tipo: 'puxar', linha: 11 })
+  }
+})
+
+test('X10 rede: vinte cliques seguidos terminam no último quadradinho', () => {
+  for (const passo of [16, 50, 120, 300]) {
+    const agenda = criarAgendaDaRede()
+    let ultimo = 0
+    for (let i = 1; i <= 20; i++) {
+      agenda.anotar(i)
+      ultimo = agenda.pedir({ tipo: 'bater', lin: (i * 5) % 12, col: (i * 7) % 12 }, i * passo).encaixeMs
+    }
+    expect(agenda.golpeDado(ultimo), `um clique a cada ${passo} ms`).toBe(20)
+    expect(agenda.em(ultimo)).toMatchObject({ trabalho: { lin: 100 % 12, col: 140 % 12 }, linha: 100 % 12 })
+  }
+})
+
+test('X10 rede: no arrasto o elevador segue o dedo, a marreta não para, e cada quadradinho tem golpe em até 600 ms', () => {
+  for (const passo of [16, 90, 400, 700]) {
+    const agenda = criarAgendaDaRede()
+    agenda.anotar(1)
+    agenda.pedir({ tipo: 'bater', lin: 2, col: 1 }, 0)
+    for (let i = 1; i <= 8; i++) {
+      const agoraMs = i * passo
+      agenda.em(agoraMs)
+      agenda.anotar(i + 1)
+      agenda.pedir({ tipo: 'arrastar', lin: 2 + i, col: 1 }, agoraMs)
+    }
+    const fim = 8 * passo
+    expect(agenda.golpeDado(fim + 600), `um quadradinho a cada ${passo} ms`).toBe(9)
+    expect(agenda.em(fim + 240).linha).toBe(10)
+    expect(agenda.em(fim + 1600).tipo).toBe('descanso')
+  }
+})
+
+test('X10 rede: gesto não interrompe trabalho, e trabalho interrompe gesto', () => {
+  const agenda = criarAgendaDaRede()
+  expect(agenda.gesticular('comemorar', 0)).toBe(true)
+  agenda.pedir({ tipo: 'baguncar', celulas: [{ lin: 1, col: 1 }] }, 100)
+  expect(agenda.em(120).tipo).toBe('baguncar')
+  expect(agenda.gesticular('longe', 200)).toBe(false)
+  expect(agenda.em(200).tipo).toBe('baguncar')
+  expect(agenda.gesticular('corda', 2000, 5)).toBe(true)
+  expect([agenda.golpeDado(2319), agenda.golpeDado(2320)]).toEqual([0, 5])
+})
+
+test('X13: o painel da rede mostra o byte de antes, a troca, o que ficou e onde', () => {
+  const memoria = criarMemoria()
+  expect(contaDaEscrita([memoria.trocarBit(0x4015, 0x40)])).toEqual({
+    endereco: 0x4015,
+    antes: 0x01,
+    mascara: 0x40,
+    depois: 0x41,
+    hex: '0x4015',
+    lugar: 'linha 4, coluna 6',
+  })
+  expect(contaDaEscrita([{ endereco: 0x4010, antes: 0, mascara: 0xc0, depois: 0xc0 }])?.lugar).toBe('linha 1')
+  expect(contaDaEscrita([{ endereco: 0x4011, antes: 0, mascara: 0x18, depois: 0x18 }])?.lugar).toBe('linhas 1 e 2')
+  expect(contaDaEscrita([{ endereco: 0x4022, antes: 0, mascara: 1, depois: 1 }]), 'só contas').toBeNull()
+})
+
+/* ---------- Na página ---------- */
+
+const doOperador = (texto: string) => {
+  const acao = lerAcao(texto)
+  if (!acao) throw new Error(texto)
+  return atoDe(acao, 'operador')
+}
+
+const marcas = (page: Page) =>
+  page.locator('.sinapse-invol').evaluate(({ dataset }) => ({
+    reacoes: Number(dataset.reacoes ?? 0),
+    golpe: Number(dataset.golpe ?? 0),
+    quem: dataset.quem,
+    ato: dataset.ato,
+    alvo: (dataset.alvo ?? '').split(',').map(Number),
+  }))
+
+/** Abre a rede já na tela, com a demonstração automática cancelada: o que mudar daqui em diante é do teste. */
+async function abrirRede(page: Page): Promise<void> {
+  await page.goto('/')
+  await esperarEntrada(page)
+  await ligar(page)
+  await page.locator('.sinapse-rede-barra').evaluate((el) => {
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - 80, behavior: 'instant' })
+  })
+  await page.locator('.sinapse-rede-chave[data-servico="site"]').click()
+  await expect.poll(async () => (await marcas(page)).golpe).toBeGreaterThanOrEqual(2)
+  await responder(page)
+}
+
+/** A leitura acabou quando nenhuma chave está sendo lida. */
+const responder = (page: Page) =>
+  expect(page.locator('.sinapse-servicos-grade')).toHaveAttribute('data-lendo', 'nenhum', { timeout: 6000 })
+
+async function caixaDe(page: Page, seletor: string) {
+  const caixa = await page.locator(seletor).first().boundingBox()
+  if (!caixa) throw new Error(`${seletor} sem caixa`)
+  return caixa
+}
+
+async function meioDaCelula(page: Page, lin: number, col: number) {
+  const { x, y, width, height } = await caixaDe(page, '.sinapse-sensor-toque')
+  return { x: x + ((col + 0.5) * width) / 12, y: y + ((lin + 0.5) * height) / 12 }
+}
+
+/** Os 39 bytes que a rede grava, vistos na placa como a pessoa os vê. */
+async function lerRedeNaPlaca(page: Page): Promise<readonly number[]> {
+  await page.locator('.sinapse-ram').scrollIntoViewIfNeeded()
+  const bytes = await lerPlaca(page)
+  return [...bytes.slice(0x10, 0x37)]
+}
+
+function bytesDe(grade: readonly string[], servico: 'site' | 'sistema' | 'manutencao'): readonly number[] {
+  const memoria = criarMemoria()
+  memoria.escrever(codificarCamposDaRede(passadaGrade(grade, trocadosDe(grade, servico))))
+  return Array.from({ length: 39 }, (_, i) => memoria.ler(0x4010 + i))
+}
+
+for (const [tela, opcoes] of [
+  ['390×844', CELULAR],
+  ['1440×900', DESKTOP],
+] as const) {
+  test.describe(`O azul constrói a rede (${tela})`, () => {
+    test.use(opcoes)
+
+    test(`X10 rede ${tela}: cada ação dela faz o azul agir no ponto certo`, async ({ page }) => {
+      test.setTimeout(180_000)
+      await abrirRede(page)
+      const larguraDaRede = (await caixaDe(page, '.sinapse-rede')).width
+      const alturaDaRede = (await caixaDe(page, '.sinapse-rede')).height
+      const geo = calcularGeometria(larguraDaRede, alturaDaRede, null, false)
+      const clicar = async (x: number, y: number) => {
+        if (tela === '390×844') await page.touchscreen.tap(x, y)
+        else await page.mouse.click(x, y)
+      }
+      const conferir = async (acao: string, alvo: { x: number; y: number } | null, acionar: () => Promise<void>) => {
+        const { reacoes: antes } = await marcas(page)
+        await acionar()
+        await expect.poll(async () => (await marcas(page)).reacoes, { intervals: [30] }).toBeGreaterThan(antes)
+        const visto = await marcas(page)
+        expect([visto.quem, visto.ato], acao).toEqual(['operador', doOperador(acao)])
+        if (alvo) {
+          const [x = 0, y = 0] = visto.alvo
+          expect(Math.hypot(x - alvo.x, y - alvo.y), `${acao}: alvo`).toBeLessThanOrEqual(2)
+        }
+        await expect
+          .poll(async () => (await marcas(page)).golpe, { intervals: [50] })
+          .toBeGreaterThanOrEqual(visto.reacoes)
+        await responder(page)
+      }
+
+      for (const id of ['sistema', 'manutencao', 'site'])
+        await conferir(`servico:${id}`, null, () => page.locator(`.sinapse-rede-chave[data-servico="${id}"]`).click())
+
+      const cheia = await meioDaCelula(page, 0, 0)
+      await conferir('apagar', cheia, () => clicar(cheia.x, cheia.y))
+      await conferir('acender', cheia, () => clicar(cheia.x, cheia.y))
+      await conferir('baguncar', null, () => page.locator('.sinapse-rede-acao').click())
+      await conferir('restaurar', null, () => page.locator('.sinapse-rede-restaurar').click())
+
+      for (const [i, id] of (['site', 'sistema', 'manutencao'] as const).entries()) {
+        await page.locator('.sinapse-rede').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
+        const rede = await caixaDe(page, '.sinapse-rede')
+        const x =
+          tela === '390×844'
+            ? rede.x + (rede.width * (i * 2 + 1)) / 6
+            : (await caixaDe(page, `.sinapse-servico[data-servico="${id}"]`)).x + 120
+        const naTela = await page.locator('.sinapse-operador-btn').evaluate((el) => {
+          const { top, bottom } = el.getBoundingClientRect()
+          return (top + bottom) / 2 > 0
+        })
+        if (naTela) await conferir(`servico:${id}`, null, () => clicar(x, rede.y + rede.height - 40))
+      }
+
+      await page.locator('.sinapse-rede-barra').evaluate((el) => {
+        scrollTo({ top: el.getBoundingClientRect().top + scrollY - 80, behavior: 'instant' })
+      })
+      for (const k of [0, 1, 2] as const) {
+        const rede = await caixaDe(page, '.sinapse-rede')
+        const no = geo.posicoes[k][5]
+        if (!no) throw new Error('sem neurônio')
+        const alvo = { x: rede.x + no.x, y: rede.y + no.y }
+        if (alvo.y < 840) await conferir('neuronio', alvo, () => clicar(alvo.x, alvo.y))
+      }
+    })
+
+    test(`X10 rede ${tela}: vinte cliques rápidos deixam a memória igual ao desenho, com o golpe no último`, async ({
+      page,
+    }) => {
+      test.slow()
+      await abrirRede(page)
+      let grade: readonly string[] = ICONES.site
+      const { x, y, width, height } = await caixaDe(page, '.sinapse-sensor-toque')
+      for (let i = 0; i < 20; i++) {
+        const [lin, col] = [(i * 5) % 12, (i * 7) % 12]
+        const ponto = [x + ((col + 0.5) * width) / 12, y + ((lin + 0.5) * height) / 12] as const
+        if (tela === '390×844') await page.touchscreen.tap(...ponto)
+        else await page.mouse.click(...ponto)
+        grade = comPixel(grade, { lin, col }, grade[lin]?.[col] === '#' ? '.' : '#')
+      }
+      const { reacoes, alvo } = await marcas(page)
+      const ultimo = await meioDaCelula(page, (19 * 5) % 12, (19 * 7) % 12)
+      expect(Math.hypot((alvo[0] ?? 0) - ultimo.x, (alvo[1] ?? 0) - ultimo.y)).toBeLessThanOrEqual(2)
+      await expect.poll(async () => (await marcas(page)).golpe, { intervals: [50] }).toBe(reacoes)
+      await responder(page)
+      expect(await lerRedeNaPlaca(page)).toEqual(bytesDe(grade, 'site'))
+    })
+
+    test(`X10 rede ${tela}: arrastar grava tudo na hora, e o azul segue o dedo`, async ({ page, context }) => {
+      test.slow()
+      await abrirRede(page)
+      const { reacoes: antes } = await marcas(page)
+      const pontos = await Promise.all([4, 5, 6, 7, 8].map((col) => meioDaCelula(page, 1, col)))
+      const [primeiro] = pontos
+      if (!primeiro) throw new Error('sem ponto')
+      if (tela === '390×844') {
+        const cdp = await context.newCDPSession(page)
+        const toque = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await toque('touchStart', [primeiro])
+        for (const ponto of pontos.slice(1)) await toque('touchMove', [ponto])
+        await toque('touchEnd', [])
+      } else {
+        await page.mouse.move(primeiro.x, primeiro.y)
+        await page.mouse.down()
+        for (const { x, y } of pontos.slice(1)) await page.mouse.move(x, y, { steps: 3 })
+        await page.mouse.up()
+      }
+      const visto = await marcas(page)
+      expect(visto.reacoes).toBe(antes + 5)
+      expect([visto.quem, visto.ato]).toEqual(['operador', 'bater'])
+      await expect.poll(async () => (await marcas(page)).golpe, { intervals: [50] }).toBe(visto.reacoes)
+      await responder(page)
+      const valor = ICONES.site[1]?.[4] === '#' ? '.' : '#'
+      const grade = [4, 5, 6, 7, 8].reduce<readonly string[]>(
+        (g, col) => comPixel(g, { lin: 1, col }, valor),
+        ICONES.site,
+      )
+      expect(await lerRedeNaPlaca(page)).toEqual(bytesDe(grade, 'site'))
+    })
+
+    test(`X13 ${tela}: pintar a linha 4, coluna 6 mostra a conta 01, 40 e 41 em 0x4015`, async ({ page }) => {
+      await abrirRede(page)
+      const { x, y } = await meioDaCelula(page, 3, 5)
+      await page.mouse.click(x, y)
+      if (tela === '390×844') {
+        await expect(page.locator('.sinapse-conta')).toBeHidden()
+        await expect(page.locator('.sinapse-conta-resumo')).toHaveAttribute('data-texto', '0x4015: 01 vira 41')
+        return
+      }
+      await expect(page.locator('.sinapse-conta')).toBeVisible()
+      await expect(page.locator('.sinapse-conta-faixa')).toBeHidden()
+      const endereco = page.locator('.sinapse-conta-endereco')
+      await expect(endereco).toHaveAttribute('data-texto', '0x4015')
+      await expect(endereco).toHaveAttribute('data-lugar', 'linha 4, coluna 6')
+      const linhas = await page
+        .locator('.sinapse-conta-linha')
+        .evaluateAll((els) =>
+          els.map((el) => [
+            Array.from(el.querySelectorAll('[data-bit]'), (bit) => bit.getAttribute('data-bit')).join(''),
+            el.querySelector('b')?.dataset.texto,
+          ]),
+        )
+      expect(linhas).toEqual([
+        ['00000001', '01'],
+        ['01000000', '40'],
+        ['01000001', '41'],
+      ])
+    })
+  })
+}
+
+test('X11: nada da rede sai do lugar, seja qual for a ação, em 12 larguras', async ({ page }) => {
+  test.setTimeout(300_000)
+  const problemas: string[] = []
+  for (const width of [320, 375, 390, 440, 480, 520, 560, 600, 640, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await abrirRede(page)
+    const medir = () =>
+      page.evaluate(() =>
+        [
+          '.sinapse-rede-moldura',
+          '.sinapse-rede-palco',
+          '.sinapse-servico',
+          '.sinapse-rede-acao',
+          '.sinapse-rede-restaurar',
+          '.sinapse-conta-caixa',
+          '.sinapse-operador-canvas',
+        ].map((seletor) => {
+          const r = document.querySelector(seletor)?.getBoundingClientRect()
+          return [r?.left ?? 0, (r?.top ?? 0) + scrollY, r?.width ?? 0, r?.height ?? 0]
+        }),
+      )
+    const antes = await medir()
+    const conferir = async (qual: string) => {
+      for (const [i, medida] of (await medir()).entries())
+        for (const [j, valor] of medida.entries())
+          if (Math.abs(valor - (antes[i]?.[j] ?? 0)) > 0.5) problemas.push(`${width}, ${qual}: peça ${i}, medida ${j}`)
+    }
+    const { x, y } = await meioDaCelula(page, 3, 5)
+    await page.mouse.click(x, y)
+    await conferir('pintar')
+    await page.locator('.sinapse-rede-acao').click()
+    await conferir('bagunçar')
+    await responder(page)
+    await conferir('resposta')
+    await page.locator('.sinapse-rede-restaurar').click()
+    await conferir('restaurar')
+    await page.locator('.sinapse-rede-chave[data-servico="sistema"]').click()
+    await responder(page)
+    await conferir('serviço')
+
+    const cruza = await page.evaluate(() => {
+      const caixa = (seletor: string) => document.querySelector(seletor)?.getBoundingClientRect()
+      const [conta, palco, azul, sensor] = [
+        '.sinapse-conta',
+        '.sinapse-rede-palco',
+        '.sinapse-operador-btn',
+        '.sinapse-sensor-toque',
+      ].map(caixa)
+      if (!conta || !palco || !azul || !sensor) return 'faltou peça'
+      if (azul.right > sensor.left) return 'o azul cobre o quadriculado'
+      if (azul.left < palco.left) return 'o azul sai do painel'
+      return conta.width > 0 && conta.right > palco.right ? 'a conta sai do painel' : ''
+    })
+    if (cruza) problemas.push(`${width}: ${cruza}`)
+  }
+  expect(problemas).toEqual([])
+})

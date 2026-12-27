@@ -120,10 +120,11 @@ export const puxar: DesenharAto = (p, tMs, opcoes) => {
   })
   const dele = p.mover(-recuo, 0)
   const corda = misturarRgb(dourado, brasa, 0.45)
-  const pontos = Array.from({ length: Math.ceil(alvo[0] - 25) + 1 }, (_, i): Ponto => {
-    const x = 25 + i
-    return [x, entre(20, alvo[1], i / Math.max(1, alvo[0] - 25))]
-  })
+  const passos = Math.max(1, Math.ceil(Math.max(Math.abs(alvo[0] - 25), Math.abs(alvo[1] - 20))))
+  const pontos = Array.from({ length: passos + 1 }, (_, i): Ponto => [
+    entre(25, alvo[0], i / passos),
+    entre(20, alvo[1], i / passos),
+  ])
   for (const [x, y] of pontos) p.caixa(x, y - 1, 1, 4, fundoBaixo)
   pontos.forEach(([x, y], i) => p.caixa(x, y, 1, 2, (i >> 1) % 2 === 1 ? dourado : corda))
   dele.braco([29 - recuo, 20], crouch, [25, 23], [21, 22])

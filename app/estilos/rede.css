@@ -200,6 +200,13 @@
   border-color: var(--cor);
 }
 
+.sinapse-rede-restaurar[aria-disabled="true"] {
+  background: var(--color-sinapse-fundo);
+  color: var(--color-sinapse-poeira);
+  border-color: var(--color-sinapse-linha);
+  cursor: default;
+}
+
 .sinapse-rede-palco {
   position: relative;
 }
@@ -224,8 +231,10 @@
   cursor: crosshair;
 }
 
-/* Faixa de telemetria viva dentro da moldura da rede (role="status", contraste > 10:1 no fundo-baixo). */
+/* Frase do estado da rede. A mais comprida ocupa duas linhas na tela estreita: o lugar delas já fica guardado (X11). */
 .sinapse-rede-telemetria {
+  box-sizing: content-box;
+  min-height: 2.8em;
   margin-top: 8px;
   padding: 8px 10px 4px;
   border-top: 1px solid var(--color-sinapse-linha);
@@ -237,6 +246,12 @@
 
 .sinapse-rede-telemetria[data-editado="true"] {
   color: var(--color-sinapse-dourado);
+}
+
+@media (min-width: 640px) {
+  .sinapse-rede-telemetria {
+    min-height: 1.4em;
+  }
 }
 
 @media (min-width: 768px) {
@@ -251,60 +266,176 @@
   }
 }
 
-/* O Dendê Operador 32-bit (`76x46` lógico 1:1): caminha pela pista superior até o conector da câmara
-   (--leitor-x, --leitor-y), carrega, dispara arco elétrico nos 3 pinos e volta ao repouso.
-   A transição só liga andando/voltando para redimensionamentos não deslizarem o mascote parado. */
+/* O azul e o elevador dele: a obra diz onde ficam o canvas e o botão. */
 .sinapse-operador {
   position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 1;
-  width: 76px;
-  height: 46px;
-  --x: 0;
-  transform: translate(
-    calc(var(--leitor-inicio, 12px) + var(--x) * (var(--leitor-x, 56px) - var(--leitor-inicio, 12px))),
-    var(--leitor-y, 70px)
-  );
-  transition: none;
+  inset: 0;
+  z-index: 3;
   pointer-events: none;
 }
 
-.sinapse-operador[data-estado="andando"] {
-  transition: transform 1600ms steps(20, end);
+/* A conta do último bit, à direita do resumo. Largura e lugar não mudam com o que ela mostra (X11). */
+.sinapse-conta {
+  --bit: 15px;
+  position: absolute;
+  z-index: 1;
+  top: 34px;
+  left: calc(var(--resumo-x, 0px) + 14px);
+  display: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sinapse-poeira);
+  pointer-events: none;
 }
 
-.sinapse-operador[data-estado="voltando"] {
-  transition: transform 1400ms steps(20, end);
+.sinapse-conta[data-vazia="true"] {
+  visibility: hidden;
 }
 
-@media (min-width: 768px) {
-  .sinapse-operador[data-estado="andando"] {
-    transition: transform 1600ms steps(22, end);
-  }
-
-  .sinapse-operador[data-estado="voltando"] {
-    transition: transform 1400ms steps(22, end);
-  }
+.sinapse-conta-titulo::before,
+.sinapse-conta-endereco::before,
+.sinapse-conta-linha b::before {
+  content: attr(data-texto);
 }
 
-.sinapse-operador[data-estado="andando"][data-rapido="true"],
-.sinapse-operador[data-estado="voltando"][data-rapido="true"] {
-  transition-duration: 650ms;
-  transition-timing-function: steps(10, end);
-}
-
-.sinapse-operador[data-estado="andando"],
-.sinapse-operador[data-estado="carregando"],
-.sinapse-operador[data-estado="disparando"] {
-  --x: 1;
-}
-
-.sinapse-operador-canvas {
+.sinapse-conta-titulo {
   display: block;
-  width: 76px;
-  height: 46px;
-  image-rendering: pixelated;
+  color: var(--color-sinapse-azul);
+}
+
+.sinapse-conta-caixa {
+  margin-top: 6px;
+  padding: 6px 7px;
+  background: var(--color-sinapse-fundo-baixo);
+  border: 1px solid var(--color-sinapse-linha);
+}
+
+.sinapse-conta-endereco {
+  display: flex;
+  min-height: 1em;
+  justify-content: space-between;
+  gap: 18px;
+  font-weight: 700;
+  color: var(--color-sinapse-dourado);
+}
+
+.sinapse-conta-linha {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.sinapse-conta-linha b {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sinapse-conta-linha b::after {
+  margin-left: 6px;
+  content: attr(data-rotulo);
+  font-weight: 500;
+  color: var(--color-sinapse-poeira);
+}
+
+.sinapse-conta-bits {
+  display: none;
+}
+
+.sinapse-conta-linha[data-campo="antes"] {
+  --tom: var(--color-sinapse-texto-suave);
+}
+
+.sinapse-conta-linha[data-campo="mascara"] {
+  --tom: var(--color-sinapse-dourado);
+}
+
+.sinapse-conta-linha[data-campo="depois"] {
+  --tom: var(--color-sinapse-azul);
+}
+
+.sinapse-conta-linha b {
+  color: var(--tom);
+}
+
+@media (min-width: 480px) {
+  .sinapse-conta {
+    display: block;
+  }
+
+  .sinapse-conta-faixa {
+    display: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .sinapse-conta {
+    top: 30px;
+    left: min(calc(var(--resumo-x, 0px) + 72px), calc(100% - 268px));
+    width: 252px;
+    font-size: 13px;
+  }
+
+  .sinapse-conta-titulo {
+    font-size: 12px;
+  }
+
+  .sinapse-conta-caixa {
+    padding: 8px 12px 10px;
+  }
+
+  .sinapse-conta-endereco::after {
+    content: attr(data-lugar);
+    font-weight: 500;
+    color: var(--color-sinapse-poeira);
+  }
+
+  .sinapse-conta-bits {
+    display: flex;
+    gap: 2px;
+    margin-right: 10px;
+  }
+
+  .sinapse-conta-bits i {
+    width: var(--bit);
+    height: var(--bit);
+    font-size: 12px;
+    font-style: normal;
+    line-height: var(--bit);
+    text-align: center;
+    color: var(--color-sinapse-poeira);
+    background: color-mix(in srgb, var(--color-sinapse-fundo-alto) 55%, transparent);
+  }
+
+  .sinapse-conta-bits i:nth-child(4) {
+    margin-right: 6px;
+  }
+
+  .sinapse-conta-bits i::before {
+    content: attr(data-bit);
+  }
+
+  .sinapse-conta-bits i[data-bit="1"] {
+    color: var(--color-sinapse-fundo-baixo);
+    background: var(--tom);
+  }
+}
+
+/* No celular não cabe um painel ao lado do resumo: a conta vai numa linha, com o lugar reservado (X11). */
+.sinapse-conta-faixa {
+  box-sizing: content-box;
+  min-height: 1.4em;
+  padding: 0 10px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sinapse-azul);
+}
+
+.sinapse-conta-resumo::before {
+  content: attr(data-texto);
 }
 
 /* Canvas 32-bit de Escada de Jacó em 2x inteiros exatos dentro de caixa `overflow: hidden` (Zero Mixels). */
@@ -725,8 +856,4 @@
 
 .sinapse-frase-palavra:nth-child(4n + 4) {
   color: var(--color-sinapse-pessego);
-}
-
-.sinapse-invol[data-motion="reduzido"] .sinapse-operador {
-  transition: none;
 }

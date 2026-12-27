@@ -32,8 +32,12 @@ export type Obra = {
   readonly encerrar?: () => void
 }
 
-/** `acordar` desenha já, sem esperar o próximo passo do relógio. */
-export type ControleDaObra = { readonly acordar: () => void }
+export type ControleDaObra = {
+  /** Desenha já, sem esperar o próximo passo do relógio. */
+  readonly acordar: () => void
+  /** A peça dela mudou de lugar sem a seção mudar de tamanho. */
+  readonly medir: () => void
+}
 
 /** Mantém uma obra desenhada enquanto ela está na tela. A página só é medida quando a seção muda de tamanho. */
 function montarObra(canvas: HTMLCanvasElement, obra: Obra, movimento: boolean) {
@@ -108,6 +112,7 @@ function montarObra(canvas: HTMLCanvasElement, obra: Obra, movimento: boolean) {
 
   return {
     acordar,
+    medir,
     parar() {
       montada = false
       sairDaLista()
@@ -126,16 +131,22 @@ function montarObra(canvas: HTMLCanvasElement, obra: Obra, movimento: boolean) {
 export function ObraDende({
   montar,
   movimento,
+  className = '',
   ref,
 }: {
   readonly montar: () => Obra | null
   readonly movimento: boolean
+  readonly className?: string
   readonly ref?: Ref<ControleDaObra>
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const controle = useRef<ControleDaObra | null>(null)
 
-  useImperativeHandle(ref, () => ({ acordar: () => controle.current?.acordar() }), [])
+  useImperativeHandle(
+    ref,
+    () => ({ acordar: () => controle.current?.acordar(), medir: () => controle.current?.medir() }),
+    [],
+  )
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -152,7 +163,7 @@ export function ObraDende({
   return (
     <canvas
       ref={canvasRef}
-      className="sinapse-mascote sinapse-obra"
+      className={`sinapse-mascote sinapse-obra ${className}`}
       width={1}
       height={1}
       data-mascote=""

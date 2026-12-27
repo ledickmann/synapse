@@ -289,7 +289,7 @@ test.describe('X12 play', () => {
     await expect(page.locator('.sinapse-rede-telemetria'), 'desligar devolve o começo').toHaveText(
       'Toque num serviço: a rede tenta reconhecer o desenho dele.',
     )
-    await expect(page.locator('.sinapse-rede-restaurar')).toHaveCount(0)
+    await expect(page.locator('.sinapse-rede-restaurar')).toHaveAttribute('aria-disabled', 'true')
   })
 
   test('X12: ligar de novo não repete o que a pessoa fez antes', async ({ page }) => {

@@ -2,13 +2,7 @@
 // Uso: pnpm build && pnpm verificar:testes tests/rede.spec.ts
 import { expect, test } from '@playwright/test'
 import { curvaSensorPoolingX, pinoPoolingX, posicoesEstagiosTopo } from '../componentes/rede/base.ts'
-import {
-  blocoDoPixel,
-  calcularGeometria,
-  calcularPistaOperador,
-  celulaDoSensor,
-  hitTestRede,
-} from '../componentes/rede/geometria.ts'
+import { blocoDoPixel, calcularGeometria, celulaDoSensor, hitTestRede } from '../componentes/rede/geometria.ts'
 import {
   aplicarRuido,
   determinante3x3,
@@ -33,6 +27,7 @@ import {
   subcurvaBezierVertical,
 } from '../componentes/rede/sinapses.ts'
 import { fraseEstadoRede } from '../lib/texto.ts'
+import { alturaNaLinha, calcularPostoDende } from '../componentes/rede/posto.ts'
 
 test.describe('X6 modelo da rede neural de Serviços', () => {
   test('X6: cada ícone vence na própria saída com ≥ 0,8 (limpo e com 2 pixels trocados em 50 sementes), H sem linha nula e det(H·Hᵀ) acima do piso', () => {
@@ -223,9 +218,20 @@ test.describe('Geometria e sinapses puras da rede neural', () => {
           `folga da micro-etiqueta da camada de entrada abaixo das pistas PCB em ${w}x${h}`,
         ).toBeGreaterThanOrEqual(24)
       }
-      const pista = calcularPistaOperador(g)
-      expect(pista.inicioX, `doca do operador dentro do trilho lateral em ${w}x${h}`).toBeGreaterThanOrEqual(14)
-      expect(pista.destinoX, `destino >= inicio do operador em ${w}x${h}`).toBeGreaterThanOrEqual(pista.inicioX)
+      const k = g.celular ? 1 : 2
+      const posto = calcularPostoDende(g, k)
+      expect(Number.isInteger(posto.grade.passo), `bloco do tamanho de um quadradinho em ${w}x${h}`).toBe(true)
+      expect(posto.tela.x, `mastro dentro do painel em ${w}x${h}`).toBeGreaterThanOrEqual(0)
+      expect(posto.tela.x + posto.grade.x * k, 'a grade dele cai em cima da de verdade').toBe(g.sensor.x)
+      expect(posto.tela.y + posto.grade.y * k).toBe(g.sensor.y)
+      for (let linha = 0; linha < 12; linha++) {
+        const alto = posto.tela.y + alturaNaLinha(posto, linha) * k
+        expect(alto, `linha ${linha}: abaixo da barra do painel em ${w}x${h}`).toBeGreaterThanOrEqual(g.barraTopoH)
+        expect(alto + 32 * k, 'a plataforma para antes dos fios').toBeLessThan(g.pistasPoolingY[0] + 6 * k)
+      }
+      expect(posto.tela.x + posto.plataformaAteX * k, 'e antes da moldura').toBeLessThanOrEqual(g.sensor.x - 6)
+      expect(Math.min(posto.botao.w, posto.botao.h)).toBeGreaterThanOrEqual(44)
+      expect(posto.botao.x + posto.botao.w, 'o botão dele não cobre o quadriculado').toBeLessThanOrEqual(g.sensor.x)
       for (const m of g.modulosSaida) {
         expect(m.x, `x >= 0 em ${w}x${h}`).toBeGreaterThanOrEqual(0)
         expect(m.x + m.w, `x+w <= largura em ${w}x${h}`).toBeLessThanOrEqual(g.largura)

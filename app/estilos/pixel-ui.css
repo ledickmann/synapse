@@ -441,7 +441,7 @@
   box-shadow: 0 0 0 1px var(--color-sinapse-estrela);
 }
 
-/* ---------- E-05=A: Chuvisco no sensor 12x12 e encaixe em slot PCB de "Restaurar" ---------- */
+/* ---------- E-05=A: Chuvisco no sensor 12x12 ---------- */
 
 .sinapse-rede-chuvisco {
   position: absolute;
@@ -463,10 +463,6 @@
   animation: sinapse-chuvisco-cair 420ms steps(5, end) forwards;
 }
 
-.sinapse-rede-restaurar {
-  animation: sinapse-restaurar-slot 260ms steps(4, end) both;
-}
-
 @keyframes sinapse-chuvisco-cair {
   0% {
     opacity: 0.9;
@@ -485,24 +481,6 @@
     background-position:
       8px 24px,
       4px 28px;
-  }
-}
-
-@keyframes sinapse-restaurar-slot {
-  0% {
-    opacity: 0.4;
-    transform: translateY(-6px);
-    border-color: var(--color-sinapse-estrela);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(1px);
-    border-color: var(--color-sinapse-estrela);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    border-color: var(--color-sinapse-azul);
   }
 }
 

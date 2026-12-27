@@ -2573,16 +2573,16 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
     const boxLista = await page.locator('#servicos .sinapse-servicos-lista').boundingBox()
     expect(boxRede && boxLista && boxRede.y < boxLista.y, 'rede neural acima dos 3 cartões de serviço').toBe(true)
 
-    // Dendê Operador 32-bit (canvas 76x46 com data-mascote) e trilhos de Escada de Jacó montados.
+    // O azul da rede e os trilhos da Escada de Jacó montados.
     const operadorCanvas = page.locator('.sinapse-operador-canvas')
     await expect(operadorCanvas).toHaveAttribute('data-mascote', '')
     await expect(page.locator('.sinapse-trilhos-jaco')).toBeVisible()
 
-    // Telemetria começa no texto padrão e botão Restaurar começa oculto.
+    // Telemetria começa no texto padrão, e Restaurar, apagado: não há o que restaurar.
     const telemetria = page.locator('.sinapse-rede-telemetria')
     const restaurar = page.locator('.sinapse-rede-restaurar')
     await expect(telemetria).toHaveText(REDE_TELEMETRIA_PADRAO)
-    await expect(restaurar).toHaveCount(0)
+    await expect(restaurar).toHaveAttribute('aria-disabled', 'true')
 
     // Arrasto contínuo sobre a sobreposição .sinapse-sensor-toque pinta múltiplas células 12×12.
     const sensor = page.locator('.sinapse-sensor-toque')
@@ -2599,11 +2599,11 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
 
     await expect(telemetria).toHaveAttribute('data-editado', 'true')
     await expect(telemetria).toContainText(/pixel(s)? alterado(s)?/i)
-    await expect(restaurar).toBeVisible()
+    await expect(restaurar).toHaveAttribute('aria-disabled', 'false')
 
-    // Clique em Restaurar limpa o ruído, atualiza a telemetria e oculta o botão Restaurar.
+    // Clique em Restaurar limpa o ruído, atualiza a telemetria e apaga o botão.
     await restaurar.click()
-    await expect(restaurar).toHaveCount(0)
+    await expect(restaurar).toHaveAttribute('aria-disabled', 'true')
     await expect(telemetria).toHaveAttribute('data-editado', 'false')
     await expect(telemetria).toContainText('Desenho restaurado')
 

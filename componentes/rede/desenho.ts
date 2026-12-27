@@ -80,6 +80,13 @@ export type EstadoQuadroRede = {
   readonly cache: CachePassada
   readonly xParcial: readonly number[]
   readonly valoresExibidos: readonly [number, number, number]
+  /** O quadriculado à mostra, que pode estar à frente ou atrás da conta: a peça só acende quando encaixa. */
+  readonly desenho: {
+    readonly grade: readonly string[]
+    readonly trocados: ReadonlySet<number>
+    /** Gravados na memória, à espera do azul: levam só o contorno. */
+    readonly esperando: ReadonlySet<number>
+  }
   readonly emFila: Servico | null
   readonly neuronioFoco: { readonly k: 0 | 1 | 2; readonly i: number } | null
   readonly alvoHover: AlvoToqueRede | null
@@ -152,20 +159,19 @@ function tracarTrilhaPoolingEntrada(ctx: CanvasRenderingContext2D, geo: Geometri
 }
 
 function desenharSensorEPoolingVivos(ctx: CanvasRenderingContext2D, st: EstadoQuadroRede) {
-  const { geo, paleta, faseVarredura, resultado, cache, xParcial, emFila, alvoHover } = st
+  const { geo, paleta, faseVarredura, desenho, xParcial, alvoHover } = st
   const { sensor, pooling, pistasPoolingY, posicoes } = geo
   const linhasLidas = Math.min(GRADE, Math.ceil(faseVarredura * GRADE))
   const varrendo = faseVarredura > 0 && faseVarredura < 1
-  const aguardandoOperador = emFila !== null && faseVarredura === 0
   const linhaVarredura = varrendo ? Math.min(GRADE - 1, Math.floor(faseVarredura * GRADE)) : -1
 
   // Pixels 12×12 do sensor óptico com brilho especular 2×2 nos acesos.
   for (let l = 0; l < GRADE; l++) {
-    const linhaStr = resultado.grade[l] ?? ''
-    const lida = aguardandoOperador || l < linhasLidas
+    const linhaStr = desenho.grade[l] ?? ''
+    const lida = l < linhasLidas
     for (let c = 0; c < GRADE; c++) {
       const aceso = linhaStr[c] === '#'
-      const trocado = cache.trocadosMask.has(l * GRADE + c)
+      const trocado = desenho.trocados.has(l * GRADE + c)
       const px = sensor.x + c * sensor.passo
       const py = sensor.y + l * sensor.passo
       if (trocado) {
@@ -179,6 +185,11 @@ function desenharSensorEPoolingVivos(ctx: CanvasRenderingContext2D, st: EstadoQu
       if (aceso) {
         ctx.fillStyle = paleta.corEstrelaSuave
         ctx.fillRect(px + 1, py + 1, 2, 2)
+      }
+      if (desenho.esperando.has(l * GRADE + c)) {
+        ctx.strokeStyle = paleta.dourado
+        ctx.lineWidth = 1
+        ctx.strokeRect(px - 0.5, py - 0.5, sensor.cel + 1, sensor.cel + 1)
       }
     }
   }
@@ -961,7 +972,7 @@ function desenharTelemetriaEConector(ctx: CanvasRenderingContext2D, st: EstadoQu
   const meioY = Math.round(barraTopoH / 2)
   const chegou = frente >= 2.85 || faseOnda >= 1
 
-  // Conector de 3 pinos energizado quando o axônio encosta ou a rede está ligada.
+  // Conector de 3 pinos energizado quando a peça encaixa ou a rede está ligada.
   const brilhoConector = Math.max(0, 1 - (agora - pulsoConector) / 550)
   if (brilhoConector > 0 || ligada) {
     const corCon = brilhoConector > 0.3 ? paleta.estrela : paleta.dourado

@@ -154,9 +154,17 @@ export const SERVICOS_PROCESSO_SUBTITULO = 'Quatro etapas, todas direto comigo p
 export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa: a rede neural reconhece cada serviço pelo desenho.'
 export const REDE_BOTAO_RUIDO = 'Bagunçar'
 export const REDE_BOTAO_RESTAURAR = 'Restaurar'
+export const REDE_DENDE_ROTULO = 'Dendê azul, que põe os blocos na rede: toque para ele reagir'
+export const REDE_CONTA = {
+  titulo: 'memória',
+  antes: 'antes',
+  troca: 'troca',
+  gravado: 'gravado',
+  vira: 'vira',
+} as const
 export const REDE_TELEMETRIA_PADRAO = 'Toque num serviço: a rede tenta reconhecer o desenho dele.'
 export const SERVICOS_XRAY_TEXTO =
-  'Rede 16-28-28-3: pintura contínua 12×12, Operador 32-bit com acting e Escada de Jacó dual-buffer'
+  'Rede 16-28-28-3: pintura contínua 12×12, uma agenda só para a rede e o Dendê e Escada de Jacó dual-buffer'
 
 /** Rótulos curtos compartilhados pelas chaves táteis e pelas saídas da rede neural. */
 export const ROTULOS_SERVICOS_CURTOS: Readonly<Record<Servico, string>> = {

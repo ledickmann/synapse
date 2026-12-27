@@ -2,7 +2,7 @@
 import { HERO_DENDE_FALAS } from '@/lib/texto'
 import { lugarNoLayout } from '../../mundo/medidas'
 import { letraEm } from '../../Decodificar'
-import { desenharParado } from '../acoes-vida'
+import { descansarArmado } from '../acoes-vida'
 import { marcarGolpe } from '../agir'
 import { criarLetras } from '../letras'
 import type { Obra } from '../ObraDende'
@@ -51,14 +51,10 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
   }
 
   const descansar = (p: Pincel, agoraMs: number) => {
-    desenharParado(p, movimento ? agoraMs : 0, {
-      ...(movimento ? calcularOlhar(botao) : {}),
+    descansarArmado(p, movimento ? agoraMs : 0, {
+      ...(movimento ? calcularOlhar(botao) : { blink: false }),
       estado: sinais.sobre || sinais.chamando ? 'happy' : 'idle',
-      semBracoD: true,
-      ...(movimento ? {} : { blink: false }),
     })
-    p.ferramenta('marreta', [29, 17], 10)
-    p.braco([29, 17])
   }
 
   /** Um vizinho reagiu: ele olha para lá e acena. */

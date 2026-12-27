@@ -75,12 +75,6 @@ import {
 import { CATALOGO_SPRITES } from '../lib/sprites/extras.ts'
 import { compilarSprite } from '../lib/sprites/compilar.ts'
 import {
-  ALTURA_OPERADOR,
-  desenharAtuacaoOperador,
-  LARGURA_OPERADOR,
-  type EstagioOperador,
-} from '../componentes/rede/atuacao.ts'
-import {
   ALTURA_ESCADA,
   desenharTrilhosEscadaJaco,
   LARGURA_ESCADA,
@@ -420,72 +414,6 @@ test.describe('Barramento e renderização de PixelFX 32-bit (fx.ts e efeitos.ts
   })
 })
 
-test.describe('Dendê Operador 32-bit com acting (componentes/rede/atuacao.ts)', () => {
-  test('renderiza os 5 estágios em 76x46, dispara arco elétrico até o conector e suprime arco em movimento reduzido', () => {
-    expect(LARGURA_OPERADOR).toBe(76)
-    expect(ALTURA_OPERADOR).toBe(46)
-
-    const estagios: readonly EstagioOperador[] = ['parado', 'andando', 'carregando', 'disparando', 'voltando']
-    const quadros: Uint8ClampedArray[] = []
-    for (const estagio of estagios) {
-      const q = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-      const dest = new Uint8ClampedArray(q.col.length)
-      desenharAtuacaoOperador(q, PALETA_TESTE, {
-        estagio,
-        progresso: 0.45,
-        tempoMs: 1200,
-        servico: 'sistema',
-        lookX: 1,
-        lookY: 0,
-        movimento: true,
-      })
-      descarregarQuadro(q, dest)
-      expect(contarPixelsVisiveis(dest), `pixels visíveis no estágio ${estagio}`).toBeGreaterThan(220)
-      quadros.push(dest)
-    }
-
-    // Estágios produzem quadros distintos.
-    expect(quadros[0]).not.toEqual(quadros[2])
-    expect(quadros[2]).not.toEqual(quadros[3])
-    expect(quadros[1]).not.toEqual(quadros[4])
-
-    // Em `disparando`, o arco bifurcado ilumina o conector de 3 pinos em x=51 (y=31, 35, 39).
-    const qDisparo = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    desenharAtuacaoOperador(qDisparo, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: 0.35,
-      tempoMs: 900,
-      servico: 'site',
-      lookX: 1,
-      lookY: 0,
-      movimento: true,
-    })
-    for (const py of [31, 35, 39]) {
-      const idx = (py * qDisparo.w + 51) * 4
-      expect((qDisparo.col[idx + 3] ?? 0) + (qDisparo.lit[idx] ?? 0), `pino (${51}, ${py}) iluminado`).toBeGreaterThan(
-        0,
-      )
-    }
-
-    // Movimento reduzido (X4/G7): suprime arco no conector e trata NaN com segurança.
-    const qRed = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    const destRed = new Uint8ClampedArray(qRed.col.length)
-    desenharAtuacaoOperador(qRed, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: Number.NaN,
-      tempoMs: Number.NaN,
-      servico: 'manutencao',
-      lookX: 0,
-      lookY: 0,
-      movimento: false,
-      quadroDiscreto: 1,
-    })
-    descarregarQuadro(qRed, destRed)
-    expect(contarPixelsVisiveis(destRed), 'Operador visível em movimento reduzido').toBeGreaterThan(220)
-    expect(destRed[(35 * qRed.w + 51) * 4 + 3], 'sem arco no conector em movimento reduzido').toBe(0)
-  })
-})
-
 test.describe('Trilhos 32-bit de Escada de Jacó (componentes/rede/escada.ts)', () => {
   test('desenha 3 pares de trilhos estáticos e soma luz aditiva no arco da saída vencedora', () => {
     expect(LARGURA_ESCADA).toBe(320)
@@ -688,7 +616,7 @@ test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit
     expect(contarPixelsVisiveis(dest)).toBeGreaterThan(60)
   })
 
-  test('curvaAcao, faisca, varredura, dirty-rect de PixelFX, hit-stop congelado do Operador e wave=3 sob flip', () => {
+  test('curvaAcao, faisca, varredura, dirty-rect de PixelFX e wave=3 sob flip', () => {
     expect(curvaAcao(0, { subida: 0.2, pico: 0.3, pausa: 0.4 }).fase).toBe('subida')
     expect(curvaAcao(0.25, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emPico).toBe(true)
     expect(curvaAcao(0.35, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emHitStop).toBe(true)
@@ -753,30 +681,6 @@ test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit
       expect(caixa).not.toBeNull()
       expect(unirCaixasSujas(caixa, null)).toEqual(caixa)
     }
-
-    // Durante o hit-stop (progresso < 90/340), a geometria do arco do Operador permanece congelada mesmo mudando tempoMs.
-    const qA = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    const qB = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    desenharAtuacaoOperador(qA, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: 0.1,
-      tempoMs: 10,
-      servico: 'site',
-      lookX: 1,
-      lookY: 0,
-      movimento: true,
-    })
-    desenharAtuacaoOperador(qB, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: 0.1,
-      tempoMs: 65,
-      servico: 'site',
-      lookX: 1,
-      lookY: 0,
-      movimento: true,
-    })
-    expect(qA.col).toEqual(qB.col)
-    expect(qA.lit).toEqual(qB.lit)
 
     // Dendê wave=3 com flip=true nunca escreve fora de [ox..ox+LARGURA_DENDE_32-1].
     const qFlip = criarQuadro(LARGURA_DENDE_32 + 4, ALTURA_DENDE_32 + 4)
@@ -1037,7 +941,6 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () =
     const seletoresLote2 = [
       '.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta',
       '.sinapse-rede-chuvisco',
-      '.sinapse-rede-restaurar',
       '.sinapse-404-tira',
     ].join(', ')
 
