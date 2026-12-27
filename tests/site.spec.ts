@@ -2733,6 +2733,44 @@ test.describe('Fase 5: Trabalhos com 3 projetos WebP, filtros, Fenda de Prisma 3
     await filtroTodos.click()
     await expect(cartoes).toHaveCount(TRABALHOS_REAIS.length)
   })
+
+  test('Imagens: nas três prévias, a borda da janela e a do celular têm a cor do cartão', async ({ page }) => {
+    await page.goto('/')
+    await esperarEntrada(page)
+    const imagens = await page.locator('article.sinapse-trabalho').evaluateAll((cartoes) =>
+      Promise.all(
+        cartoes.flatMap((cartao) => {
+          const cor = (getComputedStyle(cartao).borderTopColor.match(/\d+/g) ?? []).map(Number)
+          if (cor.length !== 3) throw new Error('cor da borda do cartão ilegível')
+          const arquivos = cartao.querySelector('img')?.srcset.match(/\S+\.webp/g) ?? []
+          return arquivos.map(async (arquivo) => {
+            const imagem = new Image()
+            imagem.src = arquivo
+            await imagem.decode()
+            const { naturalWidth: largura, naturalHeight: altura } = imagem
+            const tela = document.createElement('canvas')
+            tela.width = largura
+            tela.height = altura
+            const ctx = tela.getContext('2d', { willReadFrequently: true })
+            if (!ctx) throw new Error('canvas 2D indisponível')
+            ctx.drawImage(imagem, 0, 0)
+            // Meio da borda esquerda da janela e do celular, na composição de 1200 px.
+            const desvios = [51, 819].flatMap((x) =>
+              [300, 500, 700].flatMap((y) => {
+                const pixel = ctx.getImageData(Math.floor((x * largura) / 1200), Math.floor((y * largura) / 1200), 1, 1)
+                return cor.map((canal, i) => Math.abs(canal - (pixel.data[i] ?? 0)))
+              }),
+            )
+            return { arquivo, tamanho: `${largura}×${altura}`, desvio: Math.max(...desvios) }
+          })
+        }),
+      ),
+    )
+    expect(imagens.map(({ tamanho }) => tamanho)).toEqual(TRABALHOS_REAIS.flatMap(() => ['640×480', '1200×900']))
+    for (const { arquivo, desvio } of imagens) {
+      expect(desvio, `desvio por canal entre a borda de ${arquivo} e a do cartão`).toBeLessThanOrEqual(24)
+    }
+  })
 })
 
 test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP Raio-X (1440)', () => {

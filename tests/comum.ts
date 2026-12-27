@@ -1,4 +1,4 @@
-// Viewports e espera dos critérios, usados pelos testes (tests/site.spec.ts) e pelas capturas (scripts/screenshots.ts).
+// Viewports e espera dos critérios, usados pelos testes e pelos scripts.
 // Não é um arquivo de teste: o Playwright só roda os *.spec.ts.
 import type { Page } from '@playwright/test'
 

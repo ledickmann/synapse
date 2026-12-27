@@ -664,3 +664,12 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 - **O texto alternativo da prévia e a descrição do manifesto usam a frase aprovada para o Google.** Os dois ainda diziam "landing pages e sistemas sob medida".
 - **O visual do Smash Burger já mudou no ar.** A imagem do cartão ficou antiga. As imagens estavam fora desta frente.
 - **Três textos aprovados mudaram depois da revisão, com o aval do Lucas.** O cartão da Mãos de Tesoura perdeu "Serve de exemplo para quem atende com hora marcada." até o agendamento funcionar. "O site e o domínio ficam no meu nome?" virou "O domínio fica no meu nome?", porque a resposta só garante o domínio e os acessos. A formação ganhou "com conclusão prevista para fev/2027", para não parecer concluída.
+
+**Frente extra, imagens dos projetos (2026-12-27)**
+
+- **Na barbearia, a janela mostra os serviços, e não a primeira tela.** Quase preta, a primeira tela sumia no cartão, como a 2.11 previa. No Smash Burger, a janela mostra a lista de hambúrgueres. Nos dois, como na Belezuura, a primeira tela fica no celular.
+- **O gerador só cria o par que ainda não existe.** Para refazer um, trocam-se os dois nomes em `lib/trabalhos.ts` e roda-se `pnpm gerar:trabalhos`. Com um nome só trocado, ele para com erro. Assim, o nome novo que o cache pede não depende de ninguém lembrar.
+- **A moldura virou teste.** "Imagens", em `tests/site.spec.ts`, exige a borda na cor do cartão nas três imagens, nos dois tamanhos.
+- **O G10 não mede o peso destas imagens.** Elas são tardias, e ele não rola a página: deu 390 kB antes e depois. Em 390 px, as três somadas foram de 183 para 210 kB.
+- **Correção de medida.** O celular da imagem da Belezuura tem 703 px de altura, e não 702.
+- **Falta calibrar o Lighthouse local antes da frente 5a.** Ele simula um celular bem mais lento que o do PageSpeed, e em 27/12 reprovou por isso uma página que lá tirou 100 em Desempenho. Nas três últimas medidas da frente 6, o TBT ficou entre 338 e 490 ms, contra o limite de 300; no PageSpeed, foi 0. Aqui, a redução da CPU é fixa em 4 vezes (`scripts/lighthouse.mjs` e §4 da especificação); a do PageSpeed é de 1,2, ajustada à máquina dele (`core/config/lr-mobile-config.js`, no pacote do Lighthouse). A medida local também oscila: minutos antes, a mesma branch deu de 138 a 428 ms.
