@@ -18,10 +18,9 @@ export function Letras({ texto }: { readonly texto: string }) {
   ))
 }
 
-/** Letra mais perto de `x`, ou a do meio, para quem chegou pelo teclado. */
-export function letraEm(palavra: HTMLElement, x: number | null): number {
+/** Letra mais perto de `x`, em pixels da janela. */
+export function letraEm(palavra: HTMLElement, x: number): number {
   const letras = Array.from(palavra.querySelectorAll('[data-letra]'))
-  if (x === null) return Math.floor(letras.length / 2)
   const longe = letras.map((letra) => {
     const { left, right } = letra.getBoundingClientRect()
     return Math.max(left - x, x - right, 0)

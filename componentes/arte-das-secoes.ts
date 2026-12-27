@@ -1,0 +1,10 @@
+// A arte das seções abaixo da primeira tela, num script só.
+export { AcenoDende } from './mascote/AcenoDende'
+export { LeitorDende } from './mascote/LeitorDende'
+export { PerguntasDende } from './mascote/PerguntasDende'
+export { TrabalhosDende } from './mascote/TrabalhosDende'
+export { Memoria } from './Memoria'
+export { Operador } from './Operador'
+export { FendaPrisma } from './pixel/FendaPrisma'
+export { Rede } from './Rede'
+export { TrilhosEscadaJaco } from './rede/TrilhosEscadaJaco'

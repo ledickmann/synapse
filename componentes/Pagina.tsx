@@ -6,6 +6,7 @@ import { prefereMovimentoReduzido } from '@/lib/capacidades'
 import type { AssuntoWhatsApp } from '@/lib/contato'
 import type { Servico } from '@/lib/oferta'
 import { PULAR_CONTEUDO } from '@/lib/texto'
+import { adiantarPrimeiraTela, baixarArte } from './baixar-arte'
 import { Cabecalho } from './Cabecalho'
 import { Contato, Rodape } from './Contato'
 import { Hero } from './Hero'
@@ -13,7 +14,6 @@ import { useLigar } from './ligar'
 import type { Toque } from './mundo/palco'
 import { Perguntas } from './Perguntas'
 import { DitherDivider } from './pixel/DitherDivider'
-import { adiantarPrimeiraTela, baixarEfeitos, baixarMundo } from './primeira-tela'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
 import { comReserva } from './tardio'
@@ -36,12 +36,13 @@ function SemMundo({
 const Mundo = dynamic(
   () =>
     comReserva(
-      baixarMundo().then((m) => m.Mundo),
+      baixarArte().then((m) => m.Mundo),
       SemMundo,
     ),
   { ssr: false },
 )
-const CamadaFx = dynamic(() => comReserva(baixarEfeitos().then((m) => m.CamadaFx)), { ssr: false })
+const Voos = dynamic(() => comReserva(baixarArte().then((m) => m.Voos)), { ssr: false })
+const CamadaFx = dynamic(() => comReserva(baixarArte().then((m) => m.CamadaFx)), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
 export type PedidoServicoExterno = {
@@ -139,7 +140,8 @@ export function Pagina({
     >
       {montada && <Mundo movimento={movimento} sequencia={aberturaSeq} toqueRef={toqueRef} aoAbrir={setAbertura} />}
       {movimento && <CamadaFx ativo={movimento} />}
-      <a href="#conteudo-principal" className="sinapse-pular-conteudo">
+      {montada && <Voos movimento={movimento} aberta={abertura === aberturaSeq} secao={secaoAtiva} />}
+      <a href="#conteudo-principal" className="sinapse-pular-conteudo" data-acao="outro">
         {PULAR_CONTEUDO}
       </a>
       <Cabecalho arte={montada} movimento={movimento} secaoAtiva={secaoAtiva} aoMudarSecao={aoMudarSecao} />
@@ -157,7 +159,7 @@ export function Pagina({
                 setAbertura(null)
                 alternar(secaoAtiva)
               }}
-              aoAproximar={() => adiantarPrimeiraTela(reduzido)}
+              aoAproximar={adiantarPrimeiraTela}
             />
           }
         />

@@ -22,6 +22,7 @@ import {
 } from '@/lib/texto'
 import { SPRITE_JANELA_SAIDA, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
@@ -47,7 +48,7 @@ function LeitorReservado() {
 const LeitorDende = dynamic(
   () =>
     comReserva(
-      import('./mascote/LeitorDende').then((m) => m.LeitorDende),
+      baixarSecoes().then((m) => m.LeitorDende),
       LeitorReservado,
     ),
   { ssr: false, loading: LeitorReservado },
@@ -56,7 +57,7 @@ const LeitorDende = dynamic(
 const Memoria = dynamic(
   () =>
     comReserva(
-      import('./Memoria').then((m) => m.Memoria),
+      baixarSecoes().then((m) => m.Memoria),
       MemoriaReservada,
     ),
   { ssr: false, loading: MemoriaReservada },
@@ -243,6 +244,7 @@ export function Sobre({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="sinapse-sobre-linkedin"
+                data-acao="outro"
                 data-efeito=""
                 data-ativo={linkedin.ativo ? 'true' : 'false'}
                 {...linkedin.props}
@@ -266,6 +268,7 @@ export function Sobre({
               <button
                 type="button"
                 className="sinapse-coordenadas"
+                data-acao="coordenadas"
                 data-efeito=""
                 data-ativo={coord.ativo ? 'true' : 'false'}
                 aria-pressed={decimal}
@@ -308,6 +311,7 @@ export function Sobre({
             <button
               type="button"
               className="sinapse-dip-btn sinapse-chave-tactil"
+              data-acao="bastidores"
               aria-pressed={raioX}
               aria-describedby="sinapse-dip-desc"
               data-efeito=""

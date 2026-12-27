@@ -21,13 +21,12 @@ import {
   type AtalhoPapel,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarArte } from './baixar-arte'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
-import { Decodificar, letraEm, Letras } from './Decodificar'
+import { Decodificar, Letras } from './Decodificar'
 import type { EstadoArte } from './ligar'
-import type { LetraTocada } from './mascote/TopoDende'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { baixarTopo } from './primeira-tela'
 import { comReserva } from './tardio'
 
 function TopoReservado() {
@@ -37,7 +36,7 @@ function TopoReservado() {
 const TopoDende = dynamic(
   () =>
     comReserva(
-      baixarTopo().then((m) => m.TopoDende),
+      baixarArte().then((m) => m.TopoDende),
       TopoReservado,
     ),
   { ssr: false, loading: TopoReservado },
@@ -59,12 +58,10 @@ function PalavraGigante({
   palavra,
   indice,
   movimento,
-  aoTocarLetra,
 }: {
   readonly palavra: string
   readonly indice: number
   readonly movimento: boolean
-  readonly aoTocarLetra: (letra: number) => void
 }) {
   const { ativo, props } = useAtivo()
   const [gatilho, setGatilho] = useState(0)
@@ -97,11 +94,6 @@ function PalavraGigante({
     if (e.currentTarget.matches(':focus-visible')) decodificar()
   }
 
-  // Pelo teclado, o clique vem sem posição.
-  const aoClicar = (e: MouseEvent<HTMLButtonElement>) => {
-    if (movimento) aoTocarLetra(letraEm(e.currentTarget, e.detail === 0 ? null : e.clientX))
-  }
-
   return (
     <button
       ref={btnRef}
@@ -115,7 +107,7 @@ function PalavraGigante({
       onPointerLeave={props.onPointerLeave}
       onFocus={aoFocar}
       onBlur={props.onBlur}
-      onClick={aoClicar}
+      data-acao={`letra:${indice}`}
     >
       <Decodificar texto={palavra} ativo={movimento} atraso={40 + indice * 40} duracao={320} gatilho={gatilho} />
     </button>
@@ -149,6 +141,7 @@ function LinkPapel({
     <a
       href={item.href}
       className="sinapse-papel sinapse-papel-link"
+      data-acao="outro"
       style={{ '--i': indice } as CSSProperties}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -215,7 +208,6 @@ function Marquee({
  */
 export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: PropsHero) {
   const [whatsappAtivo, setWhatsappAtivo] = useState(false)
-  const [tocada, setTocada] = useState<LetraTocada | null>(null)
 
   return (
     <section className="sinapse-hero" id="topo" aria-labelledby="sinapse-h1">
@@ -227,18 +219,13 @@ export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: Pro
                 <Letras texto={palavra} />
               </span>
             ) : (
-              <PalavraGigante
-                palavra={palavra}
-                indice={i}
-                movimento={movimento}
-                aoTocarLetra={(letra) => setTocada((antes) => ({ palavra: i, letra, vez: (antes?.vez ?? 0) + 1 }))}
-              />
+              <PalavraGigante palavra={palavra} indice={i} movimento={movimento} />
             )}
             {i === NOME_GIGANTE.length - 1 && tecla}
           </span>
         ))}
         <Camada arte={arte} reserva={<TopoReservado />}>
-          <TopoDende movimento={movimento} heroAtivo={whatsappAtivo} tocada={tocada} />
+          <TopoDende movimento={movimento} heroAtivo={whatsappAtivo} />
         </Camada>
       </p>
       <Marquee movimento={movimento} aoSelecionarServico={aoSelecionarServico} />

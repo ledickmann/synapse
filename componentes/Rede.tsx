@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Servico } from '@/lib/oferta'
+import { agir } from './mascote/agir'
+import type { TipoAcao } from './mascote/lei'
 import { codificarCamposDaRede } from './memoria/codificar'
 import { enderecoDoPixel } from './memoria/mapa'
 import { esquecerRede, memoriaDaVisita } from './memoria/visita'
@@ -40,7 +42,8 @@ const BREAKPOINT_CARTOES_PX = 900
 
 /** Ação enviada por `Servicos` ao canvas da rede (seleção de serviço, injeção de ruído ou restauração). */
 export type AcaoRede =
-  | { readonly id: number; readonly tipo: 'servico'; readonly servico: Servico }
+  /** `clicado`: veio da chave, e a lei já respondeu ao clique. */
+  | { readonly id: number; readonly tipo: 'servico'; readonly servico: Servico; readonly clicado: boolean }
   | { readonly id: number; readonly tipo: 'ruido' }
   | { readonly id: number; readonly tipo: 'restaurar' }
 
@@ -290,6 +293,26 @@ export function Rede({
       memoriaDaVisita.escrever(codificarCamposDaRede(novo))
     }
 
+    const naJanela = (x: number, y: number) => {
+      const { left, top } = canvas.getBoundingClientRect()
+      return { x: left + x, y: top + y }
+    }
+    const meioDaCelula = (lin: number, col: number) =>
+      geo
+        ? naJanela(
+            geo.sensor.x + ((col + 0.5) * geo.sensor.w) / GRADE,
+            geo.sensor.y + ((lin + 0.5) * geo.sensor.h) / GRADE,
+          )
+        : naJanela(0, 0)
+    const reagir = (tipo: TipoAcao, onde: { x: number; y: number }, origem: 'clique' | 'gesto' | 'site', indice = 0) =>
+      agir({ tipo, indice }, onde, origem)
+    const reagirAoServico = (servico: Servico, origem: 'clique' | 'gesto' | 'site') => {
+      if (geo) reagir('servico', meioDaCelula(GRADE / 2, GRADE / 2), origem, SERVICOS_ORDEM.indexOf(servico))
+    }
+    const anunciarResposta = () => {
+      if (geo) reagir('resposta', meioDaCelula(GRADE / 2, GRADE / 2), 'site')
+    }
+
     const publicarVencedora = (v: Servico) => {
       if (ultimoVencedorPublicado !== v) {
         ultimoVencedorPublicado = v
@@ -343,6 +366,7 @@ export function Rede({
         publicarVencedora(res.vencedora)
         publicarTelemetria(res, origemTelemetria)
         callbacksRef.current.aoPulsoSaida?.(res.vencedora)
+        anunciarResposta()
         callbacksRef.current.aoLendo(null)
         aoTerminar?.()
         return
@@ -392,6 +416,7 @@ export function Rede({
           publicarVencedora(resultado.vencedora)
           publicarTelemetria(resultado, origemTelemetria)
           callbacksRef.current.aoPulsoSaida?.(resultado.vencedora)
+          anunciarResposta()
           callbacksRef.current.aoLendo(null)
           aoTerminar?.()
         }
@@ -417,6 +442,7 @@ export function Rede({
         publicarVencedora(proximo.vencedora)
         publicarTelemetria(proximo, origem)
         callbacksRef.current.aoPulsoSaida?.(proximo.vencedora)
+        anunciarResposta()
         callbacksRef.current.aoLendo(null)
         if (origem === 'usuario') {
           callbacksRef.current.aoPedirOperador(true, servico, () => {})
@@ -448,6 +474,7 @@ export function Rede({
       const proximoServico = SERVICOS_ORDEM[proximoIndiceCiclo]
       if (proximoServico === undefined) return
       cicloEmAndamento = true
+      reagirAoServico(proximoServico, 'site')
       dispararServico(proximoServico, 'ciclo', () => {
         if (!montado) return
         cicloEmAndamento = false
@@ -543,6 +570,8 @@ export function Rede({
         const { endereco, mascara } = enderecoDoPixel(lin, col)
         memoriaDaVisita.trocarBit(endereco, mascara)
       }
+      if (imediato) reagir('arrastar', meioDaCelula(lin, col), 'gesto')
+      else reagir(valor === '#' ? 'acender' : 'apagar', meioDaCelula(lin, col), 'clique')
       const trocados = calcularTrocados(gradeEditada, servicoAtual)
       const recalculado = passadaGrade(gradeEditada, trocados)
 
@@ -576,6 +605,7 @@ export function Rede({
       executarAcao(a: AcaoRede) {
         garantirPronto()
         if (a.tipo === 'servico') {
+          if (!a.clicado) reagirAoServico(a.servico, 'gesto')
           dispararServico(a.servico, 'usuario')
           return
         }
@@ -597,6 +627,7 @@ export function Rede({
         if (geo === null) return
         const alvo = hitTestRede(geo, x, y)
         if (alvo === null) {
+          reagir('ponto', naJanela(x, y), 'clique')
           if (neuronioFoco !== null) {
             neuronioFoco = null
             desenhar(performance.now())
@@ -604,6 +635,7 @@ export function Rede({
           return
         }
         if (alvo.tipo === 'saida') {
+          reagirAoServico(alvo.servico, 'clique')
           dispararServico(alvo.servico, 'usuario')
           return
         }
@@ -614,6 +646,7 @@ export function Rede({
           aplicarEdicaoPixel(alvo.lin, alvo.col, valor, false)
           return
         }
+        reagir('neuronio', naJanela(x, y), 'clique')
         neuronioFoco = neuronioFoco?.k === alvo.k && neuronioFoco?.i === alvo.i ? null : { k: alvo.k, i: alvo.i }
         desenhar(performance.now())
       },
@@ -806,6 +839,7 @@ export function Rede({
       <canvas
         ref={canvasRef}
         className="sinapse-rede"
+        data-acao="rede"
         aria-hidden="true"
         onPointerDown={aoPressionar}
         onPointerUp={aoSoltar}
@@ -818,6 +852,7 @@ export function Rede({
       <div
         ref={sensorRef}
         className="sinapse-sensor-toque"
+        data-acao="rede"
         aria-hidden="true"
         onPointerDown={aoPressionarSensor}
         onPointerMove={aoMoverSensor}

@@ -397,6 +397,7 @@ export function PasseioDende({ movimento, secaoAtiva, estadoFioRef }: PropsPasse
         ref={botaoRef}
         type="button"
         className="sinapse-passeio-btn"
+        data-acao="dende:passeio"
         aria-label={CABECALHO_DENDE_ROTULO}
         data-efeito=""
         data-ativo={ativo ? 'true' : 'false'}

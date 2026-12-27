@@ -24,6 +24,7 @@ import {
   fraseEstadoRede,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
 import type { PedidoOperador } from './Operador'
@@ -48,6 +49,24 @@ function RedeReservada() {
       </div>
     </div>
   )
+}
+
+/** Sem o script da rede, a chave ainda leva ao serviço escolhido, e nada fica preso em "lendo" (X9). */
+function RedeAusente({
+  acao,
+  aoVencer,
+  aoLendo,
+}: {
+  readonly acao: AcaoRede | null
+  readonly aoVencer: (servico: Servico) => void
+  readonly aoLendo: (servico: Servico | null) => void
+}) {
+  useEffect(() => {
+    if (!acao) return
+    if (acao.tipo === 'servico') aoVencer(acao.servico)
+    aoLendo(null)
+  }, [acao, aoVencer, aoLendo])
+  return <RedeReservada />
 }
 
 function OperadorReservado() {
@@ -85,15 +104,15 @@ function TrilhosReservados() {
 const Rede = dynamic(
   () =>
     comReserva(
-      import('./Rede').then((m) => m.Rede),
-      RedeReservada,
+      baixarSecoes().then((m) => m.Rede),
+      RedeAusente,
     ),
   { ssr: false, loading: RedeReservada },
 )
 const Operador = dynamic(
   () =>
     comReserva(
-      import('./Operador').then((m) => m.Operador),
+      baixarSecoes().then((m) => m.Operador),
       OperadorAusente,
     ),
   { ssr: false, loading: OperadorReservado },
@@ -101,7 +120,7 @@ const Operador = dynamic(
 const TrilhosEscadaJaco = dynamic(
   () =>
     comReserva(
-      import('./rede/TrilhosEscadaJaco').then((m) => m.TrilhosEscadaJaco),
+      baixarSecoes().then((m) => m.TrilhosEscadaJaco),
       TrilhosReservados,
     ),
   { ssr: false, loading: TrilhosReservados },
@@ -144,6 +163,7 @@ function ChaveServico({
     <button
       type="button"
       className="sinapse-rede-chave sinapse-chave-tactil"
+      data-acao={`servico:${id}`}
       data-servico={id}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -176,6 +196,7 @@ function BotaoRuido({ aoClicar }: { aoClicar: () => void }) {
     <button
       type="button"
       className="sinapse-rede-acao sinapse-chave-tactil"
+      data-acao="baguncar"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
@@ -199,6 +220,7 @@ function BotaoRestaurar({ aoClicar }: { aoClicar: () => void }) {
     <button
       type="button"
       className="sinapse-rede-restaurar sinapse-chave-tactil"
+      data-acao="restaurar"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
@@ -259,6 +281,7 @@ function CartaoServico({
       <a
         href="#contato"
         className="sinapse-servico"
+        data-acao={`assunto:${id}`}
         data-servico={id}
         data-vencedora={vencedora ? 'true' : 'false'}
         data-efeito=""
@@ -282,6 +305,7 @@ function CartaoServico({
       <details className="sinapse-servico-pratica" onToggle={aoAlternarPratica}>
         <summary
           className="sinapse-servico-pratica-resumo"
+          data-acao="pratica"
           data-efeito=""
           data-ativo={praticaAtiva ? 'true' : 'false'}
           {...praticaProps}
@@ -357,9 +381,9 @@ export function Servicos({
     }
   }
 
-  const dispararServico = useCallback((servico: Servico) => {
+  const dispararServico = useCallback((servico: Servico, clicado = false) => {
     setLendo(servico)
-    setAcao({ id: ++seqAcao.current, tipo: 'servico', servico })
+    setAcao({ id: ++seqAcao.current, tipo: 'servico', servico, clicado })
   }, [])
 
   useEffect(() => {
@@ -407,7 +431,7 @@ export function Servicos({
   }, [movimento])
 
   const escolherServico = (servico: Servico) => {
-    dispararServico(servico)
+    dispararServico(servico, true)
     aoLigar()
   }
 

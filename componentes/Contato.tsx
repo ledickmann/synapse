@@ -24,6 +24,7 @@ import {
   RODAPE_TOPO,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
@@ -44,7 +45,7 @@ function AcenoReservado() {
 const AcenoDende = dynamic(
   () =>
     comReserva(
-      import('./mascote/AcenoDende').then((m) => m.AcenoDende),
+      baixarSecoes().then((m) => m.AcenoDende),
       AcenoReservado,
     ),
   { ssr: false, loading: AcenoReservado },
@@ -54,7 +55,14 @@ function LinkRodape({ href, rotulo }: { readonly href: string; readonly rotulo: 
   const { ativo, props } = useAtivo()
   const ehTopo = href === '#topo'
   return (
-    <a href={href} className="sinapse-rodape-link" data-efeito="" data-ativo={ativo ? 'true' : 'false'} {...props}>
+    <a
+      href={href}
+      className="sinapse-rodape-link"
+      data-acao={`secao:${href.slice(1)}`}
+      data-efeito=""
+      data-ativo={ativo ? 'true' : 'false'}
+      {...props}
+    >
       <PixelSpriteAnimado
         sprite={ehTopo ? SPRITE_FAISCA_TOPO : SPRITE_MINI_NEURONIO}
         escala={2}
@@ -73,6 +81,7 @@ function BotaoReverAbertura({ aoClicar }: { readonly aoClicar: () => void }) {
     <button
       type="button"
       className="sinapse-rodape-link sinapse-rodape-botao"
+      data-acao="outro"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
@@ -122,6 +131,7 @@ function ChipMontador({
       className="sinapse-montador-chip sinapse-chave-tactil"
       data-grupo={grupo}
       data-valor={valor}
+      data-acao={`${grupo}:${valor}`}
       aria-pressed={selecionado}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}

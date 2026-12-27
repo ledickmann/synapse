@@ -3,21 +3,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { celulasDoByte, FONTE_GRANDE, FONTE_PEQUENA } from '../componentes/memoria/digitos.ts'
 import { codificarI32, codificarRede } from '../componentes/memoria/codificar.ts'
 import { focoDaEscrita } from '../componentes/memoria/foco.ts'
-import {
-  BASE,
-  BYTES_DA_JANELA,
-  campoDe,
-  decodificar,
-  emHex,
-  enderecoDoPixel,
-  MAPA,
-  TAMANHO,
-} from '../componentes/memoria/mapa.ts'
+import { BASE, campoDe, decodificar, emHex, enderecoDoPixel, MAPA, TAMANHO } from '../componentes/memoria/mapa.ts'
 import { criarMemoria, type Memoria } from '../componentes/memoria/memoria.ts'
 import { criarPlaca, legendaDo } from '../componentes/memoria/placa.ts'
 import { GRADE, passada, passadaGrade } from '../componentes/rede/modelo.ts'
 import { prepararCachePassada } from '../componentes/rede/sinapses.ts'
 import { CELULAR, esperarEntrada, ligar } from './comum.ts'
+import { lerPlaca } from './placa.ts'
 
 const NASCIMENTO = `
 44 4C 4B 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -265,71 +257,6 @@ test('X13: o visor tem números de 14 px no computador e de 10 px no celular, ca
     expect(medida?.sobra, `rolagem horizontal em ${width} px`).toBeLessThanOrEqual(0)
   }
 })
-
-/** Um byte como os números do visor, em células a partir do canto do que está aceso. */
-function encostar(celulas: readonly (readonly [number, number])[]): string {
-  const [x0, y0] = [Math.min(...celulas.map(([x]) => x)), Math.min(...celulas.map(([, y]) => y))]
-  return celulas
-    .map(([x, y]) => `${x - x0},${y - y0}`)
-    .sort()
-    .join(' ')
-}
-
-/** O que o visor desenha em cima de cada chip: os 8 da primeira linha e os 8 da segunda. */
-async function lerVisor(page: Page): Promise<readonly string[]> {
-  const pares = await page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-ram-visor canvas')
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return []
-    const { left, width } = canvas.getBoundingClientRect()
-    const lado = width / canvas.width
-    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    const centros = Array.from(document.querySelectorAll('.sinapse-ram-chip'), (el) => {
-      const caixa = el.getBoundingClientRect()
-      return ((caixa.left + caixa.right) / 2 - left) / lado
-    })
-    const meioVao = ((centros[1] ?? 0) - (centros[0] ?? 0)) / 2
-    const meiaAltura = Math.floor(canvas.height / 2)
-    return [0, 1].flatMap((linha) =>
-      centros.map((centro) => {
-        const celulas: [number, number][] = []
-        for (let y = linha * meiaAltura; y < (linha + 1) * meiaAltura; y++) {
-          for (let x = Math.max(0, Math.ceil(centro - meioVao)); x < Math.min(canvas.width, centro + meioVao); x++) {
-            if ((data[(y * canvas.width + x) * 4 + 2] ?? 0) > 170) celulas.push([x, y])
-          }
-        }
-        return celulas
-      }),
-    )
-  })
-  return pares.map(encostar)
-}
-
-/** Os 64 bytes que a placa mostra, janela por janela. Em cada uma, o visor tem de dizer o mesmo que os chips. */
-async function lerPlaca(page: Page): Promise<readonly number[]> {
-  const fonte = (page.viewportSize()?.width ?? 0) < 768 ? FONTE_PEQUENA : FONTE_GRANDE
-  const chip = page.locator('.sinapse-ram-chip').first()
-  const bytes = new Array<number>(TAMANHO).fill(-1)
-  while (bytes.includes(-1)) {
-    await chip.click()
-    const inicio = Number(await page.locator('.sinapse-ram-endereco').getAttribute('data-endereco')) - BASE
-    if (inicio % BYTES_DA_JANELA !== 0) continue
-    const chips = await page
-      .locator('.sinapse-ram-chip')
-      .evaluateAll((els) =>
-        els.map((el) => Array.from(el.querySelectorAll('i'), (i) => i.getAttribute('data-bit')).join('')),
-      )
-    chips.forEach((celulas, i) => {
-      bytes[inicio + i] = Number.parseInt(celulas.slice(0, 8), 2)
-      bytes[inicio + i + 8] = Number.parseInt(celulas.slice(8), 2)
-    })
-    const janela = bytes.slice(inicio, inicio + BYTES_DA_JANELA)
-    expect(await lerVisor(page), `números do visor a partir de 0x${emHex(BASE + inicio, 4)}`).toEqual(
-      janela.map((byte) => encostar(celulasDoByte(fonte, byte))),
-    )
-  }
-  return bytes
-}
 
 const daRede = (bytes: readonly number[]) =>
   bytes.slice(MAPA.desenho[0] - BASE, MAPA.trocados[0] + MAPA.trocados[1] - BASE)

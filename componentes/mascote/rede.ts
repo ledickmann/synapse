@@ -1,11 +1,22 @@
-// Barramento leve pub/sub entre instâncias visíveis do mascote Dendê (D-01).
-// Quando um Dendê reage, o próximo mascote visível na tela recebe direção e cor do sinal
-// sem criar timers nem loops rAF extras — a reação entra no tique já existente do receptor.
+// Os Dendês que estão na tela, e o sinal que um manda ao vizinho quando reage. Não cria relógio: o eco entra no passo que
+// quem o recebe já tem.
 
 import type { CorTokenFx } from '../pixel/fx'
+import type { Reacao } from './agir'
 
-/** Identificadores canônicos dos 6 Dendês presentes na página. */
-export type IdDende = 'pouso' | 'passeio' | 'trabalhos' | 'leitor' | 'perguntas' | 'aceno'
+/** Os Dendês da página, por lugar: topo, menu, rede, Trabalhos, placa, Perguntas, Contato e o que voa ao fundo. */
+export const IDS_DENDE = [
+  'pouso',
+  'passeio',
+  'operador',
+  'trabalhos',
+  'leitor',
+  'perguntas',
+  'aceno',
+  'voador',
+] as const
+
+export type IdDende = (typeof IDS_DENDE)[number]
 
 /** Sinal entregue ao Dendê vizinho visível quando outro mascote reage (D-01). */
 export type EcoRedeDende = {
@@ -24,30 +35,34 @@ export type ReacaoRedeDende = {
   readonly cor: CorTokenFx
 }
 
-type RegistroMascote = {
+/** Meio do corpo na tela, em pixels, e o lado de cada célula do desenho dele. */
+export type LugarDoDende = { readonly x: number; readonly y: number; readonly k: number }
+
+type DendeVisivel = {
   readonly id: IdDende
-  readonly obterPosicao: () => { readonly x: number; readonly y: number } | null
-  readonly aoEco: (eco: EcoRedeDende) => void
+  readonly obterPosicao: () => LugarDoDende | null
+  readonly aoEco?: (eco: EcoRedeDende) => void
+  /** Avisa que é a vez dele. Devolve `true` se ele mesmo desenha tudo, até o golpe; senão, `Voos` desenha o resto. */
+  readonly aoReagir?: (reacao: Reacao) => boolean
 }
 
-const REGISTROS = new Map<IdDende, RegistroMascote>()
+const REGISTROS = new Map<IdDende, DendeVisivel>()
 
-/**
- * Registra um Dendê atualmente visível na viewport para receber sinais da Rede de Dendês (D-01).
- * Devolve a função de limpeza (segura sob React StrictMode).
- */
-export function registrarDendeVisivel(
-  id: IdDende,
-  obterPosicao: () => { readonly x: number; readonly y: number } | null,
-  aoEco: (eco: EcoRedeDende) => void,
-): () => void {
-  const registro: RegistroMascote = { id, obterPosicao, aoEco }
-  REGISTROS.set(id, registro)
+/** Põe na lista um Dendê que entrou na tela. Devolve a função que o tira dela (segura no StrictMode). */
+export function registrarDendeVisivel(dende: DendeVisivel): () => void {
+  REGISTROS.set(dende.id, dende)
   return () => {
-    if (REGISTROS.get(id) === registro) {
-      REGISTROS.delete(id)
-    }
+    if (REGISTROS.get(dende.id) === dende) REGISTROS.delete(dende.id)
   }
+}
+
+/** Os Dendês com o meio do corpo dentro da janela. Mede a página: chamar só quando algo acontece. */
+export function dendesNaTela(): readonly (DendeVisivel & LugarDoDende)[] {
+  return [...REGISTROS.values()].flatMap((dende) => {
+    const lugar = dende.obterPosicao()
+    const dentro = lugar && lugar.x >= 0 && lugar.x <= innerWidth && lugar.y >= 0 && lugar.y <= innerHeight
+    return dentro ? [{ ...dende, ...lugar }] : []
+  })
 }
 
 /**
@@ -57,21 +72,22 @@ export function registrarDendeVisivel(
 export function notificarReacaoDende(reacao: ReacaoRedeDende, agoraMs?: number): IdDende | null {
   if (!Number.isFinite(reacao.x) || !Number.isFinite(reacao.y)) return null
   let escolhido: {
-    readonly registro: RegistroMascote
+    readonly aoEco: (eco: EcoRedeDende) => void
+    readonly id: IdDende
     readonly dist: number
     readonly dx: number
     readonly dy: number
   } | null = null
 
   for (const registro of REGISTROS.values()) {
-    if (registro.id === reacao.origemId) continue
+    if (registro.id === reacao.origemId || !registro.aoEco) continue
     const pos = registro.obterPosicao()
     if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue
     const dx = reacao.x - pos.x
     const dy = reacao.y - pos.y
     const dist = Math.hypot(dx, dy)
     if (escolhido === null || dist < escolhido.dist) {
-      escolhido = { registro, dist, dx, dy }
+      escolhido = { id: registro.id, aoEco: registro.aoEco, dist, dx, dy }
     }
   }
 
@@ -81,14 +97,14 @@ export function notificarReacaoDende(reacao: ReacaoRedeDende, agoraMs?: number):
   const direcaoY: -1 | 0 | 1 = Math.abs(escolhido.dy) < 24 ? 0 : escolhido.dy < 0 ? -1 : 1
   const instanteMs = agoraMs ?? (typeof performance !== 'undefined' ? performance.now() : 0)
 
-  escolhido.registro.aoEco({
+  escolhido.aoEco({
     origemId: reacao.origemId,
     direcaoX,
     direcaoY,
     cor: reacao.cor,
     instanteMs,
   })
-  return escolhido.registro.id
+  return escolhido.id
 }
 
 /** Remove todos os mascotes registrados (útil para isolamento em testes determinísticos). */

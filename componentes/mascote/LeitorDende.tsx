@@ -253,6 +253,7 @@ export function LeitorDende({ movimento, modo, aoAcionar }: PropsLeitorDende) {
       <button
         type="button"
         className="sinapse-ram-mascote-btn"
+        data-acao="dende:leitor"
         aria-label={SOBRE_DENDE_ROTULO}
         data-efeito=""
         data-ativo={ativo ? 'true' : 'false'}

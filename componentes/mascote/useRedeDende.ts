@@ -35,20 +35,21 @@ export function useRedeDende(
     limparRef.current?.()
     limparRef.current = null
     if (!visivelRef.current || !dendeRef.current) return
-    limparRef.current = registrarDendeVisivel(
+    limparRef.current = registrarDendeVisivel({
       id,
-      () => {
+      obterPosicao: () => {
         const el = dendeRef.current
         if (!el) return null
         const r = el.getBoundingClientRect()
         if (r.width <= 0 || r.height <= 0) return null
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        const k = el instanceof HTMLCanvasElement ? Math.max(1, Math.round(r.width / el.width)) : 1
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, k }
       },
-      (eco) => {
+      aoEco: (eco) => {
         if (!movimentoRef.current) return
         ecoRef.current = eco
       },
-    )
+    })
   }, [id])
 
   const aoMudarVisibilidade = useCallback(

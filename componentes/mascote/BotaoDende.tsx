@@ -2,19 +2,20 @@
 
 import { useEffect, type Ref } from 'react'
 import { useAtivo } from '../ativo'
+import type { IdDende } from './rede'
 
-/** Botão transparente sobre um Dendê: é por ele que se toca no mascote e se chega com o Tab. */
+/** Botão transparente sobre um Dendê: é por ele que se toca no mascote e se chega com o Tab. O toque segue a lei (X10). */
 export function BotaoDende({
   ref,
+  id,
   rotulo,
   className,
-  aoTocar,
   aoMudarAtivo,
 }: {
   readonly ref?: Ref<HTMLButtonElement>
+  readonly id: IdDende
   readonly rotulo: string
   readonly className: string
-  readonly aoTocar: () => void
   readonly aoMudarAtivo?: (ativo: boolean) => void
 }) {
   const { ativo, props } = useAtivo()
@@ -29,9 +30,9 @@ export function BotaoDende({
       type="button"
       className={`sinapse-dende-btn ${className}`}
       aria-label={rotulo}
+      data-acao={`dende:${id}`}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
-      onClick={aoTocar}
       {...props}
     />
   )

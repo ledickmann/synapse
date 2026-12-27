@@ -19,6 +19,7 @@ import {
   PERGUNTAS_XRAY_TEXTO,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
@@ -42,7 +43,7 @@ function PerguntasDendeReservado() {
 const PerguntasDende = dynamic(
   () =>
     comReserva(
-      import('./mascote/PerguntasDende').then((m) => m.PerguntasDende),
+      baixarSecoes().then((m) => m.PerguntasDende),
       PerguntasDendeReservado,
     ),
   { ssr: false, loading: PerguntasDendeReservado },
@@ -93,6 +94,7 @@ function BotaoFiltroPergunta({
       type="button"
       className="sinapse-perguntas-filtro sinapse-chave-tactil"
       data-categoria={id}
+      data-acao={`filtro-perguntas:${id}`}
       aria-pressed={selecionado}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -161,7 +163,12 @@ function Pergunta({
       style={{ '--i': indice } as CSSProperties}
       onToggle={aoAlternar}
     >
-      <summary data-efeito="" data-ativo={ativo ? 'true' : 'false'} {...props}>
+      <summary
+        data-acao={`pergunta:${PERGUNTAS.indexOf(item)}`}
+        data-efeito=""
+        data-ativo={ativo ? 'true' : 'false'}
+        {...props}
+      >
         <span className="sinapse-pergunta-mais" aria-hidden="true" />
         {item.pergunta}
       </summary>
@@ -171,6 +178,7 @@ function Pergunta({
           <a
             href="#contato"
             className="sinapse-pergunta-ponte"
+            data-acao="outro"
             data-efeito={aberta ? '' : undefined}
             data-ativo={ponte.ativo ? 'true' : 'false'}
             {...ponte.props}

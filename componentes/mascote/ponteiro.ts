@@ -1,4 +1,4 @@
-// Rastreador singleton leve do ponteiro com contagem de assinantes e cache de caixas para eye-tracking.
+// Rastreador singleton leve do ponteiro e do foco do teclado, com contagem de assinantes e cache de caixas para eye-tracking.
 // Evita chamar `getBoundingClientRect()` dentro de `rAF` (layout thrashing) invalidando o cache apenas
 // em `scroll` ou `resize` passivos (G15, StrictMode-safe).
 
@@ -38,6 +38,16 @@ function aoPonteiro(e: PointerEvent): void {
   temPosicao = true
 }
 
+/** Quem anda com o Tab também é seguido: o olhar vai para o elemento em foco. */
+function aoFocar({ target }: FocusEvent): void {
+  if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return
+  const { left, top, width, height } = target.getBoundingClientRect()
+  posX = left + width / 2
+  posY = top + height / 2
+  ultimaAtividadeMs = performance.now()
+  temPosicao = true
+}
+
 function aoMudarLayout(): void {
   versaoLayout += 1
 }
@@ -54,6 +64,7 @@ export function assinarPonteiro(): () => void {
     if (ultimaAtividadeMs === 0) ultimaAtividadeMs = performance.now()
     window.addEventListener('pointermove', aoPonteiro, { passive: true })
     window.addEventListener('pointerdown', aoPonteiro, { passive: true })
+    window.addEventListener('focusin', aoFocar)
     window.addEventListener('scroll', aoMudarLayout, { passive: true })
     window.addEventListener('resize', aoMudarLayout, { passive: true })
   }
@@ -66,6 +77,7 @@ export function assinarPonteiro(): () => void {
     if (assinantes === 0) {
       window.removeEventListener('pointermove', aoPonteiro)
       window.removeEventListener('pointerdown', aoPonteiro)
+      window.removeEventListener('focusin', aoFocar)
       window.removeEventListener('scroll', aoMudarLayout)
       window.removeEventListener('resize', aoMudarLayout)
     }

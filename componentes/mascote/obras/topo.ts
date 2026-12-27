@@ -2,12 +2,14 @@
 import {
   ALVO_MARTELADA,
   corpoDoLance,
+  desenharGolpe,
   desenharMarretaNoAr,
   LANCE,
   MAO_DO_LANCE,
   MARTELADA,
   martelar,
 } from '../acoes-bater'
+import { ARREMESSO, arremessar } from '../acoes-enviar'
 import { assustar, COMEMORACAO_MS, comemorar, suar, SUOR_MS, SUSTO_MS } from '../acoes-vida'
 import type { Ponto } from '../bracos'
 import type { Pincel } from '../pincel'
@@ -137,9 +139,12 @@ export function letraNaVolta(ms: number): PoseDaLetra {
 
 /* ---------- O que ele está fazendo ---------- */
 
+/** `seq` é o número da reação que a vez responde, ou zero. */
 type Vez =
-  | { readonly tipo: 'descanso' | 'obra' | 'golpe' | 'agrado'; readonly desdeMs: number }
-  | { readonly tipo: 'lance'; readonly desdeMs: number; readonly letra: Letra }
+  | { readonly tipo: 'descanso' | 'obra' | 'golpe' | 'agrado'; readonly desdeMs: number; readonly seq: number }
+  | { readonly tipo: 'lance'; readonly desdeMs: number; readonly seq: number; readonly letra: Letra }
+  /** O que sai da mão dele atravessa a página, desenhado por outro canvas. */
+  | { readonly tipo: 'longe' | 'envio'; readonly desdeMs: number; readonly seq: number; readonly vira: -1 | 1 }
 
 type Pulo = { readonly letra: Letra; readonly desdeMs: number }
 
@@ -154,51 +159,58 @@ function fimDa({ tipo, desdeMs }: Vez): number {
     golpe: MARTELADA.duracaoMs,
     agrado: AGRADO_MS,
     lance: LANCE.duracaoMs,
+    longe: LANCE.duracaoMs,
+    envio: ARREMESSO.duracaoMs,
   }[tipo]
   return desdeMs + dura
 }
 
 /** A agenda do laranja: uma coisa por vez, e o toque da pessoa passa na frente da obra. */
 export function criarAgenda(casa: Letra) {
-  let vez: Vez = { tipo: 'descanso', desdeMs: 0 }
-  let proxima: Letra | null = null
+  let vez: Vez = { tipo: 'descanso', desdeMs: 0, seq: 0 }
+  let proxima: { readonly letra: Letra; readonly seq: number } | null = null
   let pulos: readonly Pulo[] = []
 
-  const irPara = (letra: Letra, agoraMs: number) => {
+  const irPara = (letra: Letra, seq: number, agoraMs: number) => {
     proxima = null
     if (mesma(letra, casa)) {
-      vez = { tipo: 'golpe', desdeMs: agoraMs }
+      vez = { tipo: 'golpe', desdeMs: agoraMs, seq }
       pulos = [...pulos, { letra, desdeMs: agoraMs + MARTELADA.impactoMs }]
       return
     }
-    vez = { tipo: 'lance', desdeMs: agoraMs, letra }
+    vez = { tipo: 'lance', desdeMs: agoraMs, seq, letra }
     pulos = [...pulos, { letra, desdeMs: agoraMs + LANCE.impactoMs }]
   }
 
   /** Instante em que ele pode atender outro toque: com a marreta de volta na mão. */
   const livreEm = () => {
-    if (vez.tipo === 'lance') return vez.desdeMs + LANCE.voltaMs
+    if (vez.tipo === 'lance' || vez.tipo === 'longe') return vez.desdeMs + LANCE.voltaMs
     return vez.tipo === 'golpe' ? fimDa(vez) : 0
   }
 
   return {
     casa,
     /** Fora da tela ninguém pergunta o que ele faz: a vez que venceu por lá também dá lugar a uma obra nova. */
-    entrar(agoraMs: number) {
-      if (vez.tipo === 'descanso' || agoraMs >= fimDa(vez)) vez = { tipo: 'obra', desdeMs: agoraMs }
+    entrar(agoraMs: number, seq = 0) {
+      if (vez.tipo === 'descanso' || agoraMs >= fimDa(vez)) vez = { tipo: 'obra', desdeMs: agoraMs, seq }
+      else if (vez.tipo === 'obra') vez = { ...vez, seq }
     },
-    tocarLetra(letra: Letra, agoraMs: number) {
-      if (agoraMs < livreEm()) proxima = letra
-      else irPara(letra, agoraMs)
+    tocarLetra(letra: Letra, agoraMs: number, seq = 0) {
+      if (agoraMs < livreEm()) proxima = { letra, seq }
+      else irPara(letra, seq, agoraMs)
     },
     tocarNele(agoraMs: number) {
-      if (agoraMs >= livreEm()) vez = { tipo: 'agrado', desdeMs: agoraMs }
+      if (agoraMs >= livreEm()) vez = { tipo: 'agrado', desdeMs: agoraMs, seq: 0 }
+    },
+    /** Lança a marreta, ou o sinal, para fora do nome. */
+    mandar(tipo: 'longe' | 'envio', vira: -1 | 1, agoraMs: number) {
+      if (agoraMs >= livreEm()) vez = { tipo, desdeMs: agoraMs, seq: 0, vira }
     },
     /** O que ele faz agora, há quanto tempo, e as letras fora do lugar. */
     em(agoraMs: number) {
       pulos = pulos.filter(({ desdeMs }) => agoraMs < desdeMs + PULO_MS)
-      if (proxima && agoraMs >= livreEm()) irPara(proxima, agoraMs)
-      else if (agoraMs >= fimDa(vez)) vez = { tipo: 'descanso', desdeMs: agoraMs }
+      if (proxima && agoraMs >= livreEm()) irPara(proxima.letra, proxima.seq, agoraMs)
+      else if (agoraMs >= fimDa(vez)) vez = { tipo: 'descanso', desdeMs: agoraMs, seq: 0 }
       const ms = Math.max(0, agoraMs - vez.desdeMs)
       const naObra = vez.tipo === 'obra' ? [{ letra: casa, pose: letraNaVolta(ms % VOLTA_MS) }] : []
       const letras = [
@@ -211,6 +223,17 @@ export function criarAgenda(casa: Letra) {
 }
 
 export type MomentoDoTopo = ReturnType<ReturnType<typeof criarAgenda>['em']>
+
+/** A reação cujo golpe já foi dado, ou zero. */
+export function golpeDado({ vez, ms }: MomentoDoTopo): number {
+  const impactoMs =
+    vez.tipo === 'obra'
+      ? SUSTO_DA_LETRA_MS + MARTELADA.impactoMs
+      : vez.tipo === 'golpe'
+        ? MARTELADA.impactoMs
+        : LANCE.impactoMs
+  return ms >= impactoMs ? vez.seq : 0
+}
 
 /** Volta em que ele está, contada de zero, se for a hora de falar: enquanto limpa o suor e comemora. */
 export function falaDaVolta({ vez, ms }: MomentoDoTopo): number | null {
@@ -243,12 +266,15 @@ export function desenharTopo(p: Pincel, { vez, ms }: MomentoDoTopo, { alvos, tel
       const alvo = alvos[vez.letra.palavra]?.[vez.letra.letra] ?? ALVO_MARTELADA
       corpoDoLance(p, ms, alvo[0] < CORPO.w / 2 ? -1 : 1)
       desenharMarretaNoAr(p, ms, MAO_DO_LANCE, alvo)
-      const desde = ms - LANCE.impactoMs
-      if (desde < 0) return
-      if (desde < 260) p.estalo(alvo[0], alvo[1], desde < 80 ? 0 : desde < 160 ? 1 : 2)
-      p.faiscas(alvo[0], alvo[1], desde, { semente: 5, quantas: 14 })
+      desenharGolpe(p, ms - LANCE.impactoMs, alvo)
       return
     }
+    case 'longe':
+      corpoDoLance(p, ms, vez.vira)
+      return
+    case 'envio':
+      arremessar(p, ms, { semPeca: true })
+      return
     case 'descanso':
   }
 }

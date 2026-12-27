@@ -14,11 +14,11 @@ import {
   NAV_DESCRICOES,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarArte } from './baixar-arte'
 import type { EstadoFioPasseio } from './mascote/PasseioDende'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
-import { baixarPasseio } from './primeira-tela'
 import { comReserva } from './tardio'
 
 /** Segura o vão do Dendê no menu, com a arte desligada ou enquanto ele não chega: assim, ligar não move os itens. */
@@ -26,11 +26,10 @@ function PasseioReservado() {
   return <div className="sinapse-passeio" aria-hidden="true" />
 }
 
-// Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
 const PasseioDende = dynamic(
   () =>
     comReserva(
-      baixarPasseio().then((m) => m.PasseioDende),
+      baixarArte().then((m) => m.PasseioDende),
       PasseioReservado,
     ),
   { ssr: false, loading: PasseioReservado },
@@ -123,6 +122,7 @@ function LinkMarca() {
     <a
       href="#topo"
       className="sinapse-marca"
+      data-acao="secao:topo"
       aria-label={`${NOME_COMPLETO}, início da página`}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -141,6 +141,7 @@ function LinkNav({ href, rotulo, atual }: { readonly href: string; readonly rotu
     <a
       href={href}
       className="sinapse-nav-link"
+      data-acao={`secao:${href.slice(1)}`}
       aria-current={atual ? 'location' : undefined}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -176,6 +177,7 @@ function LinkGaveta({
     <a
       href={href}
       className="sinapse-gaveta-link"
+      data-acao={`secao:${href.slice(1)}`}
       aria-current={atual ? 'location' : undefined}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -202,6 +204,7 @@ function LinkWhatsAppCabecalho() {
     <a
       href={WHATSAPP_HREF}
       className="sinapse-cabecalho-whatsapp"
+      data-acao="whatsapp"
       aria-label={CABECALHO_WHATSAPP_ROTULO}
       data-testid="whatsapp-cabecalho"
       data-efeito=""
@@ -220,6 +223,7 @@ function LinkWhatsAppGaveta({ aoClicar }: { readonly aoClicar: (e: MouseEvent<HT
     <a
       href={WHATSAPP_HREF}
       className="sinapse-gaveta-whatsapp"
+      data-acao="whatsapp"
       data-testid="whatsapp-gaveta"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -249,6 +253,7 @@ function BotaoMenuMobile({
       ref={botaoRef}
       type="button"
       className="sinapse-burger"
+      data-acao="outro"
       aria-expanded={aberto}
       aria-controls="sinapse-gaveta-mobile"
       aria-label={aberto ? CABECALHO_MENU_FECHAR : CABECALHO_MENU_ABRIR}

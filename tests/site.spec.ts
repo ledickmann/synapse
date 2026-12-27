@@ -1942,12 +1942,15 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
           ['0x402D', 'D0'],
           ['0x4035', '00'],
           ['0x403D', '83'],
-          ['0x4005', '00'],
+          ['0x4005', null],
         ]) {
           await chip5.click()
           await expect(endereco).toHaveAttribute('data-endereco', hex ?? '')
           await expect(endereco).toHaveAttribute('data-modo', 'leitura')
-          await expect(legenda).toHaveAttribute('data-legenda', `chip 5 guarda ${byte}`)
+          // O último endereço é a seção em que a página está.
+          const secao = await pagina.locator('.sinapse-nav-link[aria-current="location"]').getAttribute('href')
+          const esperado = byte ?? `0${['#servicos', '#trabalhos', '#quem'].indexOf(secao ?? '') + 1}`
+          await expect(legenda).toHaveAttribute('data-legenda', `chip 5 guarda ${esperado}`)
           await expect(chip5).toHaveAttribute('aria-pressed', 'true')
           await expect(chip5).toHaveAccessibleName(`Chip 5 da memória RAM, endereço ${hex}`)
         }
@@ -2274,7 +2277,8 @@ async function descobrirTardios(page: Page): Promise<string[]> {
     return iguais
   }
   await expect.poll(pararamDeCrescer, { message: 'scripts tardios da carga', intervals: [1_000] }).toBe(true)
-  expect(contados, 'camadas da arte pedidas depois do play').toBeGreaterThan(10)
+  // Os dois da arte, o do mundo em segundo plano e os pedaços que eles dividem.
+  expect(contados, 'scripts da arte pedidos depois do play').toBeGreaterThanOrEqual(3)
   await descerPagina(page)
   const aoRolar = tardios().length
   await expect
@@ -2353,17 +2357,17 @@ for (const [tela, opcoes] of [
   })
 }
 
-test('X9: sem o script do Operador, a chave da rede ainda leva ao serviço escolhido', async ({ page }) => {
+test('X9: sem o script da rede, a chave ainda leva ao serviço escolhido', async ({ page }) => {
   let recusados = 0
   await page.route('**/_next/static/**/*.js', async (rota) => {
     const resposta = await rota.fetch()
-    // Atributo que só o Operador escreve: o nome do arquivo muda a cada build.
-    if (!(await resposta.text()).includes('data-rapido')) return rota.fulfill({ response: resposta })
+    // Propriedade que só a rede escreve: o nome do arquivo muda a cada build.
+    if (!(await resposta.text()).includes('--sensor-w')) return rota.fulfill({ response: resposta })
     recusados++
     return rota.abort()
   })
   await abrir(page, 'ligado')
-  await expect.poll(() => recusados, { message: 'script do Operador recusado', timeout: 20_000 }).toBeGreaterThan(0)
+  await expect.poll(() => recusados, { message: 'script da rede recusado', timeout: 20_000 }).toBeGreaterThan(0)
   const chave = page.locator('.sinapse-rede-chave[data-servico="manutencao"]')
   await chave.scrollIntoViewIfNeeded()
   await chave.click()

@@ -94,6 +94,12 @@ export function criarVoo(tela: HTMLCanvasElement, paleta: PaletaPixel) {
   return {
     acompanhar,
     sumir,
+    /** Meio do corpo dele na tela, ou `null` fora de cena. */
+    lugar() {
+      if (!lugar) return null
+      const { x, y, k } = lugar
+      return { x: x + (QUADRO_VOADOR.corpoX + 13) * k, y: y + (QUADRO_VOADOR.corpoY + 14) * k, k }
+    },
     /** Um passo do voo. Sem `zona`, ele sai de cena pela direita. Diz se ainda está à vista. */
     voar(
       tMs: number,

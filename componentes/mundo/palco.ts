@@ -1,4 +1,7 @@
 // Junta tudo o que vive atrás da página: o mundo, a sinapse, o Dendê que voa e a entrada deles.
+import { ouvirReacoes } from '../mascote/agir'
+import { registrarDendeVisivel } from '../mascote/rede'
+import { VISITA } from '../mascote/trajetos'
 import { lerPaletaPixel } from '../pixel/paleta'
 import { registrarTarefaRelogio } from '../pixel/relogio'
 import type { AnelNaTela } from './anel'
@@ -58,6 +61,7 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   let anel: AnelNaTela | null = null
   let ultimoQuadroDoAnel = 0
   let espera = 0
+  let visitaAteMs = 0
   let aoAbrir = () => {}
 
   const larga = () => ehLarga(medidas.largura)
@@ -119,12 +123,17 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
 
   const desenharVivos = (rolagem: number): boolean => {
     const agora = instante()
+    const visitando = performance.now() < visitaAteMs
     let algum = false
     for (const cada of fios) {
       if (!cada.aVista(rolagem, medidas.altura)) continue
       cada.acompanhar(recortes, rolagem)
       cada.desenhar(agora, rolagem, anel)
       algum = true
+    }
+    if (visitando) {
+      voo.sumir()
+      return true
     }
     // Na entrada, ele só chega depois que o anel passou por onde ele voa.
     if (!movimento || (anel && anel.raio < medidas.largura * VOO_DEPOIS_DO_ANEL)) return algum
@@ -259,6 +268,12 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   }
   const olharPagina = new ResizeObserver(medirDepois)
   const largarAviso = ouvirPecas(medirDepois)
+  const largarLista = registrarDendeVisivel({ id: 'voador', obterPosicao: voo.lugar })
+  // Chamado para a frente da página, ele não pode estar nos dois lugares.
+  const largarReacoes = ouvirReacoes(({ quem, acao, origem }) => {
+    if (quem === 'voador' && acao.tipo !== 'dende' && origem !== 'site')
+      visitaAteMs = performance.now() + VISITA.duracaoMs
+  })
   if (main) olharPagina.observe(main)
   window.addEventListener('scroll', agendar, { passive: true })
 
@@ -282,6 +297,8 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
       olharJanela.disconnect()
       olharPagina.disconnect()
       largarAviso()
+      largarLista()
+      largarReacoes()
       window.removeEventListener('scroll', agendar)
       if (quadro !== 0) cancelAnimationFrame(quadro)
       fio.replaceChildren()

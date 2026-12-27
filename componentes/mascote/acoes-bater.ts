@@ -1,5 +1,6 @@
 // Ações de bater: a marretada, a marreta lançada e a batida que faz o bloco deslizar.
 // Cada ação é função do tempo, em células a partir do canto do corpo.
+import type { Rgb } from '../pixel/paleta'
 import { arremesso, chao, type DesenharAto, type OpcoesAto } from './ato'
 import type { Ponto } from './bracos'
 import { comecoDa, entre, faseEm, naPose } from './compasso'
@@ -92,6 +93,13 @@ export function desenharMarretaNoAr(p: Pincel, tMs: number, de: Ponto, alvo: Pon
   p.ferramenta('marreta', lugar, Math.floor(tMs / 45) * 45, [4.5, 6])
 }
 
+/** Clarão e faíscas onde a marreta lançada bate, `desdeMs` depois do golpe. */
+export function desenharGolpe(p: Pincel, desdeMs: number, [x, y]: Ponto, cor?: Rgb): void {
+  if (desdeMs < 0) return
+  if (desdeMs < 260) p.estalo(x, y, desdeMs < 80 ? 0 : desdeMs < 160 ? 1 : 2, cor)
+  p.faiscas(x, y, desdeMs, { semente: 5, quantas: 14 })
+}
+
 /** O corpo de quem lança. `vira` é o lado do alvo. */
 export function corpoDoLance(p: Pincel, tMs: number, vira: -1 | 1, opcoes: OpcoesAto = {}): void {
   const armando = tMs < LANCE.soltaMs
@@ -116,10 +124,7 @@ export const lancar: DesenharAto = (p, tMs, opcoes) => {
   const alvo = opcoes.alvo ?? [52, -4]
   corpoDoLance(p, t, alvo[0] < 13 ? -1 : 1, opcoes)
   desenharMarretaNoAr(p, t, MAO_DO_LANCE, alvo)
-  if (t < LANCE.impactoMs) return
-  const desde = t - LANCE.impactoMs
-  if (desde < 260) p.estalo(alvo[0], alvo[1], desde < 80 ? 0 : desde < 160 ? 1 : 2, opcoes.cor)
-  p.faiscas(alvo[0], alvo[1], desde, { semente: 5, quantas: 14 })
+  desenharGolpe(p, t - LANCE.impactoMs, alvo, opcoes.cor)
 }
 
 const POSES_BATER = [110, 60, 90, 120, 160]

@@ -1,5 +1,6 @@
 // Ações de levar e enviar: o bloco, o raio, os bits e a vassoura.
 import { aleatorioSemente } from '../pixel/buffer'
+import type { Rgb } from '../pixel/paleta'
 import { arremesso, chao, type DesenharAto, type OpcoesAto } from './ato'
 import type { Ponto } from './bracos'
 import { comecoDa, entre, faseEm, naPose } from './compasso'
@@ -23,7 +24,24 @@ export const carregar: DesenharAto = (p, tMs, opcoes) => {
 }
 
 const POSES_ARREMESSAR = [150, 110, 50, 90, 260]
+/** De onde o sinal sai. */
+export const MAO_DO_ARREMESSO: Ponto = [31, 4]
 export const ARREMESSO = { duracaoMs: 660, soltaMs: comecoDa(POSES_ARREMESSAR, 2), vooMs: 340 } as const
+
+/** O sinal no ar, com o rastro dele, e o clarão da chegada. `voouMs` conta de quando ele sai da mão. */
+export function desenharSinal(p: Pincel, voouMs: number, de: Ponto, alvo: Ponto, cor: Rgb): void {
+  const k = voouMs / ARREMESSO.vooMs
+  if (k < 0) return
+  if (k < 1) {
+    for (let i = 3; i > 0; i--) {
+      const [x, y] = arremesso(de, alvo, 22, k - i * 0.07)
+      p.caixa(x - 2, y - 2, 4, 4, cor, 0.5 - i * 0.12)
+    }
+  }
+  const [x, y] = arremesso(de, alvo, 22, k)
+  p.bloco(x, y, 7, cor)
+  if (k >= 1) p.estalo(alvo[0], alvo[1], 1, cor)
+}
 
 export const arremessar: DesenharAto = (p, tMs, opcoes) => {
   const t = tMs % ARREMESSO.duracaoMs
@@ -55,17 +73,7 @@ export const arremessar: DesenharAto = (p, tMs, opcoes) => {
     p.bloco(mao[0] + 1, mao[1] - 6, 7, cor)
     return
   }
-  if (opcoes.semPeca) return
-  const k = (t - ARREMESSO.soltaMs) / ARREMESSO.vooMs
-  if (k < 1) {
-    for (let i = 3; i > 0; i--) {
-      const [x, y] = arremesso([31, 4], alvo, 22, k - i * 0.07)
-      p.caixa(x - 2, y - 2, 4, 4, cor, 0.5 - i * 0.12)
-    }
-  }
-  const [x, y] = arremesso([31, 4], alvo, 22, k)
-  p.bloco(x, y, 7, cor)
-  if (k >= 1) p.estalo(alvo[0], alvo[1], 1, cor)
+  if (!opcoes.semPeca) desenharSinal(p, t - ARREMESSO.soltaMs, MAO_DO_ARREMESSO, alvo, cor)
 }
 
 const POSES_RAIO = [150, 330, 220]
@@ -95,12 +103,8 @@ export function lugarDoBit(i: number, abertura = 1): Ponto {
   return [13 + Math.cos(angulo) * longe * 1.2, 10 + Math.sin(angulo) * longe]
 }
 
-/** `byte` é o que ele ergue. */
-export function erguerByte(p: Pincel, tMs: number, byte: number, opcoes: OpcoesAto = {}): void {
-  const { azul } = p.paleta
-  const cor = opcoes.cor ?? azul
-  p.halo(13, 12, 24, 0.3, cor)
-  p.corpo({ estado: 'firing', pose: 'espreguicar', expr: 'focus', spark: 1, ...chao(opcoes) })
+/** Os 8 bits de `byte` saindo da cabeça, com a origem no canto do corpo. */
+export function desenharBits(p: Pincel, tMs: number, byte: number, cor: Rgb): void {
   for (let i = 0; i < 8; i++) {
     const abertura = (tMs - i * BITS.cadenciaMs) / BITS.vooMs
     if (abertura <= 0) continue
@@ -109,6 +113,14 @@ export function erguerByte(p: Pincel, tMs: number, byte: number, opcoes: OpcoesA
     if (aceso) p.halo(x, y, 4, 0.4, cor)
     p.bloco(x, y, 5, cor, aceso, Math.min(1, abertura * 1.4))
   }
+}
+
+/** `byte` é o que ele ergue. */
+export function erguerByte(p: Pincel, tMs: number, byte: number, opcoes: OpcoesAto = {}): void {
+  const cor = opcoes.cor ?? p.paleta.azul
+  p.halo(13, 12, 24, 0.3, cor)
+  p.corpo({ estado: 'firing', pose: 'espreguicar', expr: 'focus', spark: 1, ...chao(opcoes) })
+  desenharBits(p, tMs, byte, cor)
 }
 
 export const erguer: DesenharAto = (p, tMs, opcoes) => erguerByte(p, tMs % 2400, 65, opcoes)

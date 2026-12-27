@@ -20,6 +20,7 @@ import {
 } from '@/lib/texto'
 import { TRABALHOS_REAIS, type CategoriaTrabalho, type Trabalho } from '@/lib/trabalhos'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
@@ -30,7 +31,7 @@ import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 import { comReserva } from './tardio'
 
-const FendaPrisma = dynamic(() => comReserva(import('./pixel/FendaPrisma').then((m) => m.FendaPrisma)), { ssr: false })
+const FendaPrisma = dynamic(() => comReserva(baixarSecoes().then((m) => m.FendaPrisma)), { ssr: false })
 
 function TrabalhosDendeReservado() {
   return (
@@ -47,7 +48,7 @@ function TrabalhosDendeReservado() {
 const TrabalhosDende = dynamic(
   () =>
     comReserva(
-      import('./mascote/TrabalhosDende').then((m) => m.TrabalhosDende),
+      baixarSecoes().then((m) => m.TrabalhosDende),
       TrabalhosDendeReservado,
     ),
   { ssr: false, loading: TrabalhosDendeReservado },
@@ -118,6 +119,7 @@ function BotaoFiltro({
       type="button"
       className="sinapse-trabalhos-filtro sinapse-chave-tactil"
       data-categoria={id}
+      data-acao={`filtro-trabalhos:${id}`}
       aria-pressed={selecionado}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -160,6 +162,7 @@ function CartaoTrabalho({
 
   const ativoNoCartao = principalAtivo || detalhesHover || codigoAtivo
   const cor = COR_CATEGORIA[trabalho.categoria]
+  const indice = TRABALHOS_REAIS.indexOf(trabalho)
 
   useEffect(() => {
     if (ativoNoCartao) {
@@ -247,6 +250,7 @@ function CartaoTrabalho({
               target="_blank"
               rel="noopener noreferrer"
               className="sinapse-trabalho-principal"
+              data-acao={`trabalho:${indice}`}
               data-efeito=""
               data-ativo={principalAtivo ? 'true' : 'false'}
               {...principalProps}
@@ -272,6 +276,7 @@ function CartaoTrabalho({
         <details className="sinapse-trabalho-detalhes-bloco" onToggle={aoAlternarDetalhes}>
           <summary
             className="sinapse-trabalho-acao sinapse-trabalho-detalhes"
+            data-acao={`detalhes:${indice}`}
             data-efeito=""
             data-ativo={detalhesHover ? 'true' : 'false'}
             {...detalhesProps}
@@ -289,6 +294,7 @@ function CartaoTrabalho({
             target="_blank"
             rel="noopener noreferrer"
             className="sinapse-trabalho-acao sinapse-trabalho-codigo"
+            data-acao={`trabalho:${indice}`}
             data-efeito=""
             data-ativo={codigoAtivo ? 'true' : 'false'}
             {...codigoProps}

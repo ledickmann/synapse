@@ -1,19 +1,20 @@
 // Liga a obra do topo à página: as letras do nome, o botão sobre o laranja e o balão dele.
 import { HERO_DENDE_FALAS } from '@/lib/texto'
 import { lugarNoLayout } from '../../mundo/medidas'
+import { letraEm } from '../../Decodificar'
 import { desenharParado } from '../acoes-vida'
+import { marcarGolpe } from '../agir'
 import { criarLetras } from '../letras'
 import type { Obra } from '../ObraDende'
 import type { Pincel } from '../pincel'
 import { assinarPonteiro, calcularOlhar } from '../ponteiro'
 import { DURACAO_ECO_REDE_MS } from '../pouso-micro'
-import type { EcoRedeDende } from '../rede'
-import { criarAgenda, desenharTopo, falaDaVolta, medirTopo, type Letra, type MedidaDoTopo } from './topo'
+import { notificarReacaoDende, type EcoRedeDende } from '../rede'
+import { ADIANTADO_MS } from '../trajetos'
+import { criarAgenda, desenharTopo, falaDaVolta, golpeDado, medirTopo, type MedidaDoTopo } from './topo'
 
 const FALA_DO_TOQUE_MS = 2600
 const FALA_DO_WHATSAPP = 2
-/** O toque começa um passo do relógio adiantado: sem isso, o golpe poderia sair um passo atrasado. */
-const ADIANTA_MS = 66
 
 export type PecasDoTopo = {
   readonly nome: HTMLElement
@@ -23,14 +24,7 @@ export type PecasDoTopo = {
   readonly balao: HTMLElement
 }
 
-type Vizinhos = {
-  readonly lerEco: () => EcoRedeDende | null
-  readonly aoMudarDeTela: (visivel: boolean, dende: HTMLElement | null) => void
-}
-
 export type ObraDoTopo = Obra & {
-  readonly tocarLetra: (letra: Letra) => void
-  readonly tocarNele: () => void
   /** Ponteiro ou foco nele, e no botão do WhatsApp. */
   readonly sinalizar: (sinais: { readonly sobre: boolean; readonly chamando: boolean }) => void
 }
@@ -38,11 +32,7 @@ export type ObraDoTopo = Obra & {
 const px = (valor: number) => `${valor}px`
 
 /** Com menos movimento, ele fica parado, com a marreta na mão, a letra no lugar e o balão aberto (X4). */
-export function criarObraDoTopo(
-  { nome, raiz, botao, balao }: PecasDoTopo,
-  movimento: boolean,
-  { lerEco, aoMudarDeTela }: Vizinhos,
-): ObraDoTopo {
+export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movimento: boolean): ObraDoTopo {
   const letras = criarLetras(nome)
   const largarPonteiro = assinarPonteiro()
   let medida: MedidaDoTopo | null = null
@@ -51,6 +41,7 @@ export function criarObraDoTopo(
   let naTela = false
   let fala = 0
   let falaAteMs = 0
+  let eco: EcoRedeDende | null = null
 
   const falar = (qual: number | null) => {
     const aberto = String(qual !== null)
@@ -72,7 +63,6 @@ export function criarObraDoTopo(
 
   /** Um vizinho reagiu: ele olha para lá e acena. */
   const responder = (p: Pincel, agoraMs: number): boolean => {
-    const eco = lerEco()
     const ms = eco ? agoraMs - eco.instanteMs : -1
     if (!eco || ms < 0 || ms >= DURACAO_ECO_REDE_MS) return false
     p.corpo({
@@ -85,8 +75,17 @@ export function criarObraDoTopo(
     return true
   }
 
+  const tocarNele = () => {
+    const agoraMs = performance.now()
+    fala = (fala + 1) % HERO_DENDE_FALAS.length
+    falaAteMs = agoraMs + FALA_DO_TOQUE_MS
+    agenda?.tocarNele(agoraMs)
+  }
+
   return {
+    id: 'pouso',
     cor: 'laranja',
+    corpo: () => medida?.corpo ?? null,
     medir() {
       const { x } = lugarNoLayout(raiz)
       medida = medirTopo(letras.medir(raiz), window.innerWidth, { x0: -x, x1: raiz.offsetWidth })
@@ -111,6 +110,7 @@ export function criarObraDoTopo(
       }
       const momento = agenda.em(agoraMs)
       letras.posar(momento.letras)
+      marcarGolpe(golpeDado(momento))
       if (sinais.chamando) falar(FALA_DO_WHATSAPP)
       else falar(sinais.sobre || agoraMs < falaAteMs ? fala : falaDaVolta(momento))
       if (momento.vez.tipo !== 'descanso') {
@@ -123,15 +123,31 @@ export function criarObraDoTopo(
     },
     aoMudarDeTela(visivel, agoraMs) {
       naTela = visivel
-      aoMudarDeTela(visivel, visivel ? botao : null)
       if (visivel) agenda?.entrar(agoraMs)
     },
-    tocarLetra: (letra) => agenda?.tocarLetra(letra, performance.now() - ADIANTA_MS),
-    tocarNele() {
-      const agoraMs = performance.now()
-      fala = (fala + 1) % HERO_DENDE_FALAS.length
-      falaAteMs = agoraMs + FALA_DO_TOQUE_MS
-      agenda?.tocarNele(agoraMs)
+    aoReagir({ acao: { tipo, indice }, ato, alvo, seq }) {
+      // No mesmo compasso da marreta e do sinal que voam por fora.
+      const envia = ato === 'arremessar'
+      const agoraMs = performance.now() - (envia ? ADIANTADO_MS.sinal : ADIANTADO_MS.marreta)
+      if (tipo === 'ligar') {
+        agenda?.entrar(agoraMs, seq)
+        return true
+      }
+      if (movimento) notificarReacaoDende({ origemId: 'pouso', ...alvo, cor: 'acento' })
+      const palavra = nome.querySelectorAll<HTMLElement>('.sinapse-palavra-btn')[indice]
+      if (tipo === 'letra' && palavra) {
+        agenda?.tocarLetra({ palavra: indice, letra: letraEm(palavra, alvo.x) }, agoraMs, seq)
+        return true
+      }
+      if (tipo === 'dende') tocarNele()
+      else {
+        const { left, width } = botao.getBoundingClientRect()
+        agenda?.mandar(envia ? 'envio' : 'longe', alvo.x < left + width / 2 ? -1 : 1, agoraMs)
+      }
+      return false
+    },
+    aoEco(novo) {
+      if (movimento) eco = novo
     },
     sinalizar(novos) {
       sinais = novos
@@ -139,7 +155,6 @@ export function criarObraDoTopo(
     encerrar() {
       letras.porTodasNoLugar()
       largarPonteiro()
-      aoMudarDeTela(false, null)
     },
   }
 }

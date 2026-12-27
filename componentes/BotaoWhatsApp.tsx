@@ -101,6 +101,7 @@ export function BotaoWhatsApp({
       href={hrefSeguro}
       className={`sinapse-botao${className ? ` ${className}` : ''}`}
       data-testid={testid}
+      data-acao="whatsapp"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       data-carregando={segurando ? 'true' : 'false'}

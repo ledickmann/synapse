@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Servico } from '@/lib/oferta'
 import { assinarPonteiro, calcularOlhar } from './mascote/ponteiro'
+import { registrarDendeVisivel } from './mascote/rede'
 import { criarQuadro, descarregarQuadro, type QuadroDual } from './pixel/buffer'
 import { lerPaletaPixel, type PaletaPixel } from './pixel/paleta'
 import { registrarTarefaRelogio, type ControleTarefaRelogio } from './pixel/relogio'
@@ -65,6 +66,18 @@ export function Operador({
     let desassinarPonteiro: (() => void) | null = null
     let visivel = typeof IntersectionObserver === 'undefined'
     let tarefa: ControleTarefaRelogio | null = null
+    let sairDaLista = () => {}
+
+    const entrarNaLista = () =>
+      registrarDendeVisivel({
+        id: 'operador',
+        obterPosicao() {
+          const { left, top, width, height } = canvas.getBoundingClientRect()
+          return { x: left + width / 2, y: top + height / 2, k: Math.max(1, Math.round(width / LARGURA_OPERADOR)) }
+        },
+        // O que a rede faz sozinha, ele já acompanha andando até o conector.
+        aoReagir: ({ origem }) => origem === 'site',
+      })
 
     const garantirPronto = (): boolean => {
       if (ctx !== null && paleta !== null && quadro !== null && imgData !== null) return true
@@ -139,6 +152,8 @@ export function Operador({
           const primeira = entradas[0]
           if (!primeira) return
           visivel = primeira.isIntersecting
+          sairDaLista()
+          sairDaLista = visivel ? entrarNaLista() : () => {}
           sincronizar()
         },
         { rootMargin: '60px 0px', threshold: 0 },
@@ -153,6 +168,7 @@ export function Operador({
 
     return () => {
       sincronizarRef.current = null
+      sairDaLista()
       tarefa?.destruir()
       tarefa = null
       desassinarPonteiro?.()

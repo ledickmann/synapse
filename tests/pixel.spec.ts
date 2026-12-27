@@ -1152,21 +1152,21 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
   test('Rede de Dendês (D-01=A) aciona apenas o próximo mascote visível mais próximo e limpa no StrictMode', () => {
     limparRedeDende()
     const recebidos: Array<{ readonly alvo: string; readonly dx: number; readonly dy: number }> = []
-    const limparPouso = registrarDendeVisivel(
-      'pouso',
-      () => ({ x: 100, y: 200 }),
-      () => recebidos.push({ alvo: 'pouso', dx: 0, dy: 0 }),
-    )
-    const limparPasseio = registrarDendeVisivel(
-      'passeio',
-      () => ({ x: 260, y: 40 }),
-      (eco) => recebidos.push({ alvo: 'passeio', dx: eco.direcaoX, dy: eco.direcaoY }),
-    )
-    const limparAceno = registrarDendeVisivel(
-      'aceno',
-      () => ({ x: 900, y: 2200 }),
-      (eco) => recebidos.push({ alvo: 'aceno', dx: eco.direcaoX, dy: eco.direcaoY }),
-    )
+    const limparPouso = registrarDendeVisivel({
+      id: 'pouso',
+      obterPosicao: () => ({ x: 100, y: 200, k: 1 }),
+      aoEco: () => recebidos.push({ alvo: 'pouso', dx: 0, dy: 0 }),
+    })
+    const limparPasseio = registrarDendeVisivel({
+      id: 'passeio',
+      obterPosicao: () => ({ x: 260, y: 40, k: 1 }),
+      aoEco: (eco) => recebidos.push({ alvo: 'passeio', dx: eco.direcaoX, dy: eco.direcaoY }),
+    })
+    const limparAceno = registrarDendeVisivel({
+      id: 'aceno',
+      obterPosicao: () => ({ x: 900, y: 2200, k: 1 }),
+      aoEco: (eco) => recebidos.push({ alvo: 'aceno', dx: eco.direcaoX, dy: eco.direcaoY }),
+    })
 
     const escolhido = notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 500)
     expect(escolhido).toBe('passeio')

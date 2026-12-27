@@ -7,8 +7,9 @@ export type ModoRam = 'leitura' | 'escrita'
 /** Trecho em destaque: um byte ou, nas coordenadas, uma batida inteira. */
 export type Foco = { readonly endereco: number; readonly bytes: number; readonly modo: ModoRam }
 
-/** Saem da conta de outro byte: mudam junto, sem tirar o destaque de quem os fez mudar. */
+/** Mudam junto com outro byte, ou só por rolar a página: não tiram o destaque dele. */
 const CONSEQUENCIAS: ReadonlySet<CampoMemoria> = new Set([
+  'secao',
   'cliques',
   'acoes',
   'resumo',
@@ -19,12 +20,20 @@ const CONSEQUENCIAS: ReadonlySet<CampoMemoria> = new Set([
   'trocados',
 ])
 
+/** A placa só existe com a arte ligada: ligar não é notícia nela. */
+const BIT_LIGADO = 1
+
 /** Primeiro endereço da janela em que um byte aparece. */
 export const janelaDe = (endereco: number) => BASE + Math.floor(posicaoDe(endereco) / BYTES_DA_JANELA) * BYTES_DA_JANELA
 
 /** O byte que a pessoa mudou por último, ou `null` se só mudaram as contas feitas com ele. */
 export function focoDaEscrita(escritas: readonly Escrita[]): Foco | null {
-  const dela = escritas.filter(({ endereco }) => !CONSEQUENCIAS.has(campoDe(endereco))).at(-1)
+  const dela = escritas
+    .filter(({ endereco, mascara }) => {
+      const campo = campoDe(endereco)
+      return !CONSEQUENCIAS.has(campo) && !(campo === 'estado' && mascara === BIT_LIGADO)
+    })
+    .at(-1)
   return dela ? { endereco: dela.endereco, bytes: 1, modo: 'escrita' } : null
 }
 

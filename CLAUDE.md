@@ -22,6 +22,7 @@ pnpm verificar:testes tests/site.spec.ts -g "X2"   # um teste só, pelo código 
 - Cor só em `app/tokens.css` (G26). Os canvas leem os tokens `--color-sinapse-*` em runtime, com `getComputedStyle`; nunca um literal de cor em `.tsx` ou em `pagina.css`.
 - Texto decorativo (trechos de script, bits, 0 e 1) fica em nó `aria-hidden` ou é desenhado por `content: attr(...)`, para não mudar o texto da página (X3).
 - Todo efeito de hover tem `data-efeito` e um `data-ativo` que fica igual por hover e por foco de teclado, com `useAtivo()` de `componentes/ativo.ts` (X2).
+- Toda ação tem um Dendê: elemento interativo leva `data-acao`, com regra em `componentes/mascote/lei.ts` (X10).
 - O site abre calmo (`data-modo="calmo"`): sem pixel art, sem movimento e sem baixar script de arte. A tecla ao lado do nome liga e desliga tudo (X12). Peça que só existe para o desenho leva `data-arte=""`; camada com script que ocupa lugar na página vai dentro de `<Camada arte={…}>`, com a reserva dela.
 - Com a arte ligada, o fundo é o mundo vermelho (`componentes/mundo/`). Texto sem moldura leva `data-solto=""`, que escurece o mundo atrás dele (X14).
 - Com a arte ligada e movimento reduzido no aparelho, a página fica 100% estática e completa, incluindo todos os mascotes em quadro estático (D-05 Opção A / G7 / X4); o G7 compara a tela inteira sem mascará-los.

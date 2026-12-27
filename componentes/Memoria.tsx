@@ -36,6 +36,7 @@ function ChipRam({
       type="button"
       className="sinapse-ram-chip"
       data-chip={chip}
+      data-acao={`chip:${chip}`}
       data-selecionado={acesa === null ? 'false' : 'true'}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}

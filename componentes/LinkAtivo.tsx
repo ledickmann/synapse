@@ -9,5 +9,5 @@ import { useAtivo } from './ativo'
  */
 export function LinkAtivo(props: ComponentProps<'a'>) {
   const { ativo, props: eventos } = useAtivo()
-  return <a {...props} data-efeito="" data-ativo={ativo ? 'true' : 'false'} {...eventos} />
+  return <a data-acao="outro" {...props} data-efeito="" data-ativo={ativo ? 'true' : 'false'} {...eventos} />
 }

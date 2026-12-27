@@ -259,6 +259,7 @@ export function AcenoDende({ movimento, botaoAtivo, pulsoExterno, direcaoChip = 
       <button
         type="button"
         className="sinapse-aceno-btn"
+        data-acao="dende:aceno"
         aria-label={CONTATO_DENDE_ROTULO}
         data-efeito=""
         data-ativo={ativo ? 'true' : 'false'}

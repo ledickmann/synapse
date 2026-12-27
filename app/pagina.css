@@ -166,6 +166,22 @@ main#conteudo-principal:focus {
   z-index: 1;
 }
 
+/* O que os Dendês lançam passa por cima de tudo, sem receber clique nem alargar a página. */
+.sinapse-voos {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.sinapse-voo,
+.sinapse-visita {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
 /* ---------- Cabeçalho ---------- */
 
 .sinapse-cabecalho {
