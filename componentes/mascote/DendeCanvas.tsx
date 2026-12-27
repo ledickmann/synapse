@@ -8,7 +8,7 @@ import type { EstadoDende } from './dende'
 import { assinarPonteiro, calcularOlhar, lerPonteiro } from './ponteiro'
 
 const PASSO_ATIVO_MS = 66
-/** Harmônico 2:1 de `PASSO_ATIVO_MS` e `Fundo.tsx` (66 ms) para coalescência exata no relógio compartilhado. */
+/** Harmônico 2:1 de `PASSO_ATIVO_MS` para coalescência exata no relógio compartilhado. */
 const PASSO_REPOUSO_MS = 132
 const CICLO_PADRAO_MS = 3800
 

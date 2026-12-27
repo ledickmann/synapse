@@ -362,7 +362,7 @@ for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'dende-cenas.png'), montarFolha5Colunas(itensCenasDende, paleta))
 
-// 8. Folha das passagens entre seções do Lote 4 (P-01..P-04 em antecipação, pico, pausa e queda).
+// 8. Folha das passagens entre seções do Lote 4 (P-01..P-03 em antecipação, pico, pausa e queda).
 const pontosPassagem = [0.1, 0.36, 0.56, 0.8] as const
 const itensPassagens: ItemFolha[] = []
 for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {

@@ -288,6 +288,7 @@ export function Contato({
           <h2
             id="sinapse-contato-titulo"
             className="sinapse-titulo-gigante sinapse-contato-titulo sinapse-titulo-trilha"
+            data-solto=""
           >
             {CONTATO_TITULO}
             <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
@@ -302,7 +303,9 @@ export function Contato({
           </Camada>
         </div>
 
-        <p className="sinapse-contato-texto">{CONTATO_TEXTO}</p>
+        <p className="sinapse-contato-texto" data-solto="">
+          {CONTATO_TEXTO}
+        </p>
         {raioX && <p className="sinapse-xray-chip">{CONTATO_XRAY_TEXTO}</p>}
 
         <div className="sinapse-montador">
@@ -374,7 +377,7 @@ export function Contato({
             href={hrefWhatsApp}
             aoMudarAtivo={setBotaoAtivo}
           />
-          <p className="sinapse-contato-dica" data-testid="contato-horario">
+          <p className="sinapse-contato-dica" data-solto="" data-testid="contato-horario">
             {CONTATO_CARGA_DICA}
           </p>
         </div>

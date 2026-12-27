@@ -72,7 +72,7 @@ function documentoOculto(): boolean {
 
 /**
  * Calcula o próximo instante da tarefa alinhado à grade da fase global (`ancoraFaseMs`),
- * fazendo tarefas harmônicas (ex.: 66 ms do Fundo e 132 ms do Dendê) dividirem o mesmo rAF.
+ * fazendo tarefas harmônicas (ex.: 66 ms do Dendê agindo e 132 ms dele parado) dividirem o mesmo rAF.
  */
 function proximoNaGrade(agoraMs: number, intervaloMs: number): number {
   if (intervaloMs < LIMIAR_GRADE_FASE_MS) return agoraMs + intervaloMs

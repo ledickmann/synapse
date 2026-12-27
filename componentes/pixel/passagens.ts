@@ -1,13 +1,12 @@
-// Renderizadores puros, contratos de quadro e gerador de chuva de sinapses das passagens do Lote 4 (P-01 a P-04).
+// Renderizadores puros e contratos de quadro das passagens entre seções (P-01 a P-03).
 // Zero dependência de DOM, zero literais de cor (G26), determinístico e tolerante a entradas degeneradas.
 
 import { aleatorioSemente, bayerPassa, porPixel, somarBrilho, somarLuz, type QuadroDual } from './buffer'
-import type { FaiscaNebulosa } from './nebulosa'
 import type { PaletaPixel, Rgb } from './paleta'
 import { curvaAcao, janelasDeDuracoes, limitar01 } from './tempo'
 
 /** Identificadores das 4 passagens vencedoras do Lote 4. */
-export type IdPassagemLote4 = 'P-01' | 'P-02' | 'P-03' | 'P-04'
+export type IdPassagemLote4 = 'P-01' | 'P-02' | 'P-03'
 
 /** Contrato mecânico de uma passagem vencedora do Lote 4. */
 export type ContratoPassagem = {
@@ -24,7 +23,7 @@ export type ContratoPassagem = {
   readonly fps: number
 }
 
-/** Contratos aprovados no Portão A do Lote 4 (`P-01=A, P-02=A, P-03=A, P-04=A`). */
+/** Contratos aprovados no Portão A do Lote 4 (`P-01=A, P-02=A, P-03=A`). */
 export const CONTRATOS_PASSAGENS_LOTE4: Readonly<Record<IdPassagemLote4, ContratoPassagem>> = {
   'P-01': {
     id: 'P-01',
@@ -50,84 +49,11 @@ export const CONTRATOS_PASSAGENS_LOTE4: Readonly<Record<IdPassagemLote4, Contrat
     loop: 'one-shot',
     fps: 12,
   },
-  'P-04': {
-    id: 'P-04',
-    largura: 64,
-    altura: 36,
-    fasesMs: { subida: 180, pico: 240, pausa: 140, queda: 360 },
-    loop: 'one-shot',
-    fps: 12,
-  },
 }
 
 const JANELAS_P01 = janelasDeDuracoes(CONTRATOS_PASSAGENS_LOTE4['P-01'].fasesMs)
 const JANELAS_P02 = janelasDeDuracoes(CONTRATOS_PASSAGENS_LOTE4['P-02'].fasesMs)
 const JANELAS_P03 = janelasDeDuracoes(CONTRATOS_PASSAGENS_LOTE4['P-03'].fasesMs)
-const JANELAS_P04 = janelasDeDuracoes(CONTRATOS_PASSAGENS_LOTE4['P-04'].fasesMs)
-
-/** Seleciona a dupla cromática (principal e destaque) do céu para cada seção da página (`P-04=A`). */
-function coresDaSecao(secao: string, paleta: PaletaPixel): readonly [Rgb, Rgb] {
-  switch (secao) {
-    case 'servicos':
-      return [paleta.azul, paleta.estrela]
-    case 'trabalhos':
-      return [paleta.dourado, paleta.azul]
-    case 'quem':
-      return [paleta.rosa, paleta.azul]
-    case 'perguntas':
-      return [paleta.azul, paleta.dourado]
-    case 'contato':
-      return [paleta.pessego, paleta.dourado]
-    default:
-      return [paleta.acento, paleta.dourado]
-  }
-}
-
-function sementeDaSecao(secao: string): number {
-  let h = 2166136261
-  for (let i = 0; i < secao.length; i++) {
-    h = Math.imul(h ^ secao.charCodeAt(i), 16777619) >>> 0
-  }
-  return h || 1337
-}
-
-/**
- * Gera uma chuva curta determinística de 10 sinapses (`FaiscaNebulosa`) na faixa de céu visível
- * ao entrar em `secao` durante a rolagem (`P-04=A`).
- * - Distribui as faíscas principalmente na parte superior e nas margens para aparecer tanto no celular
- *   quanto no desktop, sem nunca repintar `gerarNebulosaBase`.
- */
-export function gerarChuvaSinapsesSecao(
-  colunas: number,
-  linhas: number,
-  secao: string,
-  paleta: PaletaPixel,
-): readonly FaiscaNebulosa[] {
-  if (!Number.isFinite(colunas) || !Number.isFinite(linhas)) return []
-  const w = Math.floor(colunas)
-  const h = Math.floor(linhas)
-  if (w < 4 || h < 4) return []
-
-  const [corPrincipal, corDestaque] = coresDaSecao(secao, paleta)
-  const rng = aleatorioSemente(sementeDaSecao(secao))
-  const tetoCeu = Math.max(2, Math.floor(h * 0.64))
-  const total = 10
-  const saida: FaiscaNebulosa[] = []
-
-  for (let k = 0; k < total; k++) {
-    const margem = k % 3 !== 0
-    const faixaX = margem
-      ? k % 2 === 0
-        ? rng() * Math.max(1, w * 0.24)
-        : w - 1 - rng() * Math.max(1, w * 0.24)
-      : rng() * (w - 2) + 1
-    const c = Math.max(1, Math.min(w - 2, Math.floor(faixaX)))
-    const l = Math.max(1, Math.min(tetoCeu - 1, Math.floor(1 + rng() * (tetoCeu - 1))))
-    const vida = Number((0.68 + (k / total) * 0.32).toFixed(3))
-    saida.push({ c, l, vida, cor: k % 3 === 0 ? corDestaque : corPrincipal })
-  }
-  return saida
-}
 
 function porPixelSeguro(
   f: QuadroDual,
@@ -188,7 +114,7 @@ function desenharCruz(
 }
 
 /**
- * Renderizador determinístico unificado das 4 passagens vencedoras do Lote 4 (`P-01`..`P-04`)
+ * Renderizador determinístico unificado das 3 passagens vencedoras do Lote 4 (`P-01`..`P-03`)
  * usado na folha de contato (`passagens-secoes.png`) e nos testes unitários (`tests/pixel.spec.ts`).
  */
 export function desenharPassagemLote4(
@@ -298,53 +224,5 @@ export function desenharPassagemLote4(
       desenharCruz(f, bx, by, x1, y1, bx + 65, by + 17, paleta.dourado, paleta.estrela, 2, 0.9)
     }
     return
-  }
-
-  // P-04: chuva curta de sinapses sobre o céu da nebulosa sem repintar a crista base.
-  const acao = curvaAcao(p, JANELAS_P04)
-  for (const [sx, sy] of [
-    [9, 5],
-    [22, 8],
-    [39, 4],
-    [53, 10],
-    [15, 16],
-    [47, 17],
-  ] as const) {
-    porPixelSeguro(f, bx, by, x1, y1, bx + sx, by + sy, paleta.estrela)
-  }
-  for (let x = 0; x < w; x++) {
-    const topo = 26 + Math.round(Math.sin(x * 0.14) * 2 + Math.cos(x * 0.31))
-    for (let y = topo; y < h; y++) {
-      const cor =
-        y === topo ? paleta.pessego : y < topo + 3 ? paleta.acento : y < h - 2 ? paleta.brasa : paleta.ferrugem
-      porPixelSeguro(f, bx, by, x1, y1, bx + x, by + y, cor)
-    }
-  }
-  if (repouso) return
-  const rng = aleatorioSemente(Number.isFinite(semente) ? Math.floor(semente) : 1337)
-  const intenGlobal = acao.emPico || acao.emHitStop ? 1 : acao.forca
-  for (let k = 0; k < 10; k++) {
-    const cx = Math.floor(4 + rng() * (w - 8))
-    const cy = Math.floor(3 + rng() * 18)
-    const atraso = (k / 10) * 0.35
-    const t = Math.max(0, Math.min(1, (p - atraso) / Math.max(0.15, 1 - atraso)))
-    if (t <= 0 || t >= 0.96) continue
-    const vida = 1 - t
-    const cor = k % 3 === 0 ? paleta.dourado : paleta.azul
-    if (t < 0.45) {
-      desenharCruz(f, bx, by, x1, y1, bx + cx, by + cy, cor, paleta.estrela, 2, vida * intenGlobal)
-    } else {
-      for (const [dx, dy] of [
-        [-2, 0],
-        [2, 0],
-        [0, -2],
-        [0, 2],
-      ] as const) {
-        if (bayerPassa(cx + dx, cy + dy, vida * 1.4)) {
-          porPixelSeguro(f, bx, by, x1, y1, bx + cx + dx, by + cy + dy, cor)
-          somarLuzSeguro(f, bx, by, x1, y1, bx + cx + dx, by + cy + dy, cor, 0.55 * vida)
-        }
-      }
-    }
   }
 }

@@ -351,6 +351,7 @@ export function Trabalhos({
         <h2
           id="sinapse-trabalhos-titulo"
           className="sinapse-titulo-gigante sinapse-trabalhos-titulo sinapse-titulo-trilha"
+          data-solto=""
         >
           {TRABALHOS_TITULO}
           <span className="sinapse-trabalhos-mascote" data-arte="" aria-hidden="true">

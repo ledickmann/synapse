@@ -8,12 +8,7 @@
 
 /* ---------- Fundos lisos ---------- */
 
-.sinapse-invol[data-modo="calmo"] {
-  background: var(--color-sinapse-fundo);
-}
-
-[data-modo="calmo"] .sinapse-dither-divisor,
-[data-modo="calmo"] .sinapse-sobre {
+[data-modo="calmo"] .sinapse-dither-divisor {
   background: none;
 }
 

@@ -13,15 +13,15 @@ import { Hero } from './Hero'
 import { useLigar } from './ligar'
 import { Perguntas } from './Perguntas'
 import { DitherDivider } from './pixel/DitherDivider'
-import { adiantarPrimeiraTela, baixarEfeitos, baixarFundo } from './primeira-tela'
+import { adiantarPrimeiraTela, baixarEfeitos, baixarMundo } from './primeira-tela'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
 import { comReserva } from './tardio'
 import { TeclaLigar } from './TeclaLigar'
 import { Trabalhos } from './Trabalhos'
 
-// Ficam fora do JS inicial (G10): baixam quando a pessoa chega na tecla e nem montam se o aparelho pede menos movimento.
-const Fundo = dynamic(() => comReserva(baixarFundo().then((m) => m.Fundo)), { ssr: false })
+// Ficam fora do JS inicial (G10): baixam quando a pessoa chega na tecla.
+const Mundo = dynamic(() => comReserva(baixarMundo().then((m) => m.Mundo)), { ssr: false })
 const CamadaFx = dynamic(() => comReserva(baixarEfeitos().then((m) => m.CamadaFx)), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
@@ -105,7 +105,7 @@ export function Pagina({
       data-servico-externo={servicoExterno?.servico}
     >
       {ligado && <Carregamento sequencia={aberturaSeq} movimento={!reduzido} />}
-      {movimento && <Fundo ativo={movimento} secaoAtiva={secaoAtiva} />}
+      {montada && <Mundo movimento={movimento} />}
       {movimento && <CamadaFx ativo={movimento} />}
       <a href="#conteudo-principal" className="sinapse-pular-conteudo">
         {PULAR_CONTEUDO}

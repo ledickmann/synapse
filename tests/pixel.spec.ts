@@ -1,4 +1,4 @@
-// Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit, PixelFX, cortina e nebulosa.
+// Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit, PixelFX e cortina.
 // Uso: pnpm verificar:testes tests/pixel.spec.ts
 import { expect, test, type Page } from '@playwright/test'
 import {
@@ -25,11 +25,7 @@ import {
   dividirTrechoAlterado,
   indiceQuadroEstado,
 } from '../componentes/pixel/estados.ts'
-import {
-  CONTRATOS_PASSAGENS_LOTE4,
-  desenharPassagemLote4,
-  gerarChuvaSinapsesSecao,
-} from '../componentes/pixel/passagens.ts'
+import { CONTRATOS_PASSAGENS_LOTE4, desenharPassagemLote4 } from '../componentes/pixel/passagens.ts'
 import {
   aleatorioSemente,
   aplicarContorno1px,
@@ -69,7 +65,6 @@ import {
   LARGURA_HOLOGRAMA,
   type LetraHolograma,
 } from '../componentes/pixel/holograma.ts'
-import { comporFaiscasNebulosa, gerarNebulosaBase } from '../componentes/pixel/nebulosa.ts'
 import { registrarTarefaRelogio } from '../componentes/pixel/relogio.ts'
 import {
   criarRampaPixel,
@@ -515,34 +510,6 @@ test.describe('Cortina de abertura suave em losangos 32-bit (componentes/pixel/c
     desenharCortinaAbertura(q, 1, PALETA_TESTE, 7919)
     descarregarQuadro(q, dest)
     expect(contarPixelsVisiveis(dest), 'cortina totalmente transparente ao encerrar').toBe(0)
-  })
-})
-
-test.describe('Nebulosa Carina 32-bit e sinapses em anel (componentes/pixel/nebulosa.ts)', () => {
-  test('gerarNebulosaBase é determinístico e comporFaiscasNebulosa soma brilho em anel sem mutar a base', () => {
-    const baseA = gerarNebulosaBase(40, 28, PALETA_TESTE)
-    const baseB = gerarNebulosaBase(40, 28, PALETA_TESTE)
-    expect(baseA).toEqual(baseB)
-    expect(baseA.length).toBe(40 * 28 * 4)
-
-    const copiaBase = new Uint8ClampedArray(baseA)
-    const saida = new Uint8ClampedArray(baseA.length)
-    comporFaiscasNebulosa(
-      saida,
-      baseA,
-      40,
-      28,
-      [{ c: 20, l: 10, vida: 0.5, cor: PALETA_TESTE.azul }],
-      PALETA_TESTE.estrela,
-    )
-
-    expect(baseA, 'buffer base não foi mutado').toEqual(copiaBase)
-    const idxCentro = (10 * 40 + 20) * 4
-    const idxAnel1 = (10 * 40 + 21) * 4
-    const idxAnel2 = (10 * 40 + 22) * 4
-    expect((saida[idxCentro + 2] ?? 0) > (baseA[idxCentro + 2] ?? 0), 'núcleo da sinapse iluminado').toBe(true)
-    expect((saida[idxAnel1 + 2] ?? 0) > (baseA[idxAnel1 + 2] ?? 0), 'anel 1 da sinapse iluminado').toBe(true)
-    expect((saida[idxAnel2 + 2] ?? 0) > (baseA[idxAnel2 + 2] ?? 0), 'anel 2 da sinapse iluminado').toBe(true)
   })
 })
 
@@ -1436,8 +1403,8 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
   })
 })
 
-test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
-  test('contratos P-01..P-04 têm dimensões inteiras, 0 vazamento em col, determinismo, assento one-shot e toleram degeneradas', () => {
+test.describe('Passagem entre seções — Lote 4 (P-01 a P-03)', () => {
+  test('contratos P-01..P-03 têm dimensões inteiras, 0 vazamento em col, determinismo, assento one-shot e toleram degeneradas', () => {
     const margem = 6
     for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
       const { id, largura, altura, fps, fasesMs } = contrato
@@ -1489,23 +1456,6 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
       const qDeg = criarQuadro(largura, altura)
       desenharPassagemLote4(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE, Number.NaN)
       desenharPassagemLote4(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE, 42)
-    }
-  })
-
-  test('gerarChuvaSinapsesSecao (P-04=A) é determinístico, fica na faixa do céu e diferencia seções', () => {
-    expect(gerarChuvaSinapsesSecao(0, 0, 'servicos', PALETA_TESTE)).toEqual([])
-    expect(gerarChuvaSinapsesSecao(Number.NaN, 50, 'servicos', PALETA_TESTE)).toEqual([])
-
-    const a1 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
-    const a2 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
-    const b1 = gerarChuvaSinapsesSecao(144, 90, 'quem', PALETA_TESTE)
-    expect(a1).toEqual(a2)
-    expect(a1.length).toBe(10)
-    expect(a1).not.toEqual(b1)
-    for (const f of a1) {
-      expect(f.c >= 1 && f.c < 143).toBe(true)
-      expect(f.l >= 1 && f.l < Math.floor(90 * 0.64)).toBe(true)
-      expect(f.vida > 0 && f.vida <= 1).toBe(true)
     }
   })
 

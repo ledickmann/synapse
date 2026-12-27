@@ -15,6 +15,7 @@ import {
   CELULAR_455,
   DESKTOP,
   esperarEntrada,
+  esperarMundo,
   ligar,
   textoDoMain,
   type TextoDoMain,
@@ -127,6 +128,7 @@ test.describe('G7 movimento reduzido', () => {
     await abrir(page, 'ligado')
     await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
     await expect(page.locator('.sinapse-tecla-balao'), 'a explicação do toque já sumiu').toBeHidden()
+    await esperarMundo(page)
     // D-05 Opção A: toda a página, inclusive os mascotes, permanece estática sem mascaramento.
     const antes = await page.screenshot()
     await page.waitForTimeout(3000)
@@ -2298,7 +2300,8 @@ async function quedasSemScript(context: BrowserContext, url: string, inteira: Le
       async () => {
         await descerPagina(page)
         await focarTrabalho(page)
-        return falhou
+        // Um worker que não carrega não aparece no console: quem conta é o canvas do mundo.
+        return falhou || (await page.locator('canvas.sinapse-fundo[data-mundo="falhou"]').count()) > 0
       },
       { message: `falha de ${nome} chegou à página`, timeout: 20_000 },
     )

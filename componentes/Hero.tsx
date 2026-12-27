@@ -238,7 +238,7 @@ export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: Pro
     <section className="sinapse-hero" id="topo" aria-labelledby="sinapse-h1">
       <p className="sinapse-nome" aria-label={NOME_GIGANTE.join(' ')}>
         {NOME_GIGANTE.map((palavra, i) => (
-          <span key={palavra} className="sinapse-nome-linha" style={{ '--i': i } as CSSProperties}>
+          <span key={palavra} className="sinapse-nome-linha" data-solto="" style={{ '--i': i } as CSSProperties}>
             {arte === 'fora' ? (
               <span className="sinapse-palavra">{palavra}</span>
             ) : (

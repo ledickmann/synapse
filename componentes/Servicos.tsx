@@ -445,7 +445,7 @@ export function Servicos({
       data-visto={visto ? 'true' : 'false'}
     >
       <div className="sinapse-conteudo">
-        <h2 id="sinapse-servicos-titulo" ref={titulo} className="sinapse-titulo-gigante">
+        <h2 id="sinapse-servicos-titulo" ref={titulo} className="sinapse-titulo-gigante" data-solto="">
           {LETRAS_TITULO.map((letra, i) => (
             <span key={i} className="sinapse-letra" style={{ '--i': i } as React.CSSProperties}>
               {letra}
@@ -532,7 +532,7 @@ export function Servicos({
           </div>
         </div>
         {blocoProcesso}
-        <p ref={frase} className="sinapse-frase">
+        <p ref={frase} className="sinapse-frase" data-solto="">
           {PALAVRAS_FRASE.map((palavra, i) => (
             <span
               key={i}

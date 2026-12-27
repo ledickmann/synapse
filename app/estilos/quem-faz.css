@@ -1,10 +1,5 @@
 /* Quem faz: documento de quem faz, placa de hardware (LCD, RAM DIMM e linha direta) e trechos flutuantes. */
 
-/* "Quem faz" fica num azul mais aberto, o do meio do céu, meio transparente sobre o quadriculado. */
-.sinapse-sobre {
-  background: color-mix(in srgb, var(--color-sinapse-ceu) 22%, transparent);
-}
-
 .sinapse-sobre-grade {
   display: grid;
   gap: 32px;

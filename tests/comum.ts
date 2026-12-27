@@ -50,6 +50,11 @@ export async function ligar(page: Page): Promise<void> {
   await esperarEntrada(page)
 }
 
+/** Espera o mundo vermelho aparecer: um worker o prepara depois do play. */
+export async function esperarMundo(page: Page): Promise<void> {
+  await page.locator('canvas.sinapse-fundo[data-mundo="pronto"]').waitFor({ state: 'attached' })
+}
+
 export type TextoDoMain = { visivel: string; porNo: string; oculto: string; h1: number }
 
 /**

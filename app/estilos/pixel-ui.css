@@ -322,21 +322,6 @@
   }
 }
 
-/* ---------- Fundo Bayer 4x4 ultra-sutil em #contato (reconecta à linguagem 32-bit mantendo silêncio visual) ---------- */
-
-.sinapse-contato {
-  background-color: var(--color-sinapse-marrom);
-  background-image:
-    repeating-conic-gradient(
-      color-mix(in srgb, var(--color-sinapse-ferrugem) 22%, transparent) 0 25%,
-      transparent 0 50%
-    ),
-    linear-gradient(180deg, var(--color-sinapse-ferrugem) 0%, var(--color-sinapse-marrom) 72%);
-  background-size:
-    8px 8px,
-    100% 100%;
-}
-
 /* ---------- Página 404 estática: fundo Carina ditherizado sem xadrez agressivo + ilustração 4x ---------- */
 
 .sinapse-nao-encontrada-invol {

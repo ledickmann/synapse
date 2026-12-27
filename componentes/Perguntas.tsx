@@ -244,7 +244,7 @@ export function Perguntas({
     >
       <div className="sinapse-conteudo sinapse-conteudo-estreito sinapse-perguntas-conteudo">
         <div className="sinapse-perguntas-topo">
-          <h2 id="sinapse-perguntas-titulo" className="sinapse-h2">
+          <h2 id="sinapse-perguntas-titulo" className="sinapse-h2" data-solto="">
             {PERGUNTAS_TITULO}
           </h2>
           <span className="sinapse-perguntas-mascote" data-arte="" aria-hidden="true">

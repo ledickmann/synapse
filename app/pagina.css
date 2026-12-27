@@ -109,34 +109,27 @@ main#conteudo-principal:focus {
   position: relative;
   min-height: 100svh;
   overflow-x: clip;
-  /* Quadriculado em CSS: vale sem JavaScript e com movimento reduzido; o canvas cobre quando entra. */
-  background-color: var(--color-sinapse-fundo);
-  /* Sem JavaScript: a nebulosa em faixas, do marinho ao marrom, com a textura em pixels por cima. */
-  background-image:
-    repeating-conic-gradient(var(--color-sinapse-fundo-alto) 0 25%, transparent 0 50%),
-    linear-gradient(
-      180deg,
-      var(--color-sinapse-fundo-baixo),
-      var(--color-sinapse-fundo) 35%,
-      var(--color-sinapse-ceu) 62%,
-      var(--color-sinapse-acento) 70%,
-      var(--color-sinapse-brasa) 80%,
-      var(--color-sinapse-ferrugem) 90%,
-      var(--color-sinapse-marrom)
-    );
-  background-size:
-    40px 40px,
-    100% 100vh;
-  background-attachment: scroll, fixed;
+  background: var(--color-sinapse-fundo);
+}
+
+.sinapse-invol[data-modo="ligado"] {
+  background: var(--color-sinapse-marrom);
+}
+
+/* Na altura maior da janela, a barra do navegador que some ao rolar não muda o tamanho do canvas. */
+.sinapse-mundo {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .sinapse-fundo {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 0;
+  display: block;
   max-width: none;
-  pointer-events: none;
   image-rendering: pixelated;
 }
 
@@ -830,7 +823,7 @@ main#conteudo-principal:focus {
   color: var(--color-sinapse-dourado);
 }
 
-/* O "×" entre os papéis, numa cor da nebulosa por vez: acento, dourado, azul, pêssego, rosa. */
+/* O "×" entre os papéis, numa cor da paleta por vez: acento, dourado, azul, pêssego, rosa. */
 .sinapse-papel::before {
   content: "×";
   font-weight: 700;
@@ -1857,10 +1850,8 @@ main#conteudo-principal:focus {
 
 /* ---------- Contato e rodapé ---------- */
 
-/* O contato é o penhasco da nebulosa: ferrugem iluminada em cima, marrom na base, com a crista em pixels. */
 .sinapse-contato {
   border-top: 0;
-  background: linear-gradient(180deg, var(--color-sinapse-ferrugem), var(--color-sinapse-marrom));
   overflow: visible;
 }
 

@@ -29,7 +29,7 @@
   --color-sinapse-texto: #fff1d6; /* creme das estrelas. 15,7:1 no fundo, 17,1:1 no fundo-baixo */
   --color-sinapse-texto-suave: #d9b88a; /* poeira clara. 9,3:1 no fundo, 10,2:1 no fundo-baixo */
 
-  /* Logo DLK: as cores da marca, fora da nebulosa, as mesmas do favicon e da assinatura. */
+  /* Logo DLK: as cores da marca, fora dessa paleta, as mesmas do favicon e da assinatura. */
   --color-sinapse-logo-letra: #fbfbfb; /* D e K. 18,5:1 no fundo-baixo (cabeçalho), 16,9:1 no fundo */
   --color-sinapse-logo-acento: #bcef40; /* L. 14,2:1 no fundo-baixo (cabeçalho), 13,0:1 no fundo */
 
