@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Servico } from '@/lib/oferta'
+import { codificarCamposDaRede } from './memoria/codificar'
+import { enderecoDoPixel } from './memoria/mapa'
+import { memoriaDaVisita } from './memoria/visita'
 import { desenharBaseRede } from './rede/base'
 import { desenharQuadroRede } from './rede/desenho'
 import {
@@ -274,6 +277,7 @@ export function Rede({
     const atualizarResultado = (novo: ResultadoPassada) => {
       resultado = novo
       cache = prepararCachePassada(novo)
+      memoriaDaVisita.escrever(codificarCamposDaRede(novo))
     }
 
     const publicarVencedora = (v: Servico) => {
@@ -525,6 +529,10 @@ export function Rede({
       const { res } = garantirEstadoInicial()
       cancelarCiclo()
       const gradeEditada = alterarPixelGrade(res.grade, lin, col, valor)
+      if (res.grade[lin]?.[col] !== valor) {
+        const { endereco, mascara } = enderecoDoPixel(lin, col)
+        memoriaDaVisita.trocarBit(endereco, mascara)
+      }
       const trocados = calcularTrocados(gradeEditada, servicoAtual)
       const recalculado = passadaGrade(gradeEditada, trocados)
 
@@ -672,6 +680,7 @@ export function Rede({
       resizeObserver?.disconnect()
       intersectionObserver?.disconnect()
       motorRef.current = null
+      memoriaDaVisita.escrever(codificarCamposDaRede(passada('site', 0, 0)))
       callbacksRef.current.aoLigadaMudar(false)
       callbacksRef.current.aoLendo(null)
     }
