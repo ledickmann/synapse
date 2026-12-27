@@ -2482,14 +2482,12 @@ test.describe('Fase 2: gaveta mobile em 375×667', () => {
 
 test.describe('Fase 2: scroll-spy, Dendê 1:1 e Rever abertura (1440)', () => {
   test.use(DESKTOP)
-  test('cabeçalho e rodapé: scroll-spy marca aria-current="location", Dendê exibe dica e Rever abertura reexecuta cortina', async ({
+  test('cabeçalho e rodapé: scroll-spy marca aria-current="location", Dendê exibe dica e Rever abertura faz o mundo nascer de novo', async ({
     page,
   }) => {
     await abrir(page, 'ligado')
 
     await expect(page.locator('.sinapse-burger')).toHaveCount(0)
-    await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(0)
-
     const dendeBtn = page.locator('.sinapse-passeio-btn')
     await expect(dendeBtn).toBeVisible()
     await dendeBtn.click()
@@ -2505,7 +2503,8 @@ test.describe('Fase 2: scroll-spy, Dendê 1:1 e Rever abertura (1440)', () => {
     await expect(botaoRever).toBeVisible()
     await botaoRever.click()
     await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-abertura-seq', '1')
-    await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(0, { timeout: 4000 })
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-entrada', 'tocando')
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-entrada', 'fim')
   })
 })
 

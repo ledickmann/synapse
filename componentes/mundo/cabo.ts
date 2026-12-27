@@ -43,7 +43,7 @@ function curvasPelaMargem([bx, by]: Ponto, [fx, fy]: Ponto, margem: number): rea
   ]
 }
 
-/** Caminho do cabo, da raiz do receptor à borda do botão, em pontos a no máximo duas células um do outro. */
+/** Caminho do cabo, da raiz do receptor à borda do botão, em pontos vizinhos. */
 export function calcularCabo({ base, botao, margem }: AncorasDoCabo): readonly Ponto[] {
   const curvas = margem === undefined ? curvasPelaTela(base, botao) : curvasPelaMargem(base, botao, margem)
   return curvas.flatMap((curva, i) => percorrerCurva(curva).slice(i === 0 ? 0 : 1))

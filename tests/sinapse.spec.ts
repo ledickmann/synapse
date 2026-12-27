@@ -1,9 +1,10 @@
 // A sinapse, o cabo, o Dendê que voa e a entrada do mundo (componentes/mundo/).
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { calcularCabo, comprimentoDoCabo, pintarCabo, posicoesDosPulsos } from '../componentes/mundo/cabo.ts'
 import { DURACAO_ENTRADA_MS, linhaDoAnel, raioDaEntrada } from '../componentes/mundo/entrada.ts'
 import { gotasEm, pintarReceptor, pintarTerminal, semearGotas } from '../componentes/mundo/sinapse.ts'
 import { CAIXA_VOADOR, rotaDoVoador, VOLTA_MS, zonaLivre, type Retangulo } from '../componentes/mundo/voador.ts'
+import { esperarMundo, esperarRevelar, ligar } from './comum.ts'
 
 test.describe('Sinapse: desenho (componentes/mundo/sinapse.ts)', () => {
   test('o terminal e o receptor são iguais em toda visita e cabem na caixa', () => {
@@ -153,5 +154,344 @@ test.describe('Entrada do mundo (componentes/mundo/entrada.ts)', () => {
       linha.every((v) => v === 0),
       'linha fora do anel',
     ).toBe(true)
+  })
+})
+
+/** Textos sem fundo opaco, molduras e botões de uma parte da página, em pixels da tela, pela árvore da página. */
+async function pecasDaTela(page: Page, seletor: string) {
+  return page.evaluate((alvo) => {
+    const raiz = document.querySelector(alvo)
+    const pincel = document.createElement('canvas').getContext('2d')
+    const textos: { nome: string; x0: number; y0: number; x1: number; y1: number }[] = []
+    const molduras: typeof textos = []
+    if (!raiz || !pincel) return { textos, molduras }
+    const guardar = (destino: typeof textos, nome: string, { left, top, right, bottom }: DOMRect) =>
+      destino.push({ nome: nome.slice(0, 30), x0: left, y0: top, x1: right, y1: bottom })
+    const andar = (el: Element) => {
+      const estilo = getComputedStyle(el)
+      const some = estilo.display === 'none' || estilo.visibility === 'hidden' || estilo.opacity === '0'
+      if (some || el.matches('.sinapse-so-leitor, svg')) return
+      const caixa = el.getBoundingClientRect()
+      if (el instanceof HTMLCanvasElement) {
+        guardar(molduras, `canvas ${el.className}`, caixa)
+        return
+      }
+      const temFundo = !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(estilo.backgroundColor)
+      if (el !== raiz && caixa.width > 0 && (temFundo || Number.parseFloat(estilo.borderTopWidth) > 0)) {
+        guardar(molduras, `${el.className}`, caixa)
+        return
+      }
+      for (const no of el.childNodes) {
+        if (no instanceof Element) andar(no)
+        const texto = no.nodeType === Node.TEXT_NODE ? (no.textContent ?? '').trim() : ''
+        if (texto === '') continue
+        const faixa = document.createRange()
+        faixa.selectNodeContents(no)
+        for (const linha of faixa.getClientRects()) {
+          pincel.font = `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`
+          const medida = pincel.measureText(estilo.textTransform === 'uppercase' ? texto.toUpperCase() : texto)
+          const base = linha.top + medida.fontBoundingBoxAscent
+          const topo = base - medida.actualBoundingBoxAscent
+          guardar(
+            textos,
+            texto,
+            new DOMRect(linha.left, topo, linha.width, base + medida.actualBoundingBoxDescent - topo),
+          )
+        }
+      }
+    }
+    andar(raiz)
+    return { textos, molduras }
+  }, seletor)
+}
+
+const rolarAte = (page: Page, seletor: string, folga = 0) =>
+  page.evaluate(
+    async ([alvo, sobra]) => {
+      const el = document.querySelector(alvo)
+      window.scrollTo({ top: (el?.getBoundingClientRect().top ?? 0) + scrollY - sobra, behavior: 'instant' })
+      await new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir)))
+    },
+    [seletor, folga] as const,
+  )
+
+type Peca = Awaited<ReturnType<typeof pecasDaTela>>['textos'][number]
+
+/** Onde o cabo chega ao botão do Contato e o que ele cruza no caminho, pelos pixels do canvas. */
+async function medirCabo(page: Page, pecas: readonly Peca[]) {
+  return page.evaluate((soltos) => {
+    const tela = document.querySelector<HTMLCanvasElement>('[data-fio="larga"], [data-fio="contato"]')
+    const botao = document.querySelector('#contato .sinapse-botao-grande')?.getBoundingClientRect()
+    const dados = tela?.getContext('2d')?.getImageData(0, 0, tela.width, tela.height).data
+    if (!tela || !botao || !dados) return null
+    const { left, top, width: largura } = tela.getBoundingClientRect()
+    const lado = largura / tela.width
+    const cheia = (px: number, py: number) => {
+      const [x, y] = [Math.floor((px - left) / lado), Math.floor((py - top) / lado)]
+      if (x < 0 || y < 0 || x >= tela.width || y >= tela.height) return false
+      return (dados[(y * tela.width + x) * 4 + 3] ?? 0) === 255
+    }
+    const contar = (x0: number, y0: number, x1: number, y1: number) => {
+      let total = 0
+      for (let y = y0 + 1; y < y1 - 1; y += lado)
+        for (let x = x0 + 1; x < x1 - 1; x += lado) if (cheia(x, y)) total += 1
+      return total
+    }
+    const meio = (botao.top + botao.bottom) / 2
+    const colunas = Array.from({ length: 40 }, (_, i) => meio - 20 + i).filter((y) => cheia(botao.right + 1, y))
+    return {
+      porBaixoDoBotao: contar(botao.left, botao.top, botao.right - lado * 5, botao.bottom),
+      meioDoCabo: colunas.length > 0 ? ((colunas[0] ?? 0) + (colunas.at(-1) ?? 0)) / 2 - meio : null,
+      cruzados: soltos.filter(({ x0, y0, x1, y1 }) => contar(x0, y0, x1, y1) > 0).map(({ nome }) => nome),
+      sobra: document.documentElement.scrollWidth - innerWidth,
+    }
+  }, pecas)
+}
+
+/** A revelação começa um instante depois de a seção aparecer: espera o botão parar no lugar dele. */
+async function esperarBotaoParar(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    for (let el = document.querySelector('#contato .sinapse-botao-grande'); el; el = el.parentElement) {
+      if (!new DOMMatrixReadOnly(getComputedStyle(el).transform).isIdentity) return false
+    }
+    return true
+  })
+}
+
+const LARGURAS = [
+  [320, 640],
+  [360, 740],
+  [390, 844],
+  [430, 900],
+  [532, 850],
+  [768, 1024],
+  [900, 800],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+  [1920, 1080],
+] as const
+
+for (const [width, height] of LARGURAS) {
+  test.describe(`Sinapse na página (${width} px)`, () => {
+    test.use({ viewport: { width, height }, isMobile: width < 768, hasTouch: width < 768 })
+
+    test(`X16: o cabo termina no botão do Contato e o Dendê voa num vão livre, em ${width} px`, async ({ page }) => {
+      await page.goto('/')
+      await ligar(page)
+      await esperarMundo(page)
+
+      const larga = width >= 1024
+      const voador = page.locator('.sinapse-voador')
+      const k = width < 768 ? 2 : 3
+      // O balão do Dendê do topo abre e fecha sozinho. No celular, o voador sai de cena com ele aberto; no computador, os
+      // dois aparecem juntos, e o balão conta como peça.
+      await page.addStyleTag({
+        content: `.sinapse-balao { animation: none !important; opacity: ${larga ? 1 : 0} !important }`,
+      })
+      for (const secao of larga ? ['topo', 'trabalhos', 'perguntas', 'contato'] : ['topo']) {
+        await rolarAte(page, `#${secao}`, secao === 'topo' ? 0 : 40)
+        await expect(voador, `zona de voo em ${secao}`).toHaveAttribute('data-zona', /^[-\d]+(,\d+){4}$/)
+        await esperarRevelar(page)
+        const [x = 0, y = 0, ax = 0, ay = 0, h = 0] = ((await voador.getAttribute('data-zona')) ?? '')
+          .split(',')
+          .map(Number)
+        const caixa = { w: CAIXA_VOADOR.w, h }
+        const { textos, molduras } = await pecasDaTela(page, `#${secao}`)
+        expect(textos.length + molduras.length, `peças em ${secao}`).toBeGreaterThan(2)
+        if (larga && secao === 'topo') expect(molduras.map(({ nome }) => nome)).toContain('sinapse-balao')
+        const batidas = new Set<string>()
+        for (let i = 0; i < 40; i++) {
+          const lugar = rotaDoVoador((i / 40) * VOLTA_MS, { x, y, ax, ay })
+          const [x0, y0] = [lugar.x - (caixa.w * k) / 2, lugar.y - (caixa.h * k) / 2]
+          for (const peca of [...textos, ...molduras]) {
+            const longe =
+              x0 >= peca.x1 - 1 ||
+              x0 + caixa.w * k <= peca.x0 + 1 ||
+              y0 >= peca.y1 - 1 ||
+              y0 + caixa.h * k <= peca.y0 + 1
+            if (!longe) batidas.add(`${secao}: ${peca.nome}`)
+          }
+        }
+        expect([...batidas], 'peças em que o voador encosta').toEqual([])
+      }
+
+      await rolarAte(page, '#contato .sinapse-botao-grande', height * 0.6)
+      await esperarBotaoParar(page)
+      const { textos, molduras } = await pecasDaTela(page, '#contato')
+      // Pela margem do celular, o cabo também não passa por trás do formulário.
+      const caixas = larga ? [] : molduras.filter(({ nome }) => !/^(sinapse-botao|canvas) /.test(nome))
+      const cabo = await medirCabo(page, [...textos, ...caixas])
+      expect(cabo).not.toBeNull()
+      expect(cabo?.meioDoCabo, 'o cabo encosta na borda do botão').not.toBeNull()
+      expect(Math.abs(cabo?.meioDoCabo ?? 99), 'do meio do cabo ao meio do botão').toBeLessThanOrEqual(2)
+      expect(cabo?.porBaixoDoBotao, 'cabo por baixo do botão').toBe(0)
+      expect(cabo?.cruzados, 'textos que o cabo cruza').toEqual([])
+      expect(cabo?.sobra, 'rolagem horizontal').toBeLessThanOrEqual(0)
+    })
+  })
+}
+
+test.describe('Entrada na página', () => {
+  test('X16: o anel nasce da tecla, e fora dele ainda se vê a página calma', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    await page.getByTestId('ligar-animacoes').click()
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-modo', 'calmo')
+    const visto = await page.evaluate(async () => {
+      const tecla = document.querySelector<HTMLElement>('[data-testid="ligar-animacoes"]')
+      const caixa = tecla?.getBoundingClientRect()
+      tecla?.click()
+      const inicio = performance.now()
+      let tela = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
+      while (performance.now() - inicio < 350 || !tela) {
+        await new Promise(requestAnimationFrame)
+        tela = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
+      }
+      if (!caixa) return null
+      const k = tela.getBoundingClientRect().width / tela.width
+      const pixels = tela.getContext('2d')?.getImageData(0, 0, tela.width, tela.height).data
+      const alfa = (x: number, y: number) =>
+        pixels?.[(Math.floor(y / k) * (tela?.width ?? 0) + Math.floor(x / k)) * 4 + 3]
+      const [cx, cy] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]
+      const voador = document.querySelector('.sinapse-voador')
+      return {
+        naTecla: [alfa(cx, cy), alfa(cx - 24, cy), alfa(cx + 24, cy), alfa(cx, cy - 24), alfa(cx, cy + 24)],
+        nosCantos: [alfa(4, 4), alfa(1276, 4), alfa(4, 790), alfa(1276, 790)],
+        voador: voador && getComputedStyle(voador).visibility,
+      }
+    })
+    expect(visto).toEqual({ naTecla: Array(5).fill(255), nosCantos: Array(4).fill(0), voador: 'hidden' })
+  })
+
+  test('X16: Rever abertura tira o voador de cena até o anel passar', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    const voador = page.locator('.sinapse-voador')
+    await expect(voador).toBeVisible()
+    await page.getByRole('button', { name: 'Rever abertura' }).evaluate((el: HTMLElement) => el.click())
+    await expect(voador).toBeHidden()
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-entrada', 'fim')
+    await expect(voador).toBeVisible()
+  })
+
+  test('X16: o mundo nasce em até 1,2 s, da tecla, e Rever abertura repete', async ({ page }) => {
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    // Na segunda vez, o mundo já está preparado: o que se mede é só o anel.
+    const pagina = page.locator('.sinapse-invol')
+    await page.getByTestId('ligar-animacoes').click()
+    await expect(pagina).toHaveAttribute('data-modo', 'calmo')
+    const duracao = await page.evaluate(async () => {
+      const invol = document.querySelector('.sinapse-invol')
+      const inicio = performance.now()
+      document.querySelector<HTMLElement>('[data-testid="ligar-animacoes"]')?.click()
+      while (invol?.getAttribute('data-entrada') !== 'fim') await new Promise(requestAnimationFrame)
+      return performance.now() - inicio
+    })
+    expect(duracao).toBeLessThanOrEqual(1200)
+    await page.getByRole('button', { name: 'Rever abertura' }).click()
+    await expect(pagina).toHaveAttribute('data-entrada', 'tocando')
+    await expect(pagina).toHaveAttribute('data-entrada', 'fim')
+  })
+
+  test('X16: nas partes sem vão, o voador passa atrás das molduras, e com o balão aberto ele sai do celular', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    const camada = (seletor: string) => page.locator(seletor).evaluate((el) => Number(getComputedStyle(el).zIndex))
+    expect(await camada('.sinapse-voador')).toBeLessThan(await camada('main'))
+    await page.locator('.sinapse-pouso-btn').click()
+    await expect(page.locator('.sinapse-balao')).toHaveAttribute('data-forcado', 'true')
+    await expect(page.locator('.sinapse-voador')).toHaveAttribute('data-zona', '')
+  })
+
+  test('X16: girar o aparelho, mudar a janela e abrir uma pergunta levam o cabo junto com o botão', async ({
+    page,
+  }) => {
+    const erros: string[] = []
+    page.on('pageerror', (erro) => erros.push(erro.message))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    const montadas = () => page.locator('[data-fio]').evaluateAll((els) => els.map((el) => el.getAttribute('data-fio')))
+    /** Do pé do canvas do cabo ao meio do botão, na página: só muda com o tamanho da célula. */
+    const folga = () =>
+      page.evaluate(() => {
+        const altoDe = (el: Element | null) => (el?.getBoundingClientRect().top ?? 0) + scrollY
+        const tela = document.querySelector<HTMLElement>('[data-fio="contato"]')
+        const botao = document.querySelector<HTMLElement>('#contato .sinapse-contato-cta')
+        return altoDe(tela) + (tela?.offsetHeight ?? 0) - altoDe(botao)
+      })
+    await expect.poll(montadas).toEqual(['topo', 'contato'])
+    const antes = await folga()
+    await page
+      .locator('#perguntas details')
+      .first()
+      .evaluate((el: HTMLDetailsElement) => {
+        el.open = true
+      })
+    await expect.poll(async () => Math.abs((await folga()) - antes)).toBeLessThanOrEqual(2)
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect.poll(montadas).toEqual(['larga'])
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(montadas).toEqual(['topo', 'contato'])
+    expect(erros).toEqual([])
+  })
+
+  test('X16: rolar não congela o voador, e ele volta a voar quando o aparelho deixa de pedir menos movimento', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'normal')
+    await rolarAte(page, '#trabalhos', 40)
+    await expect(page.locator('.sinapse-voador')).toBeInViewport()
+    const passos = await page.evaluate(async () => {
+      const voador = document.querySelector<HTMLElement>('.sinapse-voador')
+      const lugares = new Set<string>()
+      const inicio = performance.now()
+      while (performance.now() - inicio < 1500) {
+        window.scrollBy({ top: 2, behavior: 'instant' })
+        await new Promise(requestAnimationFrame)
+        lugares.add(voador?.style.transform ?? '')
+      }
+      return lugares.size
+    })
+    expect(passos, 'lugares do voador em 1,5 s rolando').toBeGreaterThan(6)
+  })
+
+  test('X16: fechar tudo de uma vez numa tela alta não solta o cabo do botão', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1200 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    const abrirTudo = (aberto: boolean) =>
+      page.locator('main details').evaluateAll((els, valor) => {
+        for (const el of els) if (el instanceof HTMLDetailsElement) el.open = valor
+      }, aberto)
+    const altura = () => page.evaluate(() => document.documentElement.scrollHeight)
+    const fechada = await altura()
+    await abrirTudo(true)
+    await expect.poll(altura).toBeGreaterThan(fechada + 400)
+    await abrirTudo(false)
+    await expect.poll(altura).toBe(fechada)
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await expect.poll(async () => Math.abs((await medirCabo(page, []))?.meioDoCabo ?? 99)).toBeLessThanOrEqual(2)
   })
 })

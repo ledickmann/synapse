@@ -1,4 +1,4 @@
-/* Sinapse: base, carregamento, cabeçalho, hero, seções, trabalhos, perguntas, contato e rodapé.
+/* Sinapse: base, cabeçalho, hero, seções, trabalhos, perguntas, contato e rodapé.
    As cores vêm só dos tokens em app/tokens.css (G26).
    Estilos de mascote, rede neural/serviços, Quem faz, tecla e site calmo vivem em app/estilos/*.css. */
 
@@ -112,7 +112,8 @@ main#conteudo-principal:focus {
   background: var(--color-sinapse-fundo);
 }
 
-.sinapse-invol[data-modo="ligado"] {
+/* Até o mundo cobrir a tela, por trás dele ainda está a página calma. */
+.sinapse-invol[data-entrada="fim"] {
   background: var(--color-sinapse-marrom);
 }
 
@@ -127,7 +128,32 @@ main#conteudo-principal:focus {
   pointer-events: none;
 }
 
-.sinapse-fundo {
+@keyframes sinapse-piscar {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A sinapse fica presa à página, e não à tela: o cabo não treme ao rolar. */
+.sinapse-cabos {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sinapse-voador {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sinapse-fundo,
+.sinapse-cabos-tela,
+.sinapse-voador {
   display: block;
   max-width: none;
   image-rendering: pixelated;
@@ -138,24 +164,6 @@ main#conteudo-principal:focus {
 .sinapse-invol > .sinapse-assinatura {
   position: relative;
   z-index: 1;
-}
-
-/* ---------- Passagem do play (cortina em losangos no canvas) ---------- */
-
-.sinapse-boot-canvas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 60;
-  max-width: none;
-  pointer-events: none;
-  image-rendering: pixelated;
-}
-
-@keyframes sinapse-piscar {
-  50% {
-    opacity: 0;
-  }
 }
 
 /* ---------- Cabeçalho ---------- */
@@ -2303,7 +2311,6 @@ main#conteudo-principal:focus {
     transform: translateX(-64px);
   }
 
-  .sinapse-boot-canvas,
   .sinapse-fio,
   .sinapse-marquee-copia-antes {
     display: none;
@@ -2377,7 +2384,6 @@ main#conteudo-principal:focus {
   transform: translateX(-64px);
 }
 
-.sinapse-invol[data-motion="reduzido"] .sinapse-boot-canvas,
 .sinapse-invol[data-motion="reduzido"] .sinapse-fio,
 .sinapse-invol[data-motion="reduzido"] .sinapse-marquee-copia-antes {
   display: none;

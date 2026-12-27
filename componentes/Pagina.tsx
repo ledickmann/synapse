@@ -7,10 +7,10 @@ import type { AssuntoWhatsApp } from '@/lib/contato'
 import type { Servico } from '@/lib/oferta'
 import { PULAR_CONTEUDO } from '@/lib/texto'
 import { Cabecalho } from './Cabecalho'
-import { Carregamento } from './Carregamento'
 import { Contato, Rodape } from './Contato'
 import { Hero } from './Hero'
 import { useLigar } from './ligar'
+import type { Toque } from './mundo/palco'
 import { Perguntas } from './Perguntas'
 import { DitherDivider } from './pixel/DitherDivider'
 import { adiantarPrimeiraTela, baixarEfeitos, baixarMundo } from './primeira-tela'
@@ -20,14 +20,40 @@ import { comReserva } from './tardio'
 import { TeclaLigar } from './TeclaLigar'
 import { Trabalhos } from './Trabalhos'
 
+/** Se o script do mundo não chega, a página não espera por ele: fica o fundo liso, com tudo legível (X9). */
+function SemMundo({
+  sequencia,
+  aoAbrir,
+}: {
+  readonly sequencia: number
+  readonly aoAbrir: (sequencia: number) => void
+}) {
+  useEffect(() => aoAbrir(sequencia), [sequencia, aoAbrir])
+  return null
+}
+
 // Ficam fora do JS inicial (G10): baixam quando a pessoa chega na tecla.
-const Mundo = dynamic(() => comReserva(baixarMundo().then((m) => m.Mundo)), { ssr: false })
+const Mundo = dynamic(
+  () =>
+    comReserva(
+      baixarMundo().then((m) => m.Mundo),
+      SemMundo,
+    ),
+  { ssr: false },
+)
 const CamadaFx = dynamic(() => comReserva(baixarEfeitos().then((m) => m.CamadaFx)), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
 export type PedidoServicoExterno = {
   readonly id: number
   readonly servico: Servico
+}
+
+/** Meio do botão ou link acionado, por mouse, dedo ou teclado: é de lá que o mundo nasce. */
+function lerToque(alvo: EventTarget): Toque {
+  const elemento = alvo instanceof Element ? (alvo.closest('button, a') ?? alvo) : document.documentElement
+  const { left, top, width, height } = elemento.getBoundingClientRect()
+  return { x: left + width / 2, y: top + height / 2, quandoMs: performance.now() }
 }
 
 function assinarMovimento(aoMudar: () => void): () => void {
@@ -62,6 +88,8 @@ export function Pagina({
   }, [])
   const [raioX, setRaioX] = useState(false)
   const [aberturaSeq, setAberturaSeq] = useState(0)
+  const [abertura, setAbertura] = useState<number | null>(null)
+  const toqueRef = useRef<Toque>({ x: 0, y: 0, quandoMs: 0 })
   const [secaoAtiva, setSecaoAtiva] = useState('topo')
   const [secoesVistas, setSecoesVistas] = useState<Readonly<Record<string, boolean>>>({})
   const [servicoExterno, setServicoExterno] = useState<PedidoServicoExterno | null>(null)
@@ -102,10 +130,14 @@ export function Pagina({
       data-pronto={pronto ? 'true' : 'false'}
       data-xray={raioX ? 'true' : 'false'}
       data-abertura-seq={aberturaSeq}
+      data-entrada={ligado ? (abertura === aberturaSeq ? 'fim' : 'tocando') : undefined}
       data-servico-externo={servicoExterno?.servico}
+      onClickCapture={(evento) => {
+        // Um clique enquanto o mundo ainda nasce não muda o ponto de onde ele sai.
+        if (!ligado || abertura === aberturaSeq) toqueRef.current = lerToque(evento.target)
+      }}
     >
-      {ligado && <Carregamento sequencia={aberturaSeq} movimento={!reduzido} />}
-      {montada && <Mundo movimento={movimento} />}
+      {montada && <Mundo movimento={movimento} sequencia={aberturaSeq} toqueRef={toqueRef} aoAbrir={setAbertura} />}
       {movimento && <CamadaFx ativo={movimento} />}
       <a href="#conteudo-principal" className="sinapse-pular-conteudo">
         {PULAR_CONTEUDO}
@@ -121,7 +153,10 @@ export function Pagina({
             <TeclaLigar
               ligado={ligado}
               menosMovimento={reduzido}
-              aoAlternar={() => alternar(secaoAtiva)}
+              aoAlternar={() => {
+                setAbertura(null)
+                alternar(secaoAtiva)
+              }}
               aoAproximar={() => adiantarPrimeiraTela(reduzido)}
             />
           }

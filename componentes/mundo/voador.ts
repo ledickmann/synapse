@@ -9,12 +9,15 @@ import { rampaQuente } from './sinapse'
 export const VOLTA_MS = 7200
 
 /** Centro e folga do voo, na unidade de quem chama. */
-export type ZonaDeVoo = { readonly x: number; readonly y: number; readonly ax: number; readonly ay: number }
+export type ZonaDeVoo = Record<'x' | 'y' | 'ax' | 'ay', number> & {
+  /** Altura dele nesse vão, em células: num vão baixo, o jato encurta. */
+  readonly altura: number
+}
 
 /** Onde ele está num instante da volta, e para que lado vai. */
 export function rotaDoVoador(
   tMs: number,
-  { x, y, ax, ay }: ZonaDeVoo,
+  { x, y, ax, ay }: Omit<ZonaDeVoo, 'altura'>,
 ): { readonly x: number; readonly y: number; readonly lado: -1 | 1 } {
   const angulo = (tMs / VOLTA_MS) * Math.PI * 2
   return { x: x + Math.cos(angulo) * ax, y: y + Math.sin(angulo * 2) * ay, lado: Math.sin(angulo) <= 0 ? 1 : -1 }
@@ -67,9 +70,9 @@ export function zonaLivre(
 
 /** Caixa do que é opaco nele, em células: a bola em cima, o corpo e o jato. O brilho em volta fica de fora. */
 export const CAIXA_VOADOR = { w: 28, h: 53, acimaDoCorpo: 11 } as const
-/** No celular, o vão entre o nome e o cabeçalho é baixo: o jato encurta para ele caber. */
-export const CAIXA_VOADOR_BAIXA = { ...CAIXA_VOADOR, h: 47 } as const
-/** Tamanho do quadro e lugar do corpo de 26×28 dentro dele, com espaço para o brilho. */
+/** Alturas com o jato inteiro e com o jato curto, que cabe no vão entre o nome e o cabeçalho do celular. */
+export const ALTURAS_VOADOR = [CAIXA_VOADOR.h, 47] as const
+/** Tamanho do quadro e lugar do corpo dentro dele, com espaço para o brilho. */
 export const QUADRO_VOADOR = { w: 54, h: 60, corpoX: 14, corpoY: 15 } as const
 
 const BALANCO = [-1, 0, 1, 0] as const

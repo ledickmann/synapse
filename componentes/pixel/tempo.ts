@@ -91,7 +91,7 @@ export function easeOutQuad(t: number): number {
   return 1 - (1 - x) * (1 - x)
 }
 
-/** Aceleração e desaceleração quadráticas simétricas (cortinas e varreduras). */
+/** Aceleração e desaceleração quadráticas simétricas (varreduras). */
 export function easeInOutQuad(t: number): number {
   const x = limitar01(t)
   return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2

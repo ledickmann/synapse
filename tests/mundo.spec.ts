@@ -5,7 +5,7 @@ import { CEU_FOLGA, desvioDoCeu, pintarCeu, tomDoCeu } from '../componentes/mund
 import { LUGARES, pintarNeuronio, tomDoNeuronio, topoNaTela } from '../componentes/mundo/camadas.ts'
 import { BORDA_LEITURA, mascaraDeLeitura } from '../componentes/mundo/leitura.ts'
 import { CAMPOS, gerarNeuronio, TIPO } from '../componentes/mundo/neuronio.ts'
-import { CELULAR, DESKTOP, esperarMundo, ligar } from './comum.ts'
+import { CELULAR, DESKTOP, esperarMundo, ligar, esperarRevelar } from './comum.ts'
 
 const TELAS = [
   ['390×844', CELULAR],
@@ -181,6 +181,28 @@ async function textosSoltos(page: Page): Promise<TextoSolto[]> {
     )
     const brilho = ([r, g, b]: readonly number[]) => (r ?? 0) * 0.2126 + (g ?? 0) * 0.7152 + (b ?? 0) * 0.0722
     const k = Math.round(mundo.getBoundingClientRect().width / mundo.width)
+    // A sinapse e o voador ficam entre o mundo e o texto.
+    const porCima = Array.from(document.querySelectorAll<HTMLCanvasElement>('.sinapse-cabos-tela, .sinapse-voador'))
+      .filter((tela) => tela.checkVisibility({ visibilityProperty: true }) && tela.width > 0)
+      .map((tela) => {
+        const { left, top, width } = tela.getBoundingClientRect()
+        const dados = tela.getContext('2d')?.getImageData(0, 0, tela.width, tela.height).data
+        return { left, top, lado: width / tela.width, w: tela.width, h: tela.height, dados }
+      })
+    type Ponto = [number, number, number]
+    const sobrepor = (pixel: Ponto, cx: number, cy: number): Ponto => {
+      let [r, g, b] = pixel
+      for (const { left, top, lado, w, h, dados } of porCima) {
+        const [x, y] = [Math.floor((cx - left) / lado), Math.floor((cy - top) / lado)]
+        if (!dados || x < 0 || y < 0 || x >= w || y >= h) continue
+        const i = (y * w + x) * 4
+        const a = (dados[i + 3] ?? 0) / 255
+        r += ((dados[i] ?? 0) - r) * a
+        g += ((dados[i + 1] ?? 0) - g) * a
+        b += ((dados[i + 2] ?? 0) - b) * a
+      }
+      return [r, g, b]
+    }
     const achados: TextoSolto[] = []
     const andar = document.createTreeWalker(invol, NodeFilter.SHOW_TEXT)
     while (andar.nextNode()) {
@@ -206,13 +228,14 @@ async function textosSoltos(page: Page): Promise<TextoSolto[]> {
         else if (fundo[3] > 0) vidros.unshift(fundo)
       }
       if (opaco) continue
-      const atras: [number, number, number][] = []
+      const atras: Ponto[] = []
       let estrelas = 0
       for (const { left, right, top, bottom } of caixas) {
         for (let y = Math.max(0, Math.floor(top / k)); y < Math.min(mundo.height, Math.ceil(bottom / k)); y++) {
           for (let x = Math.max(0, Math.floor(left / k)); x < Math.min(mundo.width, Math.ceil(right / k)); x++) {
             const i = (y * mundo.width + x) * 4
-            let pixel: [number, number, number] = [pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0]
+            const doMundo: Ponto = [pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0]
+            let pixel = sobrepor(doMundo, (x + 0.5) * k, (y + 0.5) * k)
             if (vidros.length === 0 && deEstrela.has(pixel.join())) estrelas += 1
             for (const [r, g, b, a] of vidros) {
               pixel = [pixel[0] + (r - pixel[0]) * a, pixel[1] + (g - pixel[1]) * a, pixel[2] + (b - pixel[2]) * a]
@@ -258,12 +281,7 @@ for (const [tela, opcoes] of TELAS) {
       const fim = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
       for (let y = 0; y < fim + 200; y += 200) {
         await rolar(page, y)
-        // A revelação da seção desloca o texto por alguns quadros.
-        await page.waitForFunction(() =>
-          document
-            .getAnimations()
-            .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
-        )
+        await esperarRevelar(page)
         for (const { texto, onde, grande, cor, atras, estrelas, esquecido } of await textosSoltos(page)) {
           conferidos.add(texto)
           const razao = razaoContraste(cor, atras)

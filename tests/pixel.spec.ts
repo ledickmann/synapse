@@ -1,4 +1,4 @@
-// Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit, PixelFX e cortina.
+// Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit e PixelFX.
 // Uso: pnpm verificar:testes tests/pixel.spec.ts
 import { expect, test, type Page } from '@playwright/test'
 import {
@@ -45,12 +45,6 @@ import {
   somarBrilho,
   somarLuz,
 } from '../componentes/pixel/buffer.ts'
-import {
-  ALTURA_CORTINA,
-  desenharCortinaAbertura,
-  DURACAO_CORTINA_MS,
-  LARGURA_CORTINA,
-} from '../componentes/pixel/cortina.ts'
 import {
   calcularCaixaSujaFx,
   criarInstanciaFx,
@@ -484,32 +478,6 @@ test.describe('Barramento e renderização de PixelFX 32-bit (fx.ts e efeitos.ts
       const ativoFim = desenharInstanciaFx(q, inst, 1000 + inst.duracaoMs + 1, 2, PALETA_TESTE)
       expect(ativoFim, `${evento.tipo} encerrado após a duração`).toBe(false)
     }
-  })
-})
-
-test.describe('Cortina de abertura suave em losangos 32-bit (componentes/pixel/cortina.ts)', () => {
-  test('opera em 240x135 com duração ≤ 400 ms, cobre 100% em p=0, abre em losangos no meio e zera em p=1', () => {
-    expect(LARGURA_CORTINA).toBe(240)
-    expect(ALTURA_CORTINA).toBe(135)
-    expect(DURACAO_CORTINA_MS, 'duração da cortina ≤ 400 ms (D-04 Opção B)').toBeLessThanOrEqual(400)
-
-    const q = criarQuadro(LARGURA_CORTINA, ALTURA_CORTINA)
-    const dest = new Uint8ClampedArray(q.col.length)
-    const totalPixels = LARGURA_CORTINA * ALTURA_CORTINA
-
-    desenharCortinaAbertura(q, 0, PALETA_TESTE, 7919)
-    descarregarQuadro(q, dest)
-    expect(contarPixelsVisiveis(dest), 'cortina opaca no quadro inicial').toBe(totalPixels)
-
-    desenharCortinaAbertura(q, 0.56, PALETA_TESTE, 7919)
-    descarregarQuadro(q, dest)
-    const meioVisiveis = contarPixelsVisiveis(dest)
-    expect(meioVisiveis, 'cortina parcialmente aberta no meio').toBeGreaterThan(0)
-    expect(meioVisiveis, 'abertura já liberou parte significativa da viewport').toBeLessThan(totalPixels * 0.65)
-
-    desenharCortinaAbertura(q, 1, PALETA_TESTE, 7919)
-    descarregarQuadro(q, dest)
-    expect(contarPixelsVisiveis(dest), 'cortina totalmente transparente ao encerrar').toBe(0)
   })
 })
 

@@ -330,8 +330,8 @@ test.describe('X12 play', () => {
     await esperarEntrada(page)
     await page.getByRole('button', { name: 'Rever abertura' }).click()
     await expect(invol(page)).toHaveAttribute('data-modo', 'ligado')
-    await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(1)
-    await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(0, { timeout: 4000 })
+    await expect(invol(page)).toHaveAttribute('data-entrada', 'fim')
+    await expect(page.locator('canvas.sinapse-fundo')).toHaveAttribute('data-mundo', 'pronto')
   })
 
   test('X12: play e desliga dez vezes seguidas termina no estado do último clique', async ({ page }) => {
@@ -388,7 +388,6 @@ test.describe('X12 menos movimento', () => {
 
     await ligar(page)
     await expect(invol(page)).toHaveAttribute('data-motion', 'reduzido')
-    await expect(page.locator('.sinapse-boot-canvas'), 'sem passagem animada').toHaveCount(0)
     const dendes = page.locator('canvas[data-mascote]')
     await expect(dendes).toHaveCount(7)
     for (let i = 0; i < 7; i++) {
@@ -410,30 +409,28 @@ test.describe('X12 menos movimento', () => {
     expect(await animacoesRodando(page)).toBe(0)
   })
 
-  test('X12: a passagem do play não toca sozinha quando o aparelho deixa de pedir menos movimento', async ({
-    page,
-  }) => {
+  test('X12: a entrada não toca sozinha quando o aparelho deixa de pedir menos movimento', async ({ page }) => {
     await page.goto('/')
     await esperarEntrada(page)
     await ligar(page)
     await page.evaluate(() => {
-      const registro = { cortinas: 0 }
+      const registro = { entradas: 0 }
       Object.assign(window, { __registro: registro })
-      new MutationObserver((mudancas) => {
-        for (const no of mudancas.flatMap((m) => Array.from(m.addedNodes))) {
-          if (no instanceof Element && no.matches('.sinapse-boot-canvas')) registro.cortinas += 1
-        }
-      }).observe(document.body, { childList: true, subtree: true })
+      const pagina = document.querySelector('.sinapse-invol')
+      if (!pagina) return
+      new MutationObserver(() => {
+        if (pagina.getAttribute('data-entrada') === 'tocando') registro.entradas += 1
+      }).observe(pagina, { attributes: true, attributeFilter: ['data-entrada'] })
     })
-    const cortinas = () =>
-      page.evaluate(() => (window as unknown as { __registro: { cortinas: number } }).__registro.cortinas)
+    const entradas = () =>
+      page.evaluate(() => (window as unknown as { __registro: { entradas: number } }).__registro.entradas)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect(invol(page)).toHaveAttribute('data-motion', 'normal')
     await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(1)
-    expect(await cortinas(), 'cortina sem ninguém pedir').toBe(0)
+    expect(await entradas(), 'entrada sem ninguém pedir').toBe(0)
 
     await page.getByRole('button', { name: 'Rever abertura' }).click()
-    await expect.poll(cortinas, 'cortina pedida').toBe(1)
+    await expect.poll(entradas, 'entrada pedida').toBe(1)
   })
 })
 

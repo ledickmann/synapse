@@ -4,8 +4,8 @@
 // Uso: pnpm build && pnpm start --port 3100   e depois   $env:PORTA='3100'; pnpm verificar:perf-quadros
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { chromium } from '@playwright/test'
-import { CELULAR, esperarEntrada, esperarMundo, ligar } from '../tests/comum.ts'
+import { chromium, type Browser, type BrowserContextOptions } from '@playwright/test'
+import { CELULAR, DESKTOP, esperarEntrada, esperarMundo, ligar } from '../tests/comum.ts'
 
 const RAIZ = path.resolve(import.meta.dirname, '..')
 const SAIDA = path.join(RAIZ, 'verificacao', 'perf-quadros.json')
@@ -38,10 +38,34 @@ try {
   process.exit(1)
 }
 
+/** Tarefas acima de 50 ms do play até o mundo cobrir a tela, sem lentidão. */
+async function contarLongasNaEntrada(navegador: Browser, aparelho: BrowserContextOptions): Promise<number> {
+  const contexto = await navegador.newContext(aparelho)
+  const page = await contexto.newPage()
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+  await esperarEntrada(page)
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    const longas: number[] = []
+    Object.assign(window, { __longas: longas })
+    new PerformanceObserver((lista) => longas.push(...lista.getEntries().map((e) => e.duration))).observe({
+      type: 'longtask',
+    })
+  })
+  await ligar(page)
+  await esperarMundo(page)
+  await page.waitForTimeout(300)
+  const longas = await page.evaluate(() => (window as unknown as { __longas: number[] }).__longas)
+  await contexto.close()
+  return longas.length
+}
+
 const navegador = await chromium.launch()
 const corridas: Corrida[] = []
+let longasNaEntrada = 0
 
 try {
+  for (const aparelho of [CELULAR, DESKTOP]) longasNaEntrada += await contarLongasNaEntrada(navegador, aparelho)
   for (let i = 0; i < CORRIDAS; i++) {
     const contexto = await navegador.newContext(CELULAR)
     const page = await contexto.newPage()
@@ -145,6 +169,7 @@ try {
 
 const resumo = {
   geradoEm: new Date().toISOString(),
+  longasNaEntrada,
   corridas,
   medianas: {
     tbtProxyMs: mediana(corridas.map((c) => c.tbtProxyMs)),
@@ -161,10 +186,12 @@ const resumo = {
 
 mkdirSync(path.dirname(SAIDA), { recursive: true })
 writeFileSync(SAIDA, JSON.stringify(resumo, null, 2), 'utf8')
+console.log('Tarefas acima de 50 ms na entrada, sem lentidão (390 e 1440):', longasNaEntrada)
 console.log('Medianas CPU 4x (390x844):', JSON.stringify(resumo.medianas))
 
 const { rafCalmo2s, rafOcioso2s, quadroRolandoMs, rafDesligado2s, longTasksOcioso50 } = resumo.medianas
 if (
+  longasNaEntrada > 0 ||
   rafCalmo2s !== 0 ||
   rafOcioso2s > 40 ||
   quadroRolandoMs > QUADRO_ROLANDO_MS ||
