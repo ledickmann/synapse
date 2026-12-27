@@ -7,11 +7,14 @@ import { BORDA_LEITURA, mascaraDeLeitura, medirTexto, type CaixaDeTexto } from '
 import type { Entrega, Pedido } from './oficina'
 
 const LARGURA_DE_TABLET = 768
+/** Um céu que precisa crescer cresce em blocos, em células: arrastar a borda da janela não pede um a cada passo. */
+const BLOCO_DO_CEU = 64
 
 type Versao = 'claro' | 'escuro'
 type Imagem = Readonly<Record<Versao, HTMLCanvasElement>>
 type Neuronio = { readonly camada: Omit<CamadaNeuronio, 'celulas'>; readonly imagem: Imagem }
-type CeuPronto = { readonly w: number; readonly h: number; readonly imagem: Imagem }
+type Tamanho = { readonly w: number; readonly h: number }
+type CeuPronto = Tamanho & { readonly imagem: Imagem }
 type Solto = { readonly elemento: HTMLElement; readonly caixa: CaixaDeTexto }
 type Recorte = { readonly w: number; readonly h: number; readonly tela: HTMLCanvasElement }
 
@@ -51,12 +54,21 @@ function guardar(entrega: Entrega, paleta: PaletaPixel): void {
   }))
 }
 
+const cobre = (ceu: Tamanho | null, tela: Tamanho) => ceu !== null && ceu.w >= tela.w && ceu.h >= tela.h
+
+/** Lado do céu a pedir: exato na primeira vez, em blocos quando a janela cresce. */
+function ladoDoCeu(preciso: number, atual: number): number {
+  if (atual === 0) return preciso
+  return preciso <= atual ? atual : Math.ceil(preciso / BLOCO_DO_CEU) * BLOCO_DO_CEU
+}
+
 /**
  * Liga o mundo numa janela fixa e devolve a limpeza. Só mede a página quando algo muda de tamanho, e parado não
  * redesenha. Sem `anda`, o fundo fica no lugar enquanto a página rola (X4); só o recorte de leitura segue o texto.
  */
 export function montarMundo(janela: HTMLElement, tela: HTMLCanvasElement, anda: boolean): () => void {
-  const ctx = tela.getContext('2d', { alpha: false })
+  // Com transparência: um canvas opaco aparece preto até o primeiro desenho.
+  const ctx = tela.getContext('2d')
   const main = document.querySelector('main')
   if (!ctx || !main) return () => {}
 
@@ -72,7 +84,9 @@ export function montarMundo(janela: HTMLElement, tela: HTMLCanvasElement, anda: 
   let quadro = 0
   let medirAntes = false
   let ultimoDesenho = ''
+  let aoAvancar = () => {}
   let oficina: Worker | null = null
+  let ceuPedido: Tamanho | null = null
 
   const pintar = (destino: CanvasRenderingContext2D, versao: Versao, camera: number) => {
     if (!ceuPronto) return
@@ -162,33 +176,49 @@ export function montarMundo(janela: HTMLElement, tela: HTMLCanvasElement, anda: 
     if (neuroniosProntos.length > 0) tela.dataset.mundo = 'pronto'
   }
 
+  const encerrarOficina = () => {
+    oficina?.terminate()
+    oficina = null
+    ceuPedido = null
+  }
+
+  const preparar = (telaNova: Tamanho) => {
+    // O preparo em curso já serve: recomeçar atrasaria o mundo a cada passo da janela.
+    if (oficina && cobre(ceuPedido ?? ceuPronto, telaNova)) return
+    const ultimo = ceuPedido ?? ceuPronto
+    encerrarOficina()
+    if (!cobre(ceuPronto, telaNova)) {
+      ceuPedido = { w: ladoDoCeu(telaNova.w, ultimo?.w ?? 0), h: ladoDoCeu(telaNova.h, ultimo?.h ?? 0) }
+    }
+    const pedido: Pedido = { ceu: ceuPedido, neuronios: neuroniosProntos.length === 0 }
+    if (!pedido.ceu && !pedido.neuronios) return
+    oficina = new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' })
+    oficina.addEventListener('message', ({ data }: MessageEvent<Entrega>) => {
+      guardar(data, paleta)
+      if (data.parte === 'neuronios' || !pedido.neuronios) encerrarOficina()
+      aoAvancar()
+    })
+    // Sem a oficina, a página fica no marrom liso, com tudo legível (X9).
+    oficina.addEventListener('error', (evento) => {
+      evento.preventDefault()
+      encerrarOficina()
+      tela.dataset.mundo = 'falhou'
+    })
+    oficina.postMessage(pedido)
+  }
+
   const medirJanela = () => {
     const [larguraNova, alturaNova] = [janela.clientWidth, janela.clientHeight]
     if (larguraNova < 16 || alturaNova < 16) return
     const kNovo = larguraNova < LARGURA_DE_TABLET ? 2 : 3
     const wNovo = Math.ceil(larguraNova / kNovo)
     const hNovo = Math.ceil(alturaNova / kNovo)
-    oficina?.terminate()
-    const aoAvancar = () => mostrar(larguraNova, kNovo, wNovo, hNovo)
-    const cabe = ceuPronto !== null && ceuPronto.w >= wNovo && ceuPronto.h >= hNovo
-    if (cabe) aoAvancar()
-    const pedido: Pedido = {
-      ceu: cabe ? null : { w: Math.max(wNovo, ceuPronto?.w ?? 0), h: Math.max(hNovo, ceuPronto?.h ?? 0) },
-      neuronios: neuroniosProntos.length === 0,
+    const telaNova = { w: wNovo, h: hNovo }
+    aoAvancar = () => {
+      if (cobre(ceuPronto, telaNova)) mostrar(larguraNova, kNovo, wNovo, hNovo)
     }
-    if (!pedido.ceu && !pedido.neuronios) return
-    oficina = new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' })
-    oficina.addEventListener('message', ({ data }: MessageEvent<Entrega>) => {
-      guardar(data, paleta)
-      aoAvancar()
-      if (data.parte === 'neuronios' || !pedido.neuronios) oficina?.terminate()
-    })
-    // Sem a oficina, a página fica no marrom liso, com tudo legível (X9).
-    oficina.addEventListener('error', (evento) => {
-      evento.preventDefault()
-      tela.dataset.mundo = 'falhou'
-    })
-    oficina.postMessage(pedido)
+    aoAvancar()
+    preparar(telaNova)
   }
 
   const olharJanela = new ResizeObserver(medirJanela)
@@ -202,7 +232,7 @@ export function montarMundo(janela: HTMLElement, tela: HTMLCanvasElement, anda: 
   window.addEventListener('scroll', agendar, { passive: true })
 
   return () => {
-    oficina?.terminate()
+    encerrarOficina()
     olharJanela.disconnect()
     olharPagina.disconnect()
     window.removeEventListener('scroll', agendar)

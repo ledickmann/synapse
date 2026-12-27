@@ -141,6 +141,7 @@ type TextoSolto = {
   readonly texto: string
   readonly onde: string
   readonly grande: boolean
+  /** Cor à vista, já com a opacidade do texto. */
   readonly cor: Rgb
   /** Pixel do mundo no percentil 98 de brilho atrás do texto, já sob os fundos translúcidos do caminho. */
   readonly atras: Rgb
@@ -223,13 +224,19 @@ async function textosSoltos(page: Page): Promise<TextoSolto[]> {
       if (atras.length === 0) continue
       atras.sort((a, b) => brilho(a) - brilho(b))
       const estilo = getComputedStyle(pai)
+      const fundoDoTexto = atras[Math.floor(atras.length * 0.98)] ?? [0, 0, 0]
+      let opacidade = 1
+      for (let el: Element | null = pai; el && el !== invol; el = el.parentElement) {
+        opacidade *= Number.parseFloat(getComputedStyle(el).opacity)
+      }
+      const misturar = (canal: number, fundo: number) => Math.round(fundo + (canal - fundo) * opacidade)
       const [r, g, b] = ler(estilo.color)
       achados.push({
         texto: texto.slice(0, 40),
         onde: `${pai.tagName.toLowerCase()}.${pai.className}`,
         grande: Number.parseFloat(estilo.fontSize) >= 24,
-        cor: [r, g, b],
-        atras: atras[Math.floor(atras.length * 0.98)] ?? [0, 0, 0],
+        cor: [misturar(r, fundoDoTexto[0]), misturar(g, fundoDoTexto[1]), misturar(b, fundoDoTexto[2])],
+        atras: fundoDoTexto,
         estrelas,
         esquecido: vidros.length === 0 && !pai.closest('[data-solto]'),
       })
@@ -321,6 +328,45 @@ test.describe('Mundo na página', () => {
     }
     expect(erros).toEqual([])
     await contexto.close()
+  })
+
+  test('aumentar a janela arrastando não pede um céu novo a cada passo', async ({ page }) => {
+    let pedidos = 0
+    page.on('worker', () => (pedidos += 1))
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await page.goto('/')
+    await ligar(page)
+    await esperarMundo(page)
+    pedidos = 0
+    for (let largura = 1212; largura <= 1440; largura += 12) {
+      await page.setViewportSize({ width: largura, height: 800 })
+      await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
+    }
+    await expect
+      .poll(() => page.locator('canvas.sinapse-fundo').evaluate((tela: HTMLCanvasElement) => tela.width))
+      .toBe(480)
+    expect(pedidos, 'céus pedidos em 20 passos').toBeLessThanOrEqual(2)
+  })
+
+  test('X9: sem o worker, o fundo fica no marrom liso, sem caixa preta', async ({ page }) => {
+    await page.route('**/*worker*.js', (rota) => rota.abort())
+    await page.goto('/')
+    await ligar(page)
+    await expect(page.locator('canvas.sinapse-fundo')).toHaveAttribute('data-mundo', 'falhou')
+    // Pela foto, e não pelo canvas: um canvas opaco ainda sem desenho aparece preto e se lê vazio.
+    const margem = await page.screenshot({ clip: { x: 0, y: 80, width: 40, height: 60 } })
+    const cores = await page.evaluate(async (base64) => {
+      const foto = new Image()
+      foto.src = `data:image/png;base64,${base64}`
+      await foto.decode()
+      const pincel = document.createElement('canvas').getContext('2d')
+      if (!pincel) return []
+      pincel.drawImage(foto, 0, 0)
+      const { data } = pincel.getImageData(0, 0, foto.naturalWidth, foto.naturalHeight)
+      return [...new Set(Array.from({ length: data.length / 4 }, (_, i) => data.slice(i * 4, i * 4 + 3).join(', ')))]
+    }, margem.toString('base64'))
+    const marrom = await page.locator('.sinapse-invol').evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(cores.map((cor) => `rgb(${cor})`)).toEqual([marrom])
   })
 
   test('o mundo anda com a rolagem, e parado não redesenha', async ({ browser }) => {

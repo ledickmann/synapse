@@ -714,7 +714,7 @@
   --w: clamp(0, calc(var(--p, 1) * var(--n) * 1.15 - var(--i)), 1);
   display: inline-block;
   white-space: pre;
-  opacity: calc(0.62 + var(--w) * 0.38);
+  opacity: calc(0.75 + var(--w) * 0.25);
   transform: translateY(calc((1 - var(--w)) * 0.3em));
   color: var(--color-sinapse-texto);
 }

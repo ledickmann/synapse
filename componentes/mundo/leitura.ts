@@ -52,5 +52,6 @@ export function medirTexto(elemento: HTMLElement): CaixaDeTexto | null {
     y += no.offsetTop + (no === elemento ? 0 : no.clientTop)
     no = no.offsetParent
   }
-  return { x, y, w: texto.width, h: texto.height }
+  // Um pixel de folga em volta: `offsetTop` vem arredondado.
+  return { x: x - 1, y: y - 1, w: texto.width + 2, h: texto.height + 2 }
 }
