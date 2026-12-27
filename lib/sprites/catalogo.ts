@@ -189,15 +189,6 @@ export const SPRITE_FAISCA_ENCAIXE: SpritePixel = {
   ],
 }
 
-/** Cadeado (8x8 -> 16x16) da tecla de pausa quando é o aparelho que pede menos movimento. */
-export const SPRITE_CADEADO: SpritePixel = {
-  id: 'cadeado',
-  largura: 8,
-  altura: 8,
-  paleta: { '@': 'current' },
-  quadros: [['..@@@@..', '.@@..@@.', '.@@..@@.', '@@@@@@@@', '@@@..@@@', '@@@..@@@', '@@@@@@@@', '@@@@@@@@']],
-}
-
 /** Serviço 1 (12x12 -> 24x24): janela de site/loja com barra de título e blocos de conteúdo. */
 export const SPRITE_SERVICO_SITE: SpritePixel = {
   id: 'servico-site',

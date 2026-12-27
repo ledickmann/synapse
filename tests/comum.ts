@@ -14,8 +14,8 @@ export const CELULAR_375 = { ...CELULAR, viewport: { width: 375, height: 667 } }
 export const CELULAR_455 = { ...CELULAR, viewport: { width: 455, height: 844 } }
 export const DESKTOP = { viewport: { width: 1440, height: 900 } }
 
-// A entrada acaba em ≤ 440 ms depois da hidratação: cortina suave em losangos (380 ms) e decodificação do nome
-// (40 ms + 2 × 40 ms + 320 ms em componentes/Hero.tsx). O getAnimations() cobre qualquer animação finita residual.
+// O nome entra em até 440 ms: 40 ms + 2 × 40 ms de espera e 320 ms de decodificação (componentes/Hero.tsx). A passagem do
+// play leva 380 ms. O getAnimations() cobre qualquer animação finita que sobrar.
 const ENTRADA_MS = 800
 
 /**
@@ -39,4 +39,50 @@ export async function esperarEntrada(page: Page): Promise<void> {
     fim,
     { timeout: 20_000 },
   )
+}
+
+/** Aperta o play e espera todas as camadas da arte montarem e a página assentar de novo. */
+export async function ligar(page: Page): Promise<void> {
+  await page.getByTestId('ligar-animacoes').click()
+  await page.locator('[data-modo="ligado"][data-camadas="todas"]').waitFor({ state: 'attached' })
+  // Parado sobre a tecla, o ponteiro passaria por cima de cartões e botões quando o teste rolasse a página.
+  await page.mouse.move(0, 0)
+  await esperarEntrada(page)
+}
+
+export type TextoDoMain = { visivel: string; porNo: string; oculto: string; h1: number }
+
+/**
+ * Texto de `main` fora dos nós aria-hidden (como textContent), o mesmo texto com um espaço entre nós
+ * (para separar palavras de elementos vizinhos) e o texto dentro dos nós aria-hidden, com espaços normalizados.
+ */
+export async function textoDoMain(page: Page): Promise<TextoDoMain> {
+  return page.evaluate(() => {
+    let visivel = ''
+    let porNo = ''
+    let oculto = ''
+    const andar = (no: Node, dentroOculto: boolean) => {
+      if (no.nodeType === Node.TEXT_NODE) {
+        const texto = no.textContent ?? ''
+        if (dentroOculto) oculto += `${texto} `
+        else {
+          visivel += texto
+          porNo += `${texto} `
+        }
+        return
+      }
+      if (!(no instanceof Element) || ['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'].includes(no.tagName)) return
+      const oculta = dentroOculto || no.getAttribute('aria-hidden') === 'true'
+      for (const filho of Array.from(no.childNodes)) andar(filho, oculta)
+    }
+    const main = document.querySelector('main')
+    if (main) andar(main, false)
+    const normalizar = (texto: string) => texto.replace(/\s+/g, ' ').trim()
+    return {
+      visivel: normalizar(visivel),
+      porNo: normalizar(porNo),
+      oculto: normalizar(oculto),
+      h1: document.querySelectorAll('h1').length,
+    }
+  })
 }

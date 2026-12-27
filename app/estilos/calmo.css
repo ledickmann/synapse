@@ -1,0 +1,94 @@
+/* Site calmo (X12): sem arte e sem movimento até a pessoa apertar o play. Cada peça de arte leva `data-arte` e some
+   com o espaço dela; o que muda de lugar por causa disso é acertado aqui. Este arquivo vem por último em app/layout.tsx. */
+
+/* O ícone da tecla também é um sprite, e é a única peça em pixel do calmo. */
+[data-modo="calmo"] [data-arte]:not(.sinapse-tecla *) {
+  display: none;
+}
+
+/* ---------- Fundos lisos ---------- */
+
+.sinapse-invol[data-modo="calmo"] {
+  background: var(--color-sinapse-fundo);
+}
+
+[data-modo="calmo"] .sinapse-dither-divisor,
+[data-modo="calmo"] .sinapse-sobre {
+  background: none;
+}
+
+[data-modo="calmo"] .sinapse-contato {
+  background: var(--color-sinapse-marrom);
+}
+
+[data-modo="calmo"] .sinapse-contato::before,
+[data-modo="calmo"] .sinapse-contato::after {
+  content: none;
+}
+
+[data-modo="calmo"] .sinapse-sobre-dados {
+  background-image: none;
+}
+
+[data-modo="calmo"] .sinapse-sobre-texto {
+  clip-path: none;
+}
+
+[data-modo="calmo"] .sinapse-papel::before {
+  visibility: hidden;
+}
+
+/* ---------- Cabeçalho: a largura é a do site ligado, para ligar não mover nada ---------- */
+
+[data-modo="calmo"] .sinapse-nav-link [data-arte] {
+  display: inline-block;
+  visibility: hidden;
+}
+
+[data-modo="calmo"] .sinapse-nav-link .sinapse-nav-fio {
+  left: calc(14px + var(--vao-desenho));
+}
+
+/* O lugar do LED (7 px) e o vão dele se dividem entre os dois lados, e a palavra fica no meio. */
+[data-modo="calmo"] .sinapse-cabecalho-whatsapp {
+  padding-inline: calc(var(--lado) + (7px + var(--vao-desenho)) / 2);
+}
+
+/* ---------- Quem faz ---------- */
+
+[data-modo="calmo"] .sinapse-sobre-rota {
+  grid-template-columns: 1fr;
+}
+
+[data-modo="calmo"] .sinapse-direta-etiqueta {
+  margin-left: 0;
+  padding-left: 0;
+}
+
+/* ---------- Mouse e foco: só cor e contorno ---------- */
+
+[data-modo="calmo"] .sinapse-botao,
+[data-modo="calmo"] .sinapse-botao:active,
+[data-modo="calmo"] .sinapse-servico[data-ativo="true"],
+[data-modo="calmo"] .sinapse-trabalho:has(.sinapse-trabalho-principal[data-ativo="true"]),
+[data-modo="calmo"] .sinapse-trabalho:has(.sinapse-trabalho-principal[data-ativo="true"]) .sinapse-trabalho-imagem img {
+  transform: none;
+}
+
+[data-modo="calmo"] .sinapse-botao[data-ativo="true"],
+[data-modo="calmo"] .sinapse-botao[data-carregando="true"] {
+  transform: none;
+  box-shadow: 5px 5px 0 var(--color-sinapse-whatsapp-escuro);
+}
+
+[data-modo="calmo"] .sinapse-servico[data-ativo="true"] {
+  box-shadow: none;
+}
+
+[data-modo="calmo"] .sinapse-trabalho:has(.sinapse-trabalho-principal[data-ativo="true"]) {
+  box-shadow: 4px 4px 0 var(--trabalho-sombra);
+}
+
+[data-modo="calmo"] .sinapse-nav-fio {
+  transition: none;
+}

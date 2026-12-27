@@ -45,7 +45,7 @@ export type PropsPasseioDende = {
  * - Reage ao fio de progresso (`D-04=A`): pula sobre o cometa quando ele cruza sob os pés,
  *   tropeça raramente num pixel (a cada 16 passos) e cochila em `sleepy` no fim da página.
  * - Participa da Rede de Dendês (`D-01=A`) reagindo e notificando o próximo mascote visível.
- * - Em movimento reduzido ou pausa manual (`!movimento`), fica estacionado em `translateX(0)`
+ * - Em movimento reduzido (`!movimento`), fica estacionado em `translateX(0)`
  *   e renderizado em quadro estático (D-05 / WCAG 2.2.2 / X4).
  */
 export function PasseioDende({ movimento, secaoAtiva, estadoFioRef }: PropsPasseioDende) {

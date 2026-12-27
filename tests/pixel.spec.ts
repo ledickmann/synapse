@@ -1,6 +1,6 @@
 // Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit, PixelFX, cortina e nebulosa.
 // Uso: pnpm verificar:testes tests/pixel.spec.ts
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   ALTURA_DENDE_32,
   desenharDende,
@@ -118,6 +118,15 @@ import {
   OPCOES_FORMATO_WHATSAPP,
 } from '../lib/contato.ts'
 import { HORARIO_ATENDIMENTO, PERGUNTAS, PROCESSO_ATENDIMENTO } from '../lib/oferta.ts'
+import { ligar } from './comum.ts'
+
+/** Desligar tira a arte da página: nenhum canvas fica, nem parado (X12). */
+async function ligarEDesligar(page: Page): Promise<void> {
+  await ligar(page)
+  await page.getByTestId('ligar-animacoes').click()
+  await expect(page.locator('[data-modo="calmo"]')).toBeAttached()
+  await expect(page.locator('canvas')).toHaveCount(0)
+}
 
 const PALETA_TESTE: PaletaPixel = (() => {
   const rgb = {
@@ -1081,7 +1090,7 @@ test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
     }
   })
 
-  test('X4: animações de botões e CTAs ficam totalmente paradas em movimento reduzido e pausa manual', async ({
+  test('X4: animações de botões e CTAs ficam totalmente paradas com menos movimento e com a arte desligada', async ({
     browser,
   }) => {
     const seletoresLote1 = [
@@ -1100,6 +1109,7 @@ test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
     const ctxReduzido = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
     const paginaReduzida = await ctxReduzido.newPage()
     await paginaReduzida.goto('/', { waitUntil: 'networkidle' })
+    await ligar(paginaReduzida)
     await paginaReduzida.locator('[data-testid="whatsapp-hero"]').hover()
     await paginaReduzida.locator('.sinapse-nav-link').first().hover()
     const animacoesReduzido = await paginaReduzida.evaluate((sel) => {
@@ -1108,22 +1118,20 @@ test.describe('Animações de botões e CTAs do Lote 1 (B-01 a B-05)', () => {
     expect(animacoesReduzido).toBe(0)
     await ctxReduzido.close()
 
-    // 2. Pausa manual no modo normal: clicar em "Pausar animações" congela todas as tiras imediatamente.
+    // 2. Site desligado depois de ligado: as tiras somem com a arte.
     const ctxNormal = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       reducedMotion: 'no-preference',
     })
     const paginaNormal = await ctxNormal.newPage()
     await paginaNormal.goto('/', { waitUntil: 'networkidle' })
-    const botaoPausa = paginaNormal.locator('[data-testid="pausar-animacoes"]')
-    await botaoPausa.click()
-    await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
+    await ligarEDesligar(paginaNormal)
     await paginaNormal.locator('[data-testid="whatsapp-hero"]').hover()
     await paginaNormal.locator('.sinapse-nav-link').first().hover()
-    const animacoesPausado = await paginaNormal.evaluate((sel) => {
+    const animacoesDesligado = await paginaNormal.evaluate((sel) => {
       return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
     }, seletoresLote1)
-    expect(animacoesPausado).toBe(0)
+    expect(animacoesDesligado).toBe(0)
     await ctxNormal.close()
   })
 })
@@ -1207,7 +1215,7 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () =
     expect(dividirTrechoAlterado('mesmo', 'mesmo')).toEqual({ prefixo: 'mesmo', alterado: '' })
   })
 
-  test('X4: animações do Lote 2 (home e página 404) congelam sob movimento reduzido e pausa manual, e <details> funciona sem JS', async ({
+  test('X4: animações do Lote 2 (home e página 404) não rodam com menos movimento nem no calmo, e <details> funciona sem JS', async ({
     browser,
   }) => {
     const seletoresLote2 = [
@@ -1227,24 +1235,22 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () =
     expect(anim404).toBe(0)
     await ctx404.close()
 
-    // 2. Home em pausa manual: filtrar Perguntas e trocar chip do Montador gera 0 animações CSS e 0 camada digitando.
+    // 2. Home desligada: filtrar Perguntas e trocar chip do Montador gera 0 animações CSS e 0 camada digitando.
     const ctxHome = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' })
     const paginaHome = await ctxHome.newPage()
     await paginaHome.goto('/', { waitUntil: 'networkidle' })
-    const botaoPausa = paginaHome.locator('[data-testid="pausar-animacoes"]')
-    await botaoPausa.click()
-    await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
+    await ligarEDesligar(paginaHome)
     await paginaHome.locator('.sinapse-perguntas-filtro[data-categoria="comecar"]').click()
     await paginaHome.locator('.sinapse-montador-chip[data-grupo="assunto"][data-valor="sistema"]').click()
-    const estadoPausado = await paginaHome.evaluate(
+    const estadoDesligado = await paginaHome.evaluate(
       (sel) => ({
         anims: Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0),
         camadasDigitacao: document.querySelectorAll('.sinapse-montador-camada').length,
       }),
       seletoresLote2,
     )
-    expect(estadoPausado.anims).toBe(0)
-    expect(estadoPausado.camadasDigitacao).toBe(0)
+    expect(estadoDesligado.anims).toBe(0)
+    expect(estadoDesligado.camadasDigitacao).toBe(0)
     await ctxHome.close()
 
     // 3. Fechamento e abertura de <details> (E-03=A) funcionam sem JavaScript.
@@ -1380,7 +1386,7 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
     expect(notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 700)).toBeNull()
   })
 
-  test('X4: mascotes do Lote 3 congelam com hash de pixels idêntico sob movimento reduzido e pausa manual', async ({
+  test('X4: mascotes do Lote 3 congelam com hash de pixels idêntico com menos movimento e somem ao desligar', async ({
     browser,
   }) => {
     const lerHashesMascotes = () =>
@@ -1399,25 +1405,34 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
     const ctxRed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
     const pRed = await ctxRed.newPage()
     await pRed.goto('/', { waitUntil: 'networkidle' })
+    await ligar(pRed)
+    const pintados = () =>
+      pRed.locator('.sinapse-pouso canvas, .sinapse-passeio canvas').evaluateAll(
+        (els) =>
+          els.filter(
+            (el) =>
+              el instanceof HTMLCanvasElement &&
+              el
+                .getContext('2d')
+                ?.getImageData(0, 0, el.width, el.height)
+                .data.some((byte) => byte > 0),
+          ).length,
+      )
+    await expect.poll(pintados, 'Dendês da primeira tela desenhados').toBe(2)
     const h1 = await pRed.evaluate(lerHashesMascotes)
     expect(h1.length).toBeGreaterThanOrEqual(2)
     await expect.poll(async () => pRed.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] }).toEqual(h1)
     await ctxRed.close()
 
-    // 2. Pausa manual via botão "Pausar animações".
-    const ctxPausa = await browser.newContext({
+    // 2. Site desligado: nenhum mascote fica na página.
+    const ctxDesligado = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       reducedMotion: 'no-preference',
     })
-    const pPausa = await ctxPausa.newPage()
-    await pPausa.goto('/', { waitUntil: 'networkidle' })
-    await pPausa.locator('[data-testid="pausar-animacoes"]').click()
-    await expect(pPausa.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
-    const h2 = await pPausa.evaluate(lerHashesMascotes)
-    await expect
-      .poll(async () => pPausa.evaluate(lerHashesMascotes), { timeout: 600, intervals: [180, 180] })
-      .toEqual(h2)
-    await ctxPausa.close()
+    const pDesligado = await ctxDesligado.newPage()
+    await pDesligado.goto('/', { waitUntil: 'networkidle' })
+    await ligarEDesligar(pDesligado)
+    await ctxDesligado.close()
   })
 })
 
@@ -1494,7 +1509,7 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
     }
   })
 
-  test('X4: passagens do Lote 4 (P-01..P-03) congelam sem animações CSS e mantêm títulos gigantes 100% visíveis', async ({
+  test('X4: passagens do Lote 4 (P-01..P-03) não rodam com menos movimento nem no calmo, e os títulos seguem 100% visíveis', async ({
     browser,
   }) => {
     const seletoresLote4 = [
@@ -1508,6 +1523,7 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
     const ctxRed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
     const pRed = await ctxRed.newPage()
     await pRed.goto('/', { waitUntil: 'networkidle' })
+    await ligar(pRed)
     await pRed.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const red = await pRed.evaluate((sel) => {
       const anims = Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
@@ -1521,21 +1537,20 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
     expect(red.titulos.every((op) => op >= 0.99)).toBe(true)
     await ctxRed.close()
 
-    // 2. Pausa manual.
-    const ctxPausa = await browser.newContext({
+    // 2. Site desligado.
+    const ctxDesligado = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       reducedMotion: 'no-preference',
     })
-    const pPausa = await ctxPausa.newPage()
-    await pPausa.goto('/', { waitUntil: 'networkidle' })
-    await pPausa.locator('[data-testid="pausar-animacoes"]').click()
-    await expect(pPausa.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
-    await pPausa.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-    const animsPausa = await pPausa.evaluate((sel) => {
+    const pDesligado = await ctxDesligado.newPage()
+    await pDesligado.goto('/', { waitUntil: 'networkidle' })
+    await ligarEDesligar(pDesligado)
+    await pDesligado.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const animsDesligado = await pDesligado.evaluate((sel) => {
       return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
     }, seletoresLote4)
-    expect(animsPausa).toBe(0)
-    await ctxPausa.close()
+    expect(animsDesligado).toBe(0)
+    await ctxDesligado.close()
   })
 })
 
@@ -1661,20 +1676,18 @@ test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, 
     expect(contarPixelsVisiveis(qPeq.col)).toBe(0)
   })
 
-  test('X4: Marquee (R-04=0 preservado por TBT) e Fenda de Prisma (R-02=A) congelam em movimento reduzido e pausa manual', async ({
+  test('X4: Marquee (R-04=0 preservado por TBT) e Fenda de Prisma (R-02=A) congelam com menos movimento e somem ao desligar', async ({
     browser,
   }) => {
-    const verificarCongelamento = async (modo: 'reduzido' | 'pausa') => {
+    const verificarCongelamento = async (modo: 'reduzido' | 'desligado') => {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         reducedMotion: modo === 'reduzido' ? 'reduce' : 'no-preference',
       })
       const page = await ctx.newPage()
       await page.goto('/', { waitUntil: 'networkidle' })
-      if (modo === 'pausa') {
-        await page.locator('[data-testid="pausar-animacoes"]').click()
-        await expect(page.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
-      }
+      if (modo === 'desligado') await ligarEDesligar(page)
+      else await ligar(page)
 
       const animsMarquee = await page.evaluate(() => {
         const trilho = document.querySelector('.sinapse-marquee-trilho')
@@ -1690,6 +1703,11 @@ test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, 
       // Foca primeiro cartão de Trabalhos e confirma que o canvas da Fenda permanece zerado/estático.
       const card = page.locator('#trabalhos .sinapse-trabalho-principal').first()
       await card.focus()
+      if (modo === 'desligado') {
+        await expect(page.locator('canvas')).toHaveCount(0)
+        await ctx.close()
+        return
+      }
       const lerSomaFenda = () =>
         page.evaluate(() => {
           const canvas = document.querySelector('#trabalhos canvas.sinapse-trabalho-fenda') as HTMLCanvasElement | null
@@ -1708,7 +1726,7 @@ test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, 
     }
 
     await verificarCongelamento('reduzido')
-    await verificarCongelamento('pausa')
+    await verificarCongelamento('desligado')
   })
 })
 

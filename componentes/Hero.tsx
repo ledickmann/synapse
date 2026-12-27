@@ -9,6 +9,7 @@ import {
   type FocusEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
 import type { Servico } from '@/lib/oferta'
 import {
@@ -22,10 +23,12 @@ import {
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
+import { Camada } from './Camada'
 import { Decodificar } from './Decodificar'
+import type { EstadoArte } from './ligar'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
+import { baixarPouso } from './primeira-tela'
 import { comReserva } from './tardio'
-import { TeclaPausa, type OrigemPausa } from './TeclaPausa'
 
 function PousoReservado() {
   return (
@@ -45,7 +48,7 @@ function PousoReservado() {
 const PousoDende = dynamic(
   () =>
     comReserva(
-      import('./mascote/PousoDende').then((m) => m.PousoDende),
+      baixarPouso().then((m) => m.PousoDende),
       PousoReservado,
     ),
   { ssr: false, loading: PousoReservado },
@@ -56,11 +59,11 @@ const COOLDOWN_REDECOD_MS = 450
 
 /** Propriedades da seção Hero (`#topo`). */
 export type PropsHero = {
+  readonly arte: EstadoArte
   readonly movimento: boolean
   readonly raioX: boolean
-  readonly pausa: OrigemPausa
+  readonly tecla: ReactNode
   readonly aoSelecionarServico: (servico: Servico) => void
-  readonly aoAlternarAnimacoes: () => void
 }
 
 function PalavraGigante({
@@ -220,11 +223,10 @@ function Marquee({
 }
 
 /**
- * Primeira dobra do site (`#topo`): nome gigante com re-decodificação sob demanda + brasas PixelFX,
- * Dendê 32-bit pousado (eye-tracking, `happy`, `sleepy` e balão via `attr(data-fala)`), tecla de pausa
- * no fim do nome (WCAG 2.2.2), faixa de atalhos, `h1` principal e CTA de WhatsApp (X1, X2, X3, G23).
+ * Primeira dobra do site (`#topo`): nome gigante, com a `tecla` que liga a arte no fim dele, faixa de atalhos, `h1` e
+ * botão do WhatsApp (X1, X3, G23). Só com a arte ligada as palavras viram botão, porque só aí o toque nelas faz algo.
  */
-export function Hero({ movimento, raioX, pausa, aoSelecionarServico, aoAlternarAnimacoes }: PropsHero) {
+export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: PropsHero) {
   const [whatsappAtivo, setWhatsappAtivo] = useState(false)
   const [pulsoDende, setPulsoDende] = useState(0)
 
@@ -237,9 +239,17 @@ export function Hero({ movimento, raioX, pausa, aoSelecionarServico, aoAlternarA
       <p className="sinapse-nome" aria-label={NOME_GIGANTE.join(' ')}>
         {NOME_GIGANTE.map((palavra, i) => (
           <span key={palavra} className="sinapse-nome-linha" style={{ '--i': i } as CSSProperties}>
-            <PalavraGigante palavra={palavra} indice={i} movimento={movimento} aoDisparar={pulsarDende} />
-            {i === 0 && <PousoDende movimento={movimento} heroAtivo={whatsappAtivo} pulsoExterno={pulsoDende} />}
-            {i === NOME_GIGANTE.length - 1 && <TeclaPausa pausa={pausa} aoAlternar={aoAlternarAnimacoes} />}
+            {arte === 'fora' ? (
+              <span className="sinapse-palavra">{palavra}</span>
+            ) : (
+              <PalavraGigante palavra={palavra} indice={i} movimento={movimento} aoDisparar={pulsarDende} />
+            )}
+            {i === 0 && (
+              <Camada arte={arte} reserva={<PousoReservado />}>
+                <PousoDende movimento={movimento} heroAtivo={whatsappAtivo} pulsoExterno={pulsoDende} />
+              </Camada>
+            )}
+            {i === NOME_GIGANTE.length - 1 && tecla}
           </span>
         ))}
       </p>

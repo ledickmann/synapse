@@ -45,6 +45,7 @@ export function PixelSpriteAnimado({
     <span
       className={className ? `sinapse-sprite-janela ${className}` : 'sinapse-sprite-janela'}
       style={{ width: wQuadro, height: hQuadro }}
+      data-arte=""
       aria-hidden="true"
     >
       <svg

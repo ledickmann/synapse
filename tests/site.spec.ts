@@ -7,11 +7,29 @@ import { linkWhatsApp, montarMensagemWhatsApp, NUMERO_WHATSAPP } from '../lib/co
 import { MUNICIPIO, NOME_COMPLETO } from '../lib/marca.ts'
 import { DESCRICAO, OG_ALT, OG_ALTURA, OG_IMAGEM_CAMINHO, OG_LARGURA, TITULO } from '../lib/metadados.ts'
 import { CIDADES_REGIAO, HORARIO_ATENDIMENTO, PERFIL_LINKEDIN, SERVICOS } from '../lib/oferta.ts'
-import { ERRO_RECARREGAR, ERRO_TEXTO, ERRO_TITULO, NAV } from '../lib/texto.ts'
+import { ERRO_RECARREGAR, ERRO_TEXTO, ERRO_TITULO, NAV, REDE_TELEMETRIA_PADRAO } from '../lib/texto.ts'
 import { TRABALHOS_REAIS } from '../lib/trabalhos.ts'
-import { CELULAR, CELULAR_375, CELULAR_455, DESKTOP, esperarEntrada } from './comum.ts'
+import {
+  CELULAR,
+  CELULAR_375,
+  CELULAR_455,
+  DESKTOP,
+  esperarEntrada,
+  ligar,
+  textoDoMain,
+  type TextoDoMain,
+} from './comum.ts'
 
 const RAIZ_PROJETO = path.resolve(import.meta.dirname, '..')
+/** Os dois modos do site: calmo, como ele abre, e com a arte ligada pela tecla (X12). */
+const MODOS = ['calmo', 'ligado'] as const
+
+async function abrir(page: Page, modo: (typeof MODOS)[number]): Promise<void> {
+  await page.goto('/')
+  await esperarEntrada(page)
+  if (modo === 'ligado') await ligar(page)
+}
+
 const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
 
 type RegistroJson = Record<string, unknown>
@@ -91,43 +109,6 @@ async function algumDentroDaViewport(page: Page, seletor: string): Promise<boole
   }, seletor)
 }
 
-type TextoDoMain = { visivel: string; porNo: string; oculto: string; h1: number }
-
-/**
- * Texto de `main` fora dos nós aria-hidden (como textContent), o mesmo texto com um espaço entre nós
- * (para separar palavras de elementos vizinhos) e o texto dentro dos nós aria-hidden, com espaços normalizados.
- */
-async function textoDoMain(page: Page): Promise<TextoDoMain> {
-  return page.evaluate(() => {
-    let visivel = ''
-    let porNo = ''
-    let oculto = ''
-    const andar = (no: Node, dentroOculto: boolean) => {
-      if (no.nodeType === Node.TEXT_NODE) {
-        const texto = no.textContent ?? ''
-        if (dentroOculto) oculto += `${texto} `
-        else {
-          visivel += texto
-          porNo += `${texto} `
-        }
-        return
-      }
-      if (!(no instanceof Element) || ['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'].includes(no.tagName)) return
-      const oculta = dentroOculto || no.getAttribute('aria-hidden') === 'true'
-      for (const filho of Array.from(no.childNodes)) andar(filho, oculta)
-    }
-    const main = document.querySelector('main')
-    if (main) andar(main, false)
-    const normalizar = (texto: string) => texto.replace(/\s+/g, ' ').trim()
-    return {
-      visivel: normalizar(visivel),
-      porNo: normalizar(porNo),
-      oculto: normalizar(oculto),
-      h1: document.querySelectorAll('h1').length,
-    }
-  })
-}
-
 const palavras = (texto: string) => new Set(texto.toLocaleLowerCase('pt-BR').match(/[\p{L}\p{N}]+/gu) ?? [])
 
 test.describe('G4 links de WhatsApp', () => {
@@ -143,9 +124,9 @@ test.describe('G7 movimento reduzido', () => {
     page,
     context,
   }, testInfo) => {
-    await page.goto('/')
-    await expect(page.locator('[data-motion="reduzido"]').first()).toBeAttached()
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
+    await expect(page.locator('.sinapse-tecla-balao'), 'a explicação do toque já sumiu').toBeHidden()
     // D-05 Opção A: toda a página, inclusive os mascotes, permanece estática sem mascaramento.
     const antes = await page.screenshot()
     await page.waitForTimeout(3000)
@@ -200,63 +181,82 @@ test.describe('G7 movimento reduzido', () => {
 
 test.describe('G10 orçamento de transferência e de JS (390×844)', () => {
   test.use(CELULAR)
-  test('G10: total ≤ 900 kB, JS inicial ≤ 200 kB, JS depois do HTML ≤ 350 kB', async ({ page }) => {
-    type Registro = { url: string; corpo: number; total: number; codificacao: string }
-    const registros: Registro[] = []
-    const pendentes: Promise<void>[] = []
-    page.on('requestfinished', (requisicao) => {
-      pendentes.push(
-        (async () => {
-          const tamanhos = await requisicao.sizes()
-          const cabecalhos = (await requisicao.response())?.headers() ?? {}
-          registros.push({
-            url: requisicao.url(),
-            corpo: tamanhos.responseBodySize,
-            total: tamanhos.responseBodySize + tamanhos.responseHeadersSize,
-            codificacao: cabecalhos['content-encoding'] ?? '',
-          })
-        })(),
-      )
-    })
-    const navegacao = await page.goto('/')
-    expect(navegacao, 'resposta da navegação').not.toBeNull()
-    const html = await navegacao!.text()
-    await esperarEntrada(page)
-    await page.waitForLoadState('networkidle')
-    await Promise.all(pendentes)
+  for (const { modo, limiteTotal } of [
+    { modo: 'calmo', limiteTotal: 320_000 },
+    { modo: 'ligado', limiteTotal: 900_000 },
+  ] as const) {
+    test(`G10 ${modo}: total ≤ ${limiteTotal / 1000} kB, JS inicial ≤ 200 kB, JS depois do HTML ≤ 350 kB`, async ({
+      page,
+    }) => {
+      type Registro = { url: string; corpo: number; total: number; codificacao: string }
+      const registros: Registro[] = []
+      const pendentes: Promise<void>[] = []
+      page.on('requestfinished', (requisicao) => {
+        pendentes.push(
+          (async () => {
+            const tamanhos = await requisicao.sizes()
+            const cabecalhos = (await requisicao.response())?.headers() ?? {}
+            registros.push({
+              url: requisicao.url(),
+              corpo: tamanhos.responseBodySize,
+              total: tamanhos.responseBodySize + tamanhos.responseHeadersSize,
+              codificacao: cabecalhos['content-encoding'] ?? '',
+            })
+          })(),
+        )
+      })
+      const navegacao = await page.goto('/')
+      expect(navegacao, 'resposta da navegação').not.toBeNull()
+      const html = await navegacao!.text()
+      await esperarEntrada(page)
+      if (modo === 'ligado') await ligar(page)
+      let contadas = 0
+      await expect
+        .poll(
+          () => {
+            const iguais = contadas > 0 && pendentes.length === contadas
+            contadas = pendentes.length
+            return iguais
+          },
+          { message: 'respostas da página pararam de chegar', intervals: [1_000] },
+        )
+        .toBe(true)
+      await Promise.all(pendentes)
 
-    // Scripts referenciados no HTML inicial (<script src> e <link rel=preload|modulepreload as=script>).
-    const iniciais = new Set<string>()
-    for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) ?? []) {
-      const atributo = (nome: string) => tag.match(new RegExp(`\\s${nome}="([^"]*)"`, 'i'))?.[1]?.replace(/&amp;/g, '&')
-      const ehLink = /^<link/i.test(tag)
-      if (ehLink && !(atributo('as') === 'script' || atributo('rel') === 'modulepreload')) continue
-      // <script nomodule> (polyfills) não é baixado por navegador moderno.
-      if (!ehLink && /\snomodule\b/i.test(tag)) continue
-      const endereco = ehLink ? atributo('href') : atributo('src')
-      if (!endereco) continue
-      const url = new URL(endereco, page.url())
-      if (url.pathname.endsWith('.js')) iniciais.add(url.href)
-    }
-    const ehJs = (url: string) => new URL(url).pathname.endsWith('.js')
-    const porUrl = new Map(registros.map((r) => [r.url, r]))
-    const naoCarregados = [...iniciais].filter((url) => !porUrl.has(url))
-    const jsInicial = [...iniciais].reduce((soma, url) => soma + (porUrl.get(url)?.corpo ?? 0), 0)
-    const tardios = registros.filter((r) => ehJs(r.url) && !iniciais.has(r.url))
-    const jsDepois = tardios.reduce((soma, r) => soma + r.corpo, 0)
-    const total = registros.reduce((soma, r) => soma + r.total, 0)
-    const kb = (bytes: number) => `${(bytes / 1000).toFixed(1)} kB`
-    const codificacoes = [...new Set(registros.filter((r) => ehJs(r.url)).map((r) => r.codificacao || 'nenhuma'))]
-    console.log(
-      `G10: transferência total ${kb(total)} (${registros.length} respostas); ` +
-        `JS inicial ${kb(jsInicial)} (${iniciais.size} arquivos); JS depois do HTML ${kb(jsDepois)} (${tardios.length} arquivos); ` +
-        `codificação do JS: ${codificacoes.join(', ')}`,
-    )
-    expect(naoCarregados, 'scripts do HTML inicial que o navegador não baixou').toEqual([])
-    expect(total, 'transferência total (bytes)').toBeLessThanOrEqual(900_000)
-    expect(jsInicial, 'JS inicial codificado (bytes)').toBeLessThanOrEqual(200_000)
-    expect(jsDepois, 'JS carregado depois do HTML (bytes)').toBeLessThanOrEqual(350_000)
-  })
+      // Scripts referenciados no HTML inicial (<script src> e <link rel=preload|modulepreload as=script>).
+      const iniciais = new Set<string>()
+      for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) ?? []) {
+        const atributo = (nome: string) =>
+          tag.match(new RegExp(`\\s${nome}="([^"]*)"`, 'i'))?.[1]?.replace(/&amp;/g, '&')
+        const ehLink = /^<link/i.test(tag)
+        if (ehLink && !(atributo('as') === 'script' || atributo('rel') === 'modulepreload')) continue
+        // <script nomodule> (polyfills) não é baixado por navegador moderno.
+        if (!ehLink && /\snomodule\b/i.test(tag)) continue
+        const endereco = ehLink ? atributo('href') : atributo('src')
+        if (!endereco) continue
+        const url = new URL(endereco, page.url())
+        if (url.pathname.endsWith('.js')) iniciais.add(url.href)
+      }
+      const ehJs = (url: string) => new URL(url).pathname.endsWith('.js')
+      const porUrl = new Map(registros.map((r) => [r.url, r]))
+      const naoCarregados = [...iniciais].filter((url) => !porUrl.has(url))
+      const jsInicial = [...iniciais].reduce((soma, url) => soma + (porUrl.get(url)?.corpo ?? 0), 0)
+      const tardios = registros.filter((r) => ehJs(r.url) && !iniciais.has(r.url))
+      const jsDepois = tardios.reduce((soma, r) => soma + r.corpo, 0)
+      const total = registros.reduce((soma, r) => soma + r.total, 0)
+      const kb = (bytes: number) => `${(bytes / 1000).toFixed(1)} kB`
+      const codificacoes = [...new Set(registros.filter((r) => ehJs(r.url)).map((r) => r.codificacao || 'nenhuma'))]
+      console.log(
+        `G10 ${modo}: transferência total ${kb(total)} (${registros.length} respostas); ` +
+          `JS inicial ${kb(jsInicial)} (${iniciais.size} arquivos); JS depois do HTML ${kb(jsDepois)} (${tardios.length} arquivos); ` +
+          `codificação do JS: ${codificacoes.join(', ')}`,
+      )
+      expect(naoCarregados, 'scripts do HTML inicial que o navegador não baixou').toEqual([])
+      expect(total, 'transferência total (bytes)').toBeLessThanOrEqual(limiteTotal)
+      expect(jsInicial, 'JS inicial codificado (bytes)').toBeLessThanOrEqual(200_000)
+      expect(jsDepois, 'JS carregado depois do HTML (bytes)').toBeLessThanOrEqual(350_000)
+    })
+  }
 })
 
 test.describe('G12 foco visível (1440)', () => {
@@ -298,96 +298,101 @@ for (const [tela, opcoes] of [
 ] as const) {
   test.describe(`G12 foco não encoberto pelo cabeçalho fixo (${tela})`, () => {
     test.use(opcoes)
-    test(`G12 ${tela}: 0 elementos fora de header encobertos ao navegar com Tab e Shift+Tab (WCAG 2.4.11)`, async ({
-      page,
-    }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
+    for (const modo of MODOS)
+      test(`G12 ${tela}, ${modo}: 0 elementos fora de header encobertos ao navegar com Tab e Shift+Tab (WCAG 2.4.11)`, async ({
+        page,
+      }) => {
+        await abrir(page, modo)
 
-      const metricaInicial = await page.evaluate(() => {
-        const header = document.querySelector('header')
-        const headerBottom = header ? header.getBoundingClientRect().bottom : 0
-        const scrollPaddingTop = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
-        return { headerBottom, scrollPaddingTop }
-      })
-      expect(metricaInicial.headerBottom, 'altura do cabeçalho fixo').toBeGreaterThan(0)
-      expect(metricaInicial.scrollPaddingTop, `scroll-padding-top no html em ${tela}`).toBeGreaterThanOrEqual(
-        metricaInicial.headerBottom + 15,
-      )
-
-      type ViolacaoFoco = { direcao: string; descricao: string; top: number; bottom: number; headerBottom: number }
-      const lerFocoForaCabecalho = () =>
-        page.evaluate(() => {
-          const el = document.activeElement
-          if (!(el instanceof Element) || el === document.body || el === document.documentElement) return null
-          const dentroHeader = Boolean(el.closest('header'))
-          const ehSkipLink = el.classList.contains('sinapse-pular-conteudo')
-          const ehAssinatura = Boolean(el.closest('.ldk-story'))
+        const metricaInicial = await page.evaluate(() => {
           const header = document.querySelector('header')
           const headerBottom = header ? header.getBoundingClientRect().bottom : 0
-          const r = el.getBoundingClientRect()
-          const texto = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
-          return {
-            dentroHeader,
-            ehSkipLink,
-            ehAssinatura,
-            descricao: `<${el.tagName.toLowerCase()}> ${texto}`,
-            top: Math.round(r.top * 10) / 10,
-            bottom: Math.round(r.bottom * 10) / 10,
-            width: r.width,
-            height: r.height,
-            headerBottom: Math.round(headerBottom * 10) / 10,
-          }
+          const scrollPaddingTop = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+          return { headerBottom, scrollPaddingTop }
         })
+        expect(metricaInicial.headerBottom, 'altura do cabeçalho fixo').toBeGreaterThan(0)
+        expect(metricaInicial.scrollPaddingTop, `scroll-padding-top no html em ${tela}`).toBeGreaterThanOrEqual(
+          metricaInicial.headerBottom + 15,
+        )
 
-      const encobertos: ViolacaoFoco[] = []
-      let visitadosDescendo = 0
-      for (let i = 0; i < 90; i++) {
-        await page.keyboard.press('Tab')
-        const estado = await lerFocoForaCabecalho()
-        if (!estado) continue
-        if (!estado.dentroHeader && !estado.ehSkipLink && estado.width > 0 && estado.height > 0) {
-          visitadosDescendo += 1
-          if (estado.top < estado.headerBottom - 0.5 || estado.bottom <= estado.headerBottom) {
-            encobertos.push({
-              direcao: 'Tab',
-              descricao: estado.descricao,
-              top: estado.top,
-              bottom: estado.bottom,
-              headerBottom: estado.headerBottom,
-            })
+        type ViolacaoFoco = { direcao: string; descricao: string; top: number; bottom: number; headerBottom: number }
+        const lerFocoForaCabecalho = () =>
+          page.evaluate(() => {
+            const el = document.activeElement
+            if (!(el instanceof Element) || el === document.body || el === document.documentElement) return null
+            const dentroHeader = Boolean(el.closest('header'))
+            const ehSkipLink = el.classList.contains('sinapse-pular-conteudo')
+            const ehAssinatura = Boolean(el.closest('.ldk-story'))
+            const header = document.querySelector('header')
+            const headerBottom = header ? header.getBoundingClientRect().bottom : 0
+            const r = el.getBoundingClientRect()
+            const texto = (el.getAttribute('aria-label') ?? el.textContent ?? '')
+              .trim()
+              .replace(/\s+/g, ' ')
+              .slice(0, 40)
+            return {
+              dentroHeader,
+              ehSkipLink,
+              ehAssinatura,
+              descricao: `<${el.tagName.toLowerCase()}> ${texto}`,
+              top: Math.round(r.top * 10) / 10,
+              bottom: Math.round(r.bottom * 10) / 10,
+              width: r.width,
+              height: r.height,
+              headerBottom: Math.round(headerBottom * 10) / 10,
+            }
+          })
+
+        const encobertos: ViolacaoFoco[] = []
+        let visitadosDescendo = 0
+        for (let i = 0; i < 90; i++) {
+          await page.keyboard.press('Tab')
+          const estado = await lerFocoForaCabecalho()
+          if (!estado) continue
+          if (!estado.dentroHeader && !estado.ehSkipLink && estado.width > 0 && estado.height > 0) {
+            visitadosDescendo += 1
+            if (estado.top < estado.headerBottom - 0.5 || estado.bottom <= estado.headerBottom) {
+              encobertos.push({
+                direcao: 'Tab',
+                descricao: estado.descricao,
+                top: estado.top,
+                bottom: estado.bottom,
+                headerBottom: estado.headerBottom,
+              })
+            }
+          }
+          if (estado.ehAssinatura) break
+        }
+
+        let visitadosSubindo = 0
+        for (let i = 0; i < 90; i++) {
+          await page.keyboard.press('Shift+Tab')
+          const estado = await lerFocoForaCabecalho()
+          if (!estado) continue
+          if (estado.dentroHeader || estado.ehSkipLink) {
+            if (visitadosSubindo > 0) break
+            continue
+          }
+          if (estado.width > 0 && estado.height > 0) {
+            visitadosSubindo += 1
+            if (estado.top < estado.headerBottom - 0.5 || estado.bottom <= estado.headerBottom) {
+              encobertos.push({
+                direcao: 'Shift+Tab',
+                descricao: estado.descricao,
+                top: estado.top,
+                bottom: estado.bottom,
+                headerBottom: estado.headerBottom,
+              })
+            }
           }
         }
-        if (estado.ehAssinatura) break
-      }
 
-      let visitadosSubindo = 0
-      for (let i = 0; i < 90; i++) {
-        await page.keyboard.press('Shift+Tab')
-        const estado = await lerFocoForaCabecalho()
-        if (!estado) continue
-        if (estado.dentroHeader || estado.ehSkipLink) {
-          if (visitadosSubindo > 0) break
-          continue
-        }
-        if (estado.width > 0 && estado.height > 0) {
-          visitadosSubindo += 1
-          if (estado.top < estado.headerBottom - 0.5 || estado.bottom <= estado.headerBottom) {
-            encobertos.push({
-              direcao: 'Shift+Tab',
-              descricao: estado.descricao,
-              top: estado.top,
-              bottom: estado.bottom,
-              headerBottom: estado.headerBottom,
-            })
-          }
-        }
-      }
-
-      expect(visitadosDescendo, `elementos fora do header visitados com Tab em ${tela}`).toBeGreaterThanOrEqual(10)
-      expect(visitadosSubindo, `elementos fora do header visitados com Shift+Tab em ${tela}`).toBeGreaterThanOrEqual(10)
-      expect(encobertos, `elementos encobertos pelo cabeçalho fixo em ${tela}`).toEqual([])
-    })
+        expect(visitadosDescendo, `elementos fora do header visitados com Tab em ${tela}`).toBeGreaterThanOrEqual(10)
+        expect(visitadosSubindo, `elementos fora do header visitados com Shift+Tab em ${tela}`).toBeGreaterThanOrEqual(
+          10,
+        )
+        expect(encobertos, `elementos encobertos pelo cabeçalho fixo em ${tela}`).toEqual([])
+      })
   })
 }
 
@@ -455,8 +460,7 @@ test.describe('Acessibilidade: skip link, links externos e opacidade legível (T
       const contexto = await browser.newContext({ ...opcoes, baseURL })
       try {
         const page = await contexto.newPage()
-        await page.goto('/')
-        await esperarEntrada(page)
+        await abrir(page, 'ligado')
 
         // Rola por passos curtos até o fim e valida que textos visíveis em seções reveladas não caem abaixo de 0.6.
         const violacoes: { y: number; seletor: string; texto: string; opacidade: number }[] = []
@@ -578,8 +582,7 @@ test.describe('G15 rolagem nativa', () => {
         return original.call(this)
       }
     })
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
     const antes = await page.evaluate(() => scrollY)
     await page.mouse.move(720, 450)
     await page.mouse.wheel(0, 600)
@@ -690,8 +693,7 @@ test.describe('G27 cabeçalhos e 404 da exportação', () => {
     const aoErroHome = (erro: Error) => errosHomePagina.push(erro.message)
     page.on('console', aoConsoleHome)
     page.on('pageerror', aoErroHome)
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
     page.off('console', aoConsoleHome)
     page.off('pageerror', aoErroHome)
     expect(errosHomeConsole, 'zero console.error em / sob CSP').toEqual([])
@@ -931,89 +933,97 @@ for (const [tela, opcoes, ehDesktop] of [
 ] as const) {
   test.describe(`X1 primeira tela e largura (${tela})`, () => {
     test.use(opcoes)
-    test(`X1 ${tela}: monograma, h1, apoio e whatsapp-hero sem rolar, e nada passa da largura`, async ({ page }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-      for (const seletor of ['svg[data-monograma="DLK"]', 'h1', '.sinapse-apoio', '[data-testid="whatsapp-hero"]']) {
-        expect(await algumDentroDaViewport(page, seletor), `${seletor} visível dentro da viewport`).toBe(true)
-      }
-      if (ehDesktop) {
-        const atalhoCabecalho = page.locator('[data-testid="whatsapp-cabecalho"]')
-        await expect(atalhoCabecalho).toBeVisible()
-        await expect(atalhoCabecalho).toHaveAttribute('href', linkWhatsApp())
-        const caixaAtalho = await atalhoCabecalho.boundingBox()
-        expect(caixaAtalho, 'dimensões do atalho WhatsApp no cabeçalho').not.toBeNull()
-        if (caixaAtalho) expect(caixaAtalho.height).toBeGreaterThanOrEqual(44)
-        expect(
-          await algumDentroDaViewport(page, '[data-testid="whatsapp-cabecalho"]'),
-          'atalho WhatsApp do cabeçalho dentro da viewport',
-        ).toBe(true)
-      }
-      // Para em cada seção até o IntersectionObserver revelar o que entra ao rolar; depois, no fim da página.
-      const secoes = page.locator('section')
-      for (let i = 0; i < (await secoes.count()); i++) {
-        await secoes.nth(i).scrollIntoViewIfNeeded()
-        await expect(secoes.nth(i), `section ${i} revelada`).not.toHaveAttribute('data-visto', 'false')
-      }
-      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-      await esperarEntrada(page)
-      const largura = await page.evaluate(() => ({ rolagem: document.documentElement.scrollWidth, janela: innerWidth }))
-      expect(largura.rolagem, `scrollWidth com janela de ${largura.janela} px`).toBeLessThanOrEqual(largura.janela)
-    })
+    for (const modo of MODOS)
+      test(`X1 ${tela}, ${modo}: monograma, h1, apoio e whatsapp-hero sem rolar, e nada passa da largura`, async ({
+        page,
+      }) => {
+        await abrir(page, modo)
+        for (const seletor of ['svg[data-monograma="DLK"]', 'h1', '.sinapse-apoio', '[data-testid="whatsapp-hero"]']) {
+          expect(await algumDentroDaViewport(page, seletor), `${seletor} visível dentro da viewport`).toBe(true)
+        }
+        if (ehDesktop) {
+          const atalhoCabecalho = page.locator('[data-testid="whatsapp-cabecalho"]')
+          await expect(atalhoCabecalho).toBeVisible()
+          await expect(atalhoCabecalho).toHaveAttribute('href', linkWhatsApp())
+          const caixaAtalho = await atalhoCabecalho.boundingBox()
+          expect(caixaAtalho, 'dimensões do atalho WhatsApp no cabeçalho').not.toBeNull()
+          if (caixaAtalho) expect(caixaAtalho.height).toBeGreaterThanOrEqual(44)
+          expect(
+            await algumDentroDaViewport(page, '[data-testid="whatsapp-cabecalho"]'),
+            'atalho WhatsApp do cabeçalho dentro da viewport',
+          ).toBe(true)
+        }
+        // Para em cada seção até o IntersectionObserver revelar o que entra ao rolar; depois, no fim da página.
+        const secoes = page.locator('section')
+        for (let i = 0; i < (await secoes.count()); i++) {
+          await secoes.nth(i).scrollIntoViewIfNeeded()
+          await expect(secoes.nth(i), `section ${i} revelada`).not.toHaveAttribute('data-visto', 'false')
+        }
+        await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+        await esperarEntrada(page)
+        const largura = await page.evaluate(() => ({
+          rolagem: document.documentElement.scrollWidth,
+          janela: innerWidth,
+        }))
+        expect(largura.rolagem, `scrollWidth com janela de ${largura.janela} px`).toBeLessThanOrEqual(largura.janela)
+      })
   })
 }
 
 test.describe('X1 largura intermediária sem rolagem horizontal nem cabeçalho cortado (768 a 1024)', () => {
   for (const larguraAlvo of [768, 1024] as const) {
-    test(`X1 ${larguraAlvo}px: cabeçalho com atalho WhatsApp sem overflow horizontal`, async ({ browser, baseURL }) => {
-      const contexto = await browser.newContext({ viewport: { width: larguraAlvo, height: 800 }, baseURL })
-      try {
-        const page = await contexto.newPage()
-        await page.goto('/')
-        await esperarEntrada(page)
-        const atalho = page.locator('[data-testid="whatsapp-cabecalho"]')
-        await expect(atalho).toBeVisible()
-        await expect(atalho).toHaveAttribute('href', linkWhatsApp())
-        const largura = await page.evaluate(() => ({
-          rolagem: document.documentElement.scrollWidth,
-          janela: innerWidth,
-        }))
-        expect(largura.rolagem, `scrollWidth em ${larguraAlvo} px`).toBeLessThanOrEqual(largura.janela)
-      } finally {
-        await contexto.close()
-      }
-    })
+    for (const modo of MODOS)
+      test(`X1 ${larguraAlvo}px, ${modo}: cabeçalho com atalho WhatsApp sem overflow horizontal`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const contexto = await browser.newContext({ viewport: { width: larguraAlvo, height: 800 }, baseURL })
+        try {
+          const page = await contexto.newPage()
+          await abrir(page, modo)
+          const atalho = page.locator('[data-testid="whatsapp-cabecalho"]')
+          await expect(atalho).toBeVisible()
+          await expect(atalho).toHaveAttribute('href', linkWhatsApp())
+          const largura = await page.evaluate(() => ({
+            rolagem: document.documentElement.scrollWidth,
+            janela: innerWidth,
+          }))
+          expect(largura.rolagem, `scrollWidth em ${larguraAlvo} px`).toBeLessThanOrEqual(largura.janela)
+        } finally {
+          await contexto.close()
+        }
+      })
   }
 
   // O scrollWidth não vê este vazamento: o que passa da largura num elemento fixo não aumenta a rolagem da página.
-  test('X1 768 a 880 px: atalho WhatsApp inteiro dentro do respiro do cabeçalho, sem perder item nem altura', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 768, height: 800 })
-    await page.goto('/')
-    await esperarEntrada(page)
-    const vazamentos: string[] = []
-    for (const largura of [768, 772, 776, 780, 784, 788, 792, 796, 800, 816, 832, 848, 863, 864, 880]) {
-      await page.setViewportSize({ width: largura, height: 800 })
-      const medida = await page.locator('.sinapse-cabecalho').evaluate((cabecalho) => {
-        const atalho = cabecalho.querySelector('[data-testid="whatsapp-cabecalho"]')
-        const itens = [...cabecalho.querySelectorAll('.sinapse-nav-link'), ...(atalho ? [atalho] : [])]
-        const limite = cabecalho.getBoundingClientRect().right - parseFloat(getComputedStyle(cabecalho).paddingRight)
-        return {
-          janela: innerWidth,
-          passou: atalho ? atalho.getBoundingClientRect().right - limite : Infinity,
-          visiveis: itens.filter((item) => item.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-            .length,
-          menorAltura: Math.min(...itens.map((item) => item.getBoundingClientRect().height)),
-        }
-      })
-      expect(medida.janela, 'largura aplicada à janela').toBe(largura)
-      expect(medida.visiveis, `itens visíveis do cabeçalho em ${largura} px`).toBe(NAV.length + 1)
-      expect(medida.menorAltura, `altura dos itens do cabeçalho em ${largura} px`).toBeGreaterThanOrEqual(44)
-      if (medida.passou > 0.5) vazamentos.push(`${largura} px: ${medida.passou.toFixed(1)} px além do respiro`)
-    }
-    expect(vazamentos, 'larguras em que o atalho invade o respiro direito do cabeçalho').toEqual([])
-  })
+  for (const modo of MODOS)
+    test(`X1 768 a 880 px, ${modo}: atalho WhatsApp inteiro dentro do respiro do cabeçalho, sem perder item nem altura`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 768, height: 800 })
+      await abrir(page, modo)
+      const vazamentos: string[] = []
+      for (const largura of [768, 772, 776, 780, 784, 788, 792, 796, 800, 816, 832, 848, 863, 864, 880]) {
+        await page.setViewportSize({ width: largura, height: 800 })
+        const medida = await page.locator('.sinapse-cabecalho').evaluate((cabecalho) => {
+          const atalho = cabecalho.querySelector('[data-testid="whatsapp-cabecalho"]')
+          const itens = [...cabecalho.querySelectorAll('.sinapse-nav-link'), ...(atalho ? [atalho] : [])]
+          const limite = cabecalho.getBoundingClientRect().right - parseFloat(getComputedStyle(cabecalho).paddingRight)
+          return {
+            janela: innerWidth,
+            passou: atalho ? atalho.getBoundingClientRect().right - limite : Infinity,
+            visiveis: itens.filter((item) => item.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+              .length,
+            menorAltura: Math.min(...itens.map((item) => item.getBoundingClientRect().height)),
+          }
+        })
+        expect(medida.janela, 'largura aplicada à janela').toBe(largura)
+        expect(medida.visiveis, `itens visíveis do cabeçalho em ${largura} px`).toBe(NAV.length + 1)
+        expect(medida.menorAltura, `altura dos itens do cabeçalho em ${largura} px`).toBeGreaterThanOrEqual(44)
+        if (medida.passou > 0.5) vazamentos.push(`${largura} px: ${medida.passou.toFixed(1)} px além do respiro`)
+      }
+      expect(vazamentos, 'larguras em que o atalho invade o respiro direito do cabeçalho').toEqual([])
+    })
 })
 
 test.describe('X1 refluxo 320 px (WCAG 1.4.10) e espaçamento de texto (WCAG 1.4.12)', () => {
@@ -1041,43 +1051,43 @@ test.describe('X1 refluxo 320 px (WCAG 1.4.10) e espaçamento de texto (WCAG 1.4
       }
     })
 
-  test('X1 320×568: sem rolagem horizontal nem recorte em títulos e botões (WCAG 1.4.10)', async ({
-    browser,
-    baseURL,
-  }) => {
-    const contexto = await browser.newContext({ ...CELULAR, viewport: { width: 320, height: 568 }, baseURL })
-    try {
-      const page = await contexto.newPage()
-      await page.goto('/')
-      await esperarEntrada(page)
-      await page.evaluate(() => document.fonts.ready)
+  for (const modo of MODOS)
+    test(`X1 320×568, ${modo}: sem rolagem horizontal nem recorte em títulos e botões (WCAG 1.4.10)`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const contexto = await browser.newContext({ ...CELULAR, viewport: { width: 320, height: 568 }, baseURL })
+      try {
+        const page = await contexto.newPage()
+        await abrir(page, modo)
+        await page.evaluate(() => document.fonts.ready)
 
-      const secoes = page.locator('section')
-      for (let i = 0; i < (await secoes.count()); i++) {
-        await secoes.nth(i).scrollIntoViewIfNeeded()
-        await expect(secoes.nth(i), `section ${i} revelada em 320 px`).not.toHaveAttribute('data-visto', 'false')
+        const secoes = page.locator('section')
+        for (let i = 0; i < (await secoes.count()); i++) {
+          await secoes.nth(i).scrollIntoViewIfNeeded()
+          await expect(secoes.nth(i), `section ${i} revelada em 320 px`).not.toHaveAttribute('data-visto', 'false')
+        }
+
+        const resultado = await coletarCortesTexto(page)
+        expect(resultado.rolagem, 'scrollWidth em 320 px').toBeLessThanOrEqual(resultado.janela)
+        expect(resultado.cortes, 'títulos ou botões cortados em 320 px').toEqual([])
+      } finally {
+        await contexto.close()
       }
+    })
 
-      const resultado = await coletarCortesTexto(page)
-      expect(resultado.rolagem, 'scrollWidth em 320 px').toBeLessThanOrEqual(resultado.janela)
-      expect(resultado.cortes, 'títulos ou botões cortados em 320 px').toEqual([])
-    } finally {
-      await contexto.close()
-    }
-  })
-
-  test('X1 390×844: sem rolagem horizontal nem recorte sob espaçamento de texto WCAG 1.4.12', async ({
-    browser,
-    baseURL,
-  }) => {
-    const contexto = await browser.newContext({ ...CELULAR, baseURL })
-    try {
-      const page = await contexto.newPage()
-      await page.goto('/')
-      await esperarEntrada(page)
-      await page.evaluate(() => document.fonts.ready)
-      await page.addStyleTag({
-        content: `
+  for (const modo of MODOS)
+    test(`X1 390×844, ${modo}: sem rolagem horizontal nem recorte sob espaçamento de texto WCAG 1.4.12`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const contexto = await browser.newContext({ ...CELULAR, baseURL })
+      try {
+        const page = await contexto.newPage()
+        await abrir(page, modo)
+        await page.evaluate(() => document.fonts.ready)
+        await page.addStyleTag({
+          content: `
           * {
             line-height: 1.5 !important;
             letter-spacing: 0.12em !important;
@@ -1087,80 +1097,86 @@ test.describe('X1 refluxo 320 px (WCAG 1.4.10) e espaçamento de texto (WCAG 1.4
             margin-bottom: 2em !important;
           }
         `,
-      })
+        })
 
-      const secoes = page.locator('section')
-      for (let i = 0; i < (await secoes.count()); i++) {
-        await secoes.nth(i).scrollIntoViewIfNeeded()
-        await expect(secoes.nth(i), `section ${i} revelada sob WCAG 1.4.12`).not.toHaveAttribute('data-visto', 'false')
+        const secoes = page.locator('section')
+        for (let i = 0; i < (await secoes.count()); i++) {
+          await secoes.nth(i).scrollIntoViewIfNeeded()
+          await expect(secoes.nth(i), `section ${i} revelada sob WCAG 1.4.12`).not.toHaveAttribute(
+            'data-visto',
+            'false',
+          )
+        }
+
+        const resultado = await coletarCortesTexto(page)
+        expect(resultado.rolagem, 'scrollWidth em 390 px com WCAG 1.4.12').toBeLessThanOrEqual(resultado.janela)
+        expect(resultado.cortes, 'títulos ou botões cortados em 390 px com WCAG 1.4.12').toEqual([])
+      } finally {
+        await contexto.close()
       }
-
-      const resultado = await coletarCortesTexto(page)
-      expect(resultado.rolagem, 'scrollWidth em 390 px com WCAG 1.4.12').toBeLessThanOrEqual(resultado.janela)
-      expect(resultado.cortes, 'títulos ou botões cortados em 390 px com WCAG 1.4.12').toEqual([])
-    } finally {
-      await contexto.close()
-    }
-  })
+    })
 })
 
 test.describe('X2 hover e foco levam ao mesmo estado (1440)', () => {
   test.use(DESKTOP)
-  test('X2: todo [data-efeito] fica com data-ativo="true" por hover e por foco com Tab', async ({ page }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
-    const efeitos = page.locator('[data-efeito]')
-    const alvos = Array.from({ length: await efeitos.count() }, (_, i) => i)
-    expect(alvos.length, '[data-efeito] na página').toBeGreaterThan(0)
+  for (const modo of MODOS)
+    test(`X2, ${modo}: todo [data-efeito] fica com data-ativo="true" por hover e por foco com Tab`, async ({
+      page,
+    }) => {
+      await abrir(page, modo)
+      const efeitos = page.locator('[data-efeito]')
+      const alvos = Array.from({ length: await efeitos.count() }, (_, i) => i)
+      expect(alvos.length, '[data-efeito] na página').toBeGreaterThan(0)
 
-    for (const indice of alvos) {
-      const el = efeitos.nth(indice)
-      await el.scrollIntoViewIfNeeded()
-      await el.hover()
-      await expect(el, `hover no efeito ${indice}`).toHaveAttribute('data-ativo', 'true')
-      await page.mouse.move(0, 0)
-      await expect(el, `fim do hover no efeito ${indice}`).toHaveAttribute('data-ativo', 'false')
-    }
-
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-    await page.mouse.move(0, 0)
-    for (const indice of alvos) {
-      const el = efeitos.nth(indice)
-      let focado = false
-      for (let i = 0; i < 120 && !focado; i++) {
-        await page.keyboard.press('Tab')
-        focado = await el.evaluate((no) => no === document.activeElement)
+      for (const indice of alvos) {
+        const el = efeitos.nth(indice)
+        await el.scrollIntoViewIfNeeded()
+        await el.hover()
+        await expect(el, `hover no efeito ${indice}`).toHaveAttribute('data-ativo', 'true')
+        await page.mouse.move(0, 0)
+        await expect(el, `fim do hover no efeito ${indice}`).toHaveAttribute('data-ativo', 'false')
       }
-      expect(focado, `Tab chega ao efeito ${indice}`).toBe(true)
-      await expect(el, `foco no efeito ${indice}`).toHaveAttribute('data-ativo', 'true')
-    }
-  })
+
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await page.mouse.move(0, 0)
+      for (const indice of alvos) {
+        const el = efeitos.nth(indice)
+        let focado = false
+        for (let i = 0; i < 120 && !focado; i++) {
+          await page.keyboard.press('Tab')
+          focado = await el.evaluate((no) => no === document.activeElement)
+        }
+        expect(focado, `Tab chega ao efeito ${indice}`).toBe(true)
+        await expect(el, `foco no efeito ${indice}`).toHaveAttribute('data-ativo', 'true')
+      }
+    })
 })
 
 test.describe('X3 paridade de texto (1440)', () => {
-  test('X3: o texto de main sem aria-hidden é o mesmo no modo normal, com movimento reduzido e sem JavaScript', async ({
+  test('X3: o texto de main sem aria-hidden é o mesmo no calmo, ligado, com menos movimento e sem JavaScript', async ({
     browser,
     baseURL,
   }) => {
-    const ler = async (opcoes: BrowserContextOptions): Promise<TextoDoMain> => {
+    const ler = async (modo: (typeof MODOS)[number], opcoes: BrowserContextOptions = {}): Promise<TextoDoMain> => {
       const contexto = await browser.newContext({ ...DESKTOP, baseURL, ...opcoes })
       try {
         const page = await contexto.newPage()
-        await page.goto('/')
-        if (opcoes.javaScriptEnabled !== false) await esperarEntrada(page)
+        if (opcoes.javaScriptEnabled === false) await page.goto('/')
+        else await abrir(page, modo)
         return await textoDoMain(page)
       } finally {
         await contexto.close()
       }
     }
     const modos: Record<string, TextoDoMain> = {
-      normal: await ler({ reducedMotion: 'no-preference' }),
-      'movimento reduzido': await ler({ reducedMotion: 'reduce' }),
-      'sem JavaScript': await ler({ javaScriptEnabled: false }),
+      calmo: await ler('calmo'),
+      ligado: await ler('ligado'),
+      'ligado com menos movimento': await ler('ligado', { reducedMotion: 'reduce' }),
+      'sem JavaScript': await ler('calmo', { javaScriptEnabled: false }),
     }
 
-    const base = modos.normal.visivel
-    expect(base.length, 'texto de main no modo normal').toBeGreaterThan(100)
+    const base = modos.calmo.visivel
+    expect(base.length, 'texto de main no calmo').toBeGreaterThan(100)
     for (const [modo, texto] of Object.entries(modos)) {
       expect(texto.h1, `h1 (${modo})`).toBe(1)
       expect(texto.visivel, `texto de main (${modo})`).toBe(base)
@@ -1173,14 +1189,11 @@ test.describe('X3 paridade de texto (1440)', () => {
 
 test.describe('X4 movimento reduzido: página estática e completa (1440)', () => {
   test.use({ ...DESKTOP, reducedMotion: 'reduce' })
-  test('X4: data-motion="reduzido", todas as section visíveis e o mesmo texto do modo normal e da página sem JavaScript', async ({
+  test('X4: com a arte ligada, data-motion="reduzido", Dendê parado e todas as section visíveis sem rolar', async ({
     page,
-    browser,
-    baseURL,
   }) => {
-    await page.goto('/')
-    await expect(page.locator('[data-motion="reduzido"]').first()).toBeAttached()
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
+    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
     // D-05 Opção A: o Dendê do cabeçalho permanece renderizado em quadro estático 1:1 (sem trocar pixels).
     const mascoteCabecalho = page.locator('.sinapse-cabecalho .sinapse-mascote')
     await expect(mascoteCabecalho).toHaveAttribute('data-mascote', '')
@@ -1213,7 +1226,6 @@ test.describe('X4 movimento reduzido: página estática e completa (1440)', () =
     expect(dadosMascoteDepois.assinatura, 'Dendê do cabeçalho estático em movimento reduzido (D-05)').toBe(
       dadosMascoteAntes.assinatura,
     )
-    await expect(page.locator('[data-testid="pausar-animacoes"]')).toHaveAttribute('aria-pressed', 'true')
     // Visíveis antes de rolar: nada espera a rolagem para aparecer.
     const visiveis = await page.evaluate(() =>
       Array.from(document.querySelectorAll('section')).map((secao) => {
@@ -1238,24 +1250,6 @@ test.describe('X4 movimento reduzido: página estática e completa (1440)', () =
       )
       expect(visivel, `section ${i} sem opacidade 0 nem visibility hidden`).toBe(true)
     }
-
-    const reduzido = await textoDoMain(page)
-    for (const [modo, opcoes] of [
-      ['normal', { reducedMotion: 'no-preference' }],
-      ['sem JavaScript', { javaScriptEnabled: false }],
-    ] as const) {
-      const contexto = await browser.newContext({ ...DESKTOP, baseURL, ...opcoes })
-      try {
-        const outra = await contexto.newPage()
-        await outra.goto('/')
-        if (modo === 'normal') await esperarEntrada(outra)
-        expect(reduzido.visivel, `texto de main com movimento reduzido e ${modo}`).toBe(
-          (await textoDoMain(outra)).visivel,
-        )
-      } finally {
-        await contexto.close()
-      }
-    }
   })
 })
 
@@ -1263,85 +1257,57 @@ for (const [tela, opcoes] of [
   ['390×844', CELULAR],
   ['1440×900', DESKTOP],
 ] as const) {
-  test.describe(`X4 controle Pausar animações (WCAG 2.2.2, ${tela})`, () => {
+  test.describe(`X4 controle da arte (WCAG 2.2.2, ${tela})`, () => {
     test.use(opcoes)
-    test(`X4 ${tela}: Pausar animações interrompe 100% das animações infinitas, fundo e mascotes e funciona por teclado`, async ({
+    test(`X4 ${tela}: a tecla liga e desliga 100% das animações, do fundo e dos mascotes, também pelo teclado`, async ({
       page,
     }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-
+      await abrir(page, 'calmo')
       const invol = page.locator('.sinapse-invol')
-      const botaoPausa = page.locator('[data-testid="pausar-animacoes"]')
-      await expect(botaoPausa).toBeVisible()
-      await expect(botaoPausa).toHaveAccessibleName('Pausar animações')
-      await expect(botaoPausa).toHaveAttribute('aria-pressed', 'false')
-      await expect(invol).toHaveAttribute('data-motion', 'normal')
-      await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(1)
+      const tecla = page.getByTestId('ligar-animacoes')
+      const infinitas = () =>
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity).length,
+        )
+      await expect(tecla).toBeVisible()
+      await expect(tecla).toHaveAccessibleName('Ligar animações')
+      const caixa = await tecla.boundingBox()
+      expect(caixa?.height ?? 0, 'altura mínima da tecla').toBeGreaterThanOrEqual(44)
 
-      const caixaBotao = await botaoPausa.boundingBox()
-      expect(caixaBotao, 'dimensões do botão Pausar animações').not.toBeNull()
-      if (caixaBotao) expect(caixaBotao.height, 'altura mínima do botão de pausa').toBeGreaterThanOrEqual(44)
-
-      const infinitasAntes = await page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity).length,
-      )
-      expect(infinitasAntes, 'animações infinitas rodando antes de pausar').toBeGreaterThan(0)
-
-      // Alcança o botão via Tab para conferir contorno visível (>= 3 px) e ativa com Enter.
-      const palavraAnterior = page.locator('.sinapse-palavra-btn').last()
-      await palavraAnterior.focus()
+      // No calmo, a tecla vem logo depois do cabeçalho na ordem do Tab.
+      await page.locator('header a:visible, header button:visible').last().focus()
       await page.keyboard.press('Tab')
-      await expect(botaoPausa).toBeFocused()
-      const focoBotao = await botaoPausa.evaluate((el) => {
+      await expect(tecla).toBeFocused()
+      const contorno = await tecla.evaluate((el) => {
         const estilo = getComputedStyle(el)
         return { largura: Number.parseFloat(estilo.outlineWidth) || 0, estilo: estilo.outlineStyle }
       })
-      expect(focoBotao.largura, 'outline-width do botão Pausar animações').toBeGreaterThanOrEqual(3)
-      expect(focoBotao.estilo, 'outline-style do botão Pausar animações').not.toBe('none')
+      expect(contorno.largura, 'outline-width da tecla').toBeGreaterThanOrEqual(3)
+      expect(contorno.estilo, 'outline-style da tecla').not.toBe('none')
 
-      await page.keyboard.press('Enter')
-      await expect(botaoPausa).toHaveAttribute('aria-pressed', 'true')
-      await expect(invol).toHaveAttribute('data-motion', 'reduzido')
-      await expect(invol).toHaveAttribute('data-pausado', 'true')
-      await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(0)
+      for (const volta of ['primeira', 'segunda'] as const) {
+        await expect(tecla, `calma, ${volta} vez`).toHaveAttribute('aria-pressed', 'false')
+        await expect(invol).toHaveAttribute('data-motion', 'reduzido')
+        await expect(page.locator('canvas')).toHaveCount(0)
+        expect(await infinitas(), `animações infinitas no calmo, ${volta} vez`).toBe(0)
 
-      const infinitasPausadas = await page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity).length,
-      )
-      expect(infinitasPausadas, 'animações infinitas rodando após pausar').toBe(0)
-
-      // Confirma que o mascote pousado no Hero também permanece estático após pausar.
-      const lerMascoteHero = () =>
-        page.locator('.sinapse-pouso canvas.sinapse-mascote').evaluate((el) => {
-          if (!(el instanceof HTMLCanvasElement)) return ''
-          const ctx = el.getContext('2d')
-          if (!ctx || el.width <= 0 || el.height <= 0) return ''
-          return Array.from(ctx.getImageData(0, 0, el.width, el.height).data).join(',')
-        })
-      const quadroHeroAntes = await lerMascoteHero()
-      expect(quadroHeroAntes.length, 'canvas do Dendê do Hero desenhado').toBeGreaterThan(0)
-      await page.waitForTimeout(1500)
-      const quadroHeroDepois = await lerMascoteHero()
-      expect(quadroHeroDepois, 'Dendê do Hero estático após pausar animações').toBe(quadroHeroAntes)
-
-      // Clicar novamente retoma as animações contínuas.
-      await botaoPausa.click()
-      await expect(botaoPausa).toHaveAttribute('aria-pressed', 'false')
-      await expect(invol).toHaveAttribute('data-motion', 'normal')
-      await expect(invol).toHaveAttribute('data-pausado', 'false')
-      await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(1)
+        await page.keyboard.press('Enter')
+        await expect(tecla, `ligada, ${volta} vez`).toHaveAttribute('aria-pressed', 'true')
+        await expect(invol).toHaveAttribute('data-motion', 'normal')
+        await expect(invol).toHaveAttribute('data-camadas', 'todas')
+        await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(1)
+        await expect(page.locator('canvas[data-mascote]').first()).toBeAttached()
+        expect(await infinitas(), `animações infinitas com a arte ligada, ${volta} vez`).toBeGreaterThan(0)
+        await page.keyboard.press('Enter')
+      }
     })
   })
 }
 
-test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () => {
+test.describe('X4 tecla de ligar: lugar, congelamento e "menos movimento"', () => {
   const EXPLICACAO = 'Seu aparelho pede menos movimento'
 
   for (const [largura, altura] of [
@@ -1350,6 +1316,7 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
     [390, 844],
     [412, 844],
     [455, 844],
+    [640, 900],
     [768, 1024],
     [1024, 768],
     [1280, 720],
@@ -1361,8 +1328,7 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
       test(`X4 ${largura} px: a tecla fecha o nome na primeira tela, com 44×44 px e sem encostar na faixa`, async ({
         page,
       }) => {
-        await page.goto('/')
-        await esperarEntrada(page)
+        await abrir(page, 'calmo')
         const medir = () =>
           page.evaluate(() => {
             const caixa = (seletor: string) => {
@@ -1370,7 +1336,9 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
               if (!el) throw new Error(`sem ${seletor}`)
               return el.getBoundingClientRect()
             }
-            const palavra = Array.from(document.querySelectorAll('.sinapse-palavra-btn .sinapse-decod-real')).at(-1)
+            const palavra = Array.from(
+              document.querySelectorAll('.sinapse-palavra, .sinapse-palavra-btn .sinapse-decod-real'),
+            ).at(-1)
             if (!palavra) throw new Error('sem a última palavra do nome')
             // Um inline-block vazio assenta na linha de base: é a base das letras, sem depender da métrica da fonte.
             const prumo = document.createElement('span')
@@ -1378,7 +1346,7 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
             palavra.append(prumo)
             const base = prumo.getBoundingClientRect().bottom
             prumo.remove()
-            const tecla = caixa('[data-testid="pausar-animacoes"]')
+            const tecla = caixa('[data-testid="ligar-animacoes"]')
             const faixa = caixa('.sinapse-marquee')
             return {
               largura: tecla.width,
@@ -1394,16 +1362,47 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
             }
           })
 
-        const m = await medir()
-        expect(m.largura, 'largura de toque').toBeGreaterThanOrEqual(44)
-        expect(m.altura, 'altura de toque').toBeGreaterThanOrEqual(44)
-        expect(m.topo, 'tecla dentro da primeira tela, em cima').toBeGreaterThanOrEqual(0)
-        expect(m.pe, 'tecla dentro da primeira tela, embaixo').toBeLessThanOrEqual(altura)
-        expect(m.direita, 'tecla dentro da tela, à direita').toBeLessThanOrEqual(largura)
-        expect(m.vaoDaFaixa, 'distância entre a tecla e a faixa').toBeGreaterThan(0)
-        expect(Math.abs(m.vaoDoNome - 24), 'desvio dos 24 px à direita do nome').toBeLessThanOrEqual(1)
-        expect(Math.abs(m.desnivelDaBase), 'desnível entre a placa e a base das letras').toBeLessThanOrEqual(0.5)
-        expect(Math.abs(m.erroDaFaisca), 'desvio entre o pouso da faísca e a borda da faixa').toBeLessThanOrEqual(0.5)
+        const convite = await page.evaluate(() => {
+          const el = document.querySelector('.sinapse-tecla-convite')
+          const faixa = document.querySelector('.sinapse-marquee')
+          if (!el || !faixa) throw new Error('sem o convite ou a faixa')
+          const caixa = el.getBoundingClientRect()
+          const linha = document.createRange()
+          const cobre = Array.from(document.querySelectorAll('.sinapse-palavra, header')).some((outro) => {
+            linha.selectNodeContents(outro)
+            const c = (outro.tagName === 'HEADER' ? outro : linha).getBoundingClientRect()
+            return c.left < caixa.right && caixa.left < c.right && c.top < caixa.bottom && caixa.top < c.bottom
+          })
+          return {
+            texto: getComputedStyle(el, '::before').content,
+            direita: caixa.right,
+            vaoDaFaixa: faixa.getBoundingClientRect().top - caixa.bottom,
+            cobre,
+          }
+        })
+        expect(convite.texto, 'convite ao lado da tecla').toContain('dê play')
+        expect(convite.direita, 'convite inteiro na tela').toBeLessThanOrEqual(largura)
+        expect(convite.vaoDaFaixa, 'convite acima da faixa').toBeGreaterThan(0)
+        expect(convite.cobre, 'convite sobre o nome ou o cabeçalho').toBe(false)
+
+        for (const modo of MODOS) {
+          if (modo === 'ligado') await ligar(page)
+          const m = await medir()
+          expect(m.largura, `${modo}: largura de toque`).toBeGreaterThanOrEqual(44)
+          expect(m.altura, `${modo}: altura de toque`).toBeGreaterThanOrEqual(44)
+          expect(m.topo, `${modo}: tecla dentro da primeira tela, em cima`).toBeGreaterThanOrEqual(0)
+          expect(m.pe, `${modo}: tecla dentro da primeira tela, embaixo`).toBeLessThanOrEqual(altura)
+          expect(m.direita, `${modo}: tecla dentro da tela, à direita`).toBeLessThanOrEqual(largura)
+          expect(m.vaoDaFaixa, `${modo}: distância entre a tecla e a faixa`).toBeGreaterThan(0)
+          expect(Math.abs(m.vaoDoNome - 24), `${modo}: desvio dos 24 px à direita do nome`).toBeLessThanOrEqual(1)
+          expect(Math.abs(m.desnivelDaBase), `${modo}: desnível entre a placa e a base das letras`).toBeLessThanOrEqual(
+            0.5,
+          )
+          expect(
+            Math.abs(m.erroDaFaisca),
+            `${modo}: desvio entre o pouso da faísca e a borda da faixa`,
+          ).toBeLessThanOrEqual(0.5)
+        }
 
         // A mesma fonte tem métricas diferentes no Windows e nos outros sistemas: outra fonte faz o papel deles.
         const outraFonte = await page.addStyleTag({ content: '.sinapse-nome { font-family: serif !important; }' })
@@ -1423,8 +1422,7 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
   }
 
   test('X4: a faixa corre de ponta a ponta, sem buraco no fim da volta, até em monitor largo', async ({ page }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
     for (const largura of [320, 1023, 1024, 1440, 2560, 3440]) {
       await page.setViewportSize({ width: largura, height: 900 })
       const faixa = await page.evaluate(() => {
@@ -1449,9 +1447,8 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
     test('X4: a tecla afunda quando o dedo encosta, antes de soltar, e volta se ele rola a página', async ({
       page,
     }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-      const tecla = page.getByTestId('pausar-animacoes')
+      await abrir(page, 'calmo')
+      const tecla = page.getByTestId('ligar-animacoes')
       const capa = page.locator('.sinapse-tecla-capa')
       const altura = async () => (await capa.boundingBox())?.y ?? Number.NaN
       const caixa = await tecla.boundingBox()
@@ -1463,33 +1460,33 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
 
       const emRepouso = await altura()
       await dedo('touchStart')
-      await expect.poll(altura, 'afundada com o dedo em cima').toBe(emRepouso + 8)
-      await expect(tecla, 'encostar ainda não pausa').toHaveAttribute('aria-pressed', 'false')
+      await expect.poll(altura, 'afundada com o dedo em cima').toBe(emRepouso + 2)
+      await expect(tecla, 'encostar ainda não liga').toHaveAttribute('aria-pressed', 'false')
       await dedo('touchCancel')
       await expect.poll(altura, 'de volta quando o gesto vira rolagem').toBe(emRepouso)
 
       await tecla.tap()
       await expect(tecla).toHaveAttribute('aria-pressed', 'true')
-      const pausada = await altura()
+      await expect(page.locator('[data-retomando="true"]')).toHaveCount(0)
+      await expect.poll(altura, 'ligada, ela sobe').toBe(emRepouso - 8)
       await dedo('touchStart')
-      await expect.poll(altura, 'pausada, ela ainda responde ao dedo').toBe(pausada + 2)
+      await expect.poll(altura, 'ligada, ela ainda responde ao dedo').toBe(emRepouso)
       await dedo('touchCancel')
-      await expect.poll(altura).toBe(pausada)
+      await expect.poll(altura).toBe(emRepouso - 8)
     })
   })
 
   test.describe('no computador', () => {
     test.use(DESKTOP)
 
-    test('X4: ao pausar, tudo para já no quadro seguinte, inclusive a tecla e o ponto de luz', async ({ page }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-      const tecla = page.getByTestId('pausar-animacoes')
+    test('X4: ao desligar, tudo para já no quadro seguinte, inclusive a tecla e o ponto de luz', async ({ page }) => {
+      await abrir(page, 'ligado')
+      const tecla = page.getByTestId('ligar-animacoes')
       const luzAndando = () =>
         page
           .locator('.sinapse-tecla-luz i')
           .evaluateAll((els) => els.filter((el) => el.getAnimations().some((a) => a.playState === 'running')).length)
-      expect(await luzAndando(), 'ponto de luz dando a volta antes de pausar').toBeGreaterThan(0)
+      expect(await luzAndando(), 'ponto de luz dando a volta com a arte ligada').toBeGreaterThan(0)
 
       const quadros = await tecla.evaluate(async (el) => {
         const ler = () => ({
@@ -1510,12 +1507,13 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
       expect(await luzAndando(), 'ponto de luz parado').toBe(0)
     })
 
-    test('X4: a volta ao movimento roda uma vez, solta a faísca, e pausar no meio dela para tudo', async ({ page }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-      const tecla = page.getByTestId('pausar-animacoes')
+    test('X4: ao ligar, a tecla salta uma vez e solta a faísca, e desligar no meio disso para tudo', async ({
+      page,
+    }) => {
+      await abrir(page, 'calmo')
+      const tecla = page.getByTestId('ligar-animacoes')
       const lugar = page.locator('.sinapse-tecla-lugar')
-      const emVolta = () =>
+      const encenando = () =>
         lugar.evaluate((el) =>
           el
             .getAnimations({ subtree: true })
@@ -1523,60 +1521,61 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
             .map((a) => (a instanceof CSSAnimation ? a.animationName : 'transição'))
             .sort(),
         )
-      expect(await emVolta(), 'nada encena antes do primeiro clique').toEqual([])
+      expect(await encenando(), 'nada encena antes do primeiro clique').toEqual([])
 
-      await tecla.click()
-      expect(await emVolta(), 'pausar não tem animação').toEqual([])
-
-      const nome = await tecla.evaluate(async (el) => {
+      const ligando = await tecla.evaluate(async (el) => {
         if (el instanceof HTMLElement) el.click()
         await new Promise<void>((ok) => requestAnimationFrame(() => ok()))
         const linhas = Array.from(document.querySelectorAll('.sinapse-nome-linha'))
         return {
           entrando: linhas.filter((l) => l.getAnimations().some((a) => a.playState === 'running')).length,
           opacidades: linhas.map((l) => Number(getComputedStyle(l).opacity)),
+          naTecla: document
+            .getAnimations()
+            .filter((a) => a.effect instanceof KeyframeEffect && a.effect.target?.closest('.sinapse-tecla-lugar'))
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).length,
         }
       })
-      expect(nome, 'o nome não refaz a entrada, que apagaria a tecla').toEqual({ entrando: 0, opacidades: [1, 1, 1] })
-      expect((await emVolta()).length, 'salto, ícone e faísca na volta').toBeGreaterThanOrEqual(3)
+      expect(ligando.entrando, 'o nome não refaz a entrada, que apagaria a tecla').toBe(0)
+      expect(ligando.opacidades).toEqual([1, 1, 1])
+      expect(ligando.naTecla, 'salto, ícone e faísca ao ligar').toBeGreaterThanOrEqual(3)
       await expect(lugar).not.toHaveAttribute('data-retomando', 'true')
-      expect(await emVolta(), 'a volta acaba sozinha').toEqual([])
+      expect(await encenando(), 'o salto acaba sozinho').toEqual([])
 
+      await tecla.click()
+      expect(await encenando(), 'desligar não tem animação').toEqual([])
       const interrompida = await tecla.evaluate(async (el) => {
         if (!(el instanceof HTMLElement)) return null
-        el.click()
         el.click()
         await new Promise<void>((ok) => requestAnimationFrame(() => ok()))
         el.click()
         await new Promise<void>((ok) => requestAnimationFrame(() => ok()))
         return el.closest('.sinapse-tecla-lugar')?.getAnimations({ subtree: true }).length
       })
-      expect(interrompida, 'pausar no meio da volta').toBe(0)
-      await expect(tecla).toHaveAttribute('aria-pressed', 'true')
+      expect(interrompida, 'desligar no meio do salto').toBe(0)
+      await expect(tecla).toHaveAttribute('aria-pressed', 'false')
     })
 
-    test('X4: a pausa da pessoa e a do aparelho não se misturam', async ({ page }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-      const tecla = page.getByTestId('pausar-animacoes')
-      const cadeado = tecla.locator('[data-sprite="cadeado"]')
-      await expect(cadeado).toBeHidden()
-      await expect(tecla).toHaveAccessibleDescription('')
-
-      await tecla.click()
-      await expect(tecla).toHaveAttribute('aria-pressed', 'true')
-      await expect(cadeado, 'pausada pela pessoa, a tecla não mostra cadeado').toBeHidden()
-      await expect(tecla).toHaveAccessibleDescription('')
-
+    test('X4: se o aparelho passa a pedir menos movimento, a arte ligada para onde está e volta depois', async ({
+      page,
+    }) => {
+      await abrir(page, 'calmo')
+      const tecla = page.getByTestId('ligar-animacoes')
+      const invol = page.locator('.sinapse-invol')
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await expect(cadeado).toBeVisible()
+      await expect(tecla, 'no calmo não há o que explicar').toHaveAccessibleDescription('')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+      await ligar(page)
+      await expect(tecla).toHaveAccessibleDescription('')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(invol).toHaveAttribute('data-motion', 'reduzido')
+      await expect(invol, 'a escolha da pessoa continua').toHaveAttribute('data-modo', 'ligado')
       await expect(tecla).toHaveAccessibleDescription(EXPLICACAO)
 
       await page.emulateMedia({ reducedMotion: 'no-preference' })
-      await expect(cadeado).toBeHidden()
-      await expect(tecla, 'a pausa da pessoa continua').toHaveAttribute('aria-pressed', 'true')
-      await tecla.click()
-      await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'normal')
+      await expect(invol).toHaveAttribute('data-motion', 'normal')
+      await expect(tecla).toHaveAccessibleDescription('')
     })
   })
 
@@ -1588,29 +1587,25 @@ test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () =
   ] as const) {
     test.describe(`"menos movimento" (${tela})`, () => {
       test.use({ ...opcoes, reducedMotion: 'reduce' })
-      test(`X4 ${tela}: com "menos movimento", a tecla mostra o cadeado e explica por que está parada`, async ({
+      test(`X4 ${tela}: com "menos movimento", a tecla liga a arte parada e explica por que ela não se mexe`, async ({
         page,
       }) => {
-        await page.goto('/')
-        await esperarEntrada(page)
-        const tecla = page.getByTestId('pausar-animacoes')
-        await expect(tecla).toHaveAccessibleName('Pausar animações')
-        await expect(tecla).toHaveAccessibleDescription(EXPLICACAO)
-        await expect(tecla).toHaveAttribute('aria-disabled', 'true')
-        await expect(tecla.locator('[data-sprite="cadeado"]')).toBeVisible()
-        await expect(tecla.locator('[data-sprite="pausa-retomar"]')).toBeHidden()
+        await abrir(page, 'calmo')
+        const tecla = page.getByTestId('ligar-animacoes')
+        await expect(tecla).toHaveAccessibleName('Ligar animações')
+        await expect(tecla).toHaveAccessibleDescription('')
 
         const balao = page.locator('.sinapse-tecla-balao')
-        await expect(balao).toBeHidden()
+        await expect(balao).toHaveCount(0)
         const textoAntes = (await textoDoMain(page)).visivel
 
-        // Pelo ponto da tela, como o dedo: o click() do Playwright esperaria a tecla ficar habilitada.
         const caixa = await tecla.boundingBox()
         if (!caixa) throw new Error('tecla sem caixa')
         const [x, y] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]
         if ('hasTouch' in opcoes) await page.touchscreen.tap(x, y)
         else await page.mouse.click(x, y)
         await expect(balao, 'balão ao tocar').toBeVisible()
+        await expect(tecla).toHaveAccessibleDescription(EXPLICACAO)
         expect(await balao.evaluate((el) => getComputedStyle(el, '::before').content)).toContain(EXPLICACAO)
         const lugar = await balao.boundingBox()
         if (!lugar) throw new Error('balão sem caixa')
@@ -1653,8 +1648,7 @@ test.describe('X5 rede vertical responde a hover, foco e chaves (1440)', () => {
     const servicosHover = ['sistema', 'site', 'manutencao'] as const
     const servicosTab = ['site', 'sistema', 'manutencao'] as const
 
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
     const grade = page.locator('.sinapse-servicos-grade')
     await grade.scrollIntoViewIfNeeded()
 
@@ -1721,8 +1715,7 @@ test.describe('X5 rede vertical responde a hover, foco e chaves (1440)', () => {
     const contextoReduzido = await browser.newContext({ ...DESKTOP, baseURL, reducedMotion: 'reduce' })
     try {
       const pageRed = await contextoReduzido.newPage()
-      await pageRed.goto('/')
-      await esperarEntrada(pageRed)
+      await abrir(pageRed, 'ligado')
       const gradeRed = pageRed.locator('.sinapse-servicos-grade')
       for (const id of servicosHover) {
         const cartao = pageRed.locator(`.sinapse-servico[data-servico="${id}"]`)
@@ -1746,11 +1739,13 @@ test.describe('X5 rede vertical responde a hover, foco e chaves (1440)', () => {
 
 test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
   for (const [nome, rota] of [
-    ['página', '/'],
+    ['página calma', '/'],
+    ['página ligada', '/'],
     ['404', '/nao-existe'],
   ] as const) {
     test(`X7: o telefone só existe no link do WhatsApp (${nome})`, async ({ page }) => {
       await page.goto(rota, { waitUntil: 'networkidle' })
+      if (nome === 'página ligada') await ligar(page)
       await conferirLinksWhatsApp(page, 1)
       expect(await lugaresComTelefone(page), 'lugares com o telefone fora do link').toEqual([])
     })
@@ -1781,8 +1776,7 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
         const conector = document.querySelector('.sinapse-direta-conector')?.getBoundingClientRect()
         return plugue && conector ? plugue.left - conector.right : null
       })
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
     const link = page.locator('.sinapse-direta')
     const acesas = page.locator('.sinapse-ram-chip i[data-aceso="escrita"]')
     await link.scrollIntoViewIfNeeded()
@@ -1802,22 +1796,22 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
     await expect.poll(() => distancia(page), 'plugue encaixado com o teclado').toBeLessThan(0)
     await expect(acesas.first()).toBeAttached()
 
-    for (const modo of ['movimento reduzido', 'pausa manual'] as const) {
+    for (const modo of ['ligada com menos movimento', 'desligada'] as const) {
       const contexto = await browser.newContext({
         ...DESKTOP,
         baseURL,
-        reducedMotion: modo === 'movimento reduzido' ? 'reduce' : 'no-preference',
+        reducedMotion: modo === 'desligada' ? 'no-preference' : 'reduce',
       })
       try {
         const parada = await contexto.newPage()
-        await parada.goto('/')
-        await esperarEntrada(parada)
-        if (modo === 'pausa manual') await parada.getByTestId('pausar-animacoes').click()
+        await abrir(parada, 'ligado')
+        if (modo === 'desligada') await parada.getByTestId('ligar-animacoes').click()
         await expect(parada.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
         const linkParado = parada.locator('.sinapse-direta')
         await linkParado.hover()
         await expect(linkParado).toHaveAttribute('data-ativo', 'true')
-        expect(await distancia(parada), `plugue já encaixado, sem trajeto (${modo})`).toBeLessThan(0)
+        if (modo === 'desligada') await expect(parada.locator('canvas, .sinapse-ram')).toHaveCount(0)
+        else expect(await distancia(parada), `plugue já encaixado, sem trajeto (${modo})`).toBeLessThan(0)
         await expect
           .poll(() => linkParado.evaluate((el) => el.getAnimations({ subtree: true }).length), `animações (${modo})`)
           .toBe(0)
@@ -1839,63 +1833,63 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
     { largura: 1440, opcoes: DESKTOP },
   ]
   for (const { largura, opcoes } of perfis) {
-    test(`X7: a frase da linha direta fica em 1 linha dentro da placa em ${largura} px`, async ({
-      browser,
-      baseURL,
-    }) => {
-      const contexto = await browser.newContext({ ...opcoes, baseURL })
-      try {
-        const page = await contexto.newPage()
-        await page.goto('/')
-        await esperarEntrada(page)
-        await page.evaluate(() => document.fonts.ready)
-        await page.locator('#quem').scrollIntoViewIfNeeded()
+    for (const modo of MODOS)
+      test(`X7: a frase da linha direta fica em 1 linha dentro da placa em ${largura} px, ${modo}`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const contexto = await browser.newContext({ ...opcoes, baseURL })
+        try {
+          const page = await contexto.newPage()
+          await abrir(page, modo)
+          await page.evaluate(() => document.fonts.ready)
+          await page.locator('#quem').scrollIntoViewIfNeeded()
 
-        const medicao = await page.evaluate(() => {
-          const frase = document.querySelector('.sinapse-direta-frase')
-          const cabo = document.querySelector('.sinapse-direta-cabo-lado')
-          const horas = document.querySelector('.sinapse-direta-horas')
-          const placa = document.querySelector('.sinapse-sobre-dados')
-          if (!frase || !cabo || !horas || !placa) return null
-          const range = document.createRange()
-          const contarLinhas = (el: Element) => {
-            range.selectNodeContents(el)
-            const retangulos = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
-            return new Set(retangulos.map((r) => Math.round(r.top))).size
-          }
-          const linhasHoras = contarLinhas(horas)
-          const linhas = contarLinhas(frase)
-          const caixaTexto = range.getBoundingClientRect()
-          const caixaPlaca = placa.getBoundingClientRect()
-          const caixaCabo = cabo.getBoundingClientRect()
-          const estiloPlaca = getComputedStyle(placa)
-          return {
-            linhas,
-            linhasHoras,
-            textoEsq: caixaTexto.left,
-            textoDir: caixaTexto.right,
-            caboEsq: caixaCabo.left,
-            caboDir: caixaCabo.right,
-            placaInternaEsq: caixaPlaca.left + Number.parseFloat(estiloPlaca.borderLeftWidth),
-            placaInternaDir: caixaPlaca.right - Number.parseFloat(estiloPlaca.borderRightWidth),
-          }
-        })
+          const medicao = await page.evaluate(() => {
+            const frase = document.querySelector('.sinapse-direta-frase')
+            const cabo = document.querySelector('.sinapse-direta-cabo-lado')
+            const horas = document.querySelector('.sinapse-direta-horas')
+            const placa = document.querySelector('.sinapse-sobre-dados')
+            if (!frase || !cabo || !horas || !placa) return null
+            const range = document.createRange()
+            const contarLinhas = (el: Element) => {
+              range.selectNodeContents(el)
+              const retangulos = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
+              return new Set(retangulos.map((r) => Math.round(r.top))).size
+            }
+            const linhasHoras = contarLinhas(horas)
+            const linhas = contarLinhas(frase)
+            const caixaTexto = range.getBoundingClientRect()
+            const caixaPlaca = placa.getBoundingClientRect()
+            const caixaCabo = cabo.getBoundingClientRect()
+            const estiloPlaca = getComputedStyle(placa)
+            return {
+              linhas,
+              linhasHoras,
+              textoEsq: caixaTexto.left,
+              textoDir: caixaTexto.right,
+              caboEsq: caixaCabo.left,
+              caboDir: caixaCabo.right,
+              placaInternaEsq: caixaPlaca.left + Number.parseFloat(estiloPlaca.borderLeftWidth),
+              placaInternaDir: caixaPlaca.right - Number.parseFloat(estiloPlaca.borderRightWidth),
+            }
+          })
 
-        expect(medicao, `medição da linha direta em ${largura} px`).not.toBeNull()
-        if (!medicao) return
-        expect(medicao.linhas, `número de linhas da frase em ${largura} px`).toBe(1)
-        expect(medicao.linhasHoras, `intervalo das horas inteiro na mesma linha em ${largura} px`).toBe(1)
-        expect(medicao.textoEsq, `borda esquerda da frase em ${largura} px`).toBeGreaterThanOrEqual(
-          medicao.placaInternaEsq - 0.5,
-        )
-        expect(medicao.textoDir, `frase sem encostar no cabo em ${largura} px`).toBeLessThan(medicao.caboEsq)
-        expect(medicao.caboDir, `cabo dentro da placa em ${largura} px`).toBeLessThanOrEqual(
-          medicao.placaInternaDir + 0.5,
-        )
-      } finally {
-        await contexto.close()
-      }
-    })
+          expect(medicao, `medição da linha direta em ${largura} px`).not.toBeNull()
+          if (!medicao) return
+          expect(medicao.linhas, `número de linhas da frase em ${largura} px`).toBe(1)
+          expect(medicao.linhasHoras, `intervalo das horas inteiro na mesma linha em ${largura} px`).toBe(1)
+          expect(medicao.textoEsq, `borda esquerda da frase em ${largura} px`).toBeGreaterThanOrEqual(
+            medicao.placaInternaEsq - 0.5,
+          )
+          expect(medicao.textoDir, `frase sem encostar no cabo em ${largura} px`).toBeLessThan(medicao.caboEsq)
+          expect(medicao.caboDir, `cabo dentro da placa em ${largura} px`).toBeLessThanOrEqual(
+            medicao.placaInternaDir + 0.5,
+          )
+        } finally {
+          await contexto.close()
+        }
+      })
   }
 
   test('X7: o LCD alterna o formato das coordenadas e a linha direta tem nome e destino', async ({ page }) => {
@@ -1924,8 +1918,7 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
     const contextoRam = await browser.newContext({ ...DESKTOP, baseURL })
     try {
       const pageRam = await contextoRam.newPage()
-      await pageRam.goto('/')
-      await esperarEntrada(pageRam)
+      await abrir(pageRam, 'ligado')
       await pageRam.locator('#quem').scrollIntoViewIfNeeded()
 
       const chip3 = pageRam.locator('.sinapse-ram-chip[data-chip="2"]')
@@ -1947,8 +1940,7 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
     const contextoReduzido = await browser.newContext({ ...DESKTOP, baseURL, reducedMotion: 'reduce' })
     try {
       const pageRed = await contextoReduzido.newPage()
-      await pageRed.goto('/')
-      await esperarEntrada(pageRed)
+      await abrir(pageRed, 'ligado')
       await pageRed.locator('#quem').scrollIntoViewIfNeeded()
 
       const chip3 = pageRed.locator('.sinapse-ram-chip[data-chip="2"]')
@@ -1971,6 +1963,8 @@ type VaoMinimo = {
   readonly acima: string
   readonly abaixo: string
   readonly minimo: Readonly<Record<FaixaLargura, number>>
+  /** Peça que só existe com a arte ligada. */
+  readonly soLigado?: boolean
 }
 
 const igualEmTodas = (px: number) => ({ celular: px, tablet: px, computador: px })
@@ -1999,6 +1993,7 @@ const VAOS_PAGINA: readonly VaoMinimo[] = [
     acima: '.sinapse-rede-palco',
     abaixo: '.sinapse-rede-telemetria',
     minimo: igualEmTodas(8),
+    soLigado: true,
   },
   {
     nome: 'painel das etapas e frase gigante',
@@ -2095,17 +2090,20 @@ for (const [tela, opcoes, faixa] of [
   test.describe(`X8 respiro entre títulos e textos (${tela})`, () => {
     test.use(opcoes)
 
-    test(`X8 ${tela}: vãos mínimos entre títulos, textos e controles da página`, async ({ page }) => {
-      await page.goto('/')
-      await esperarEntrada(page)
-      const secoes = page.locator('section')
-      for (let i = 0; i < (await secoes.count()); i++) {
-        await secoes.nth(i).scrollIntoViewIfNeeded()
-        await expect(secoes.nth(i), `section ${i} revelada`).not.toHaveAttribute('data-visto', 'false')
-      }
-      await esperarEntrada(page)
-      expect(await vaosApertados(page, VAOS_PAGINA, faixa), 'vãos abaixo do mínimo').toEqual([])
-    })
+    for (const modo of MODOS)
+      test(`X8 ${tela}, ${modo}: vãos mínimos entre títulos, textos e controles da página`, async ({ page }) => {
+        await abrir(page, modo)
+        const secoes = page.locator('section')
+        for (let i = 0; i < (await secoes.count()); i++) {
+          await secoes.nth(i).scrollIntoViewIfNeeded()
+          await expect(secoes.nth(i), `section ${i} revelada`).not.toHaveAttribute('data-visto', 'false')
+        }
+        await esperarEntrada(page)
+        expect(
+          await vaosApertados(page, modo === 'ligado' ? VAOS_PAGINA : VAOS_PAGINA.filter((v) => !v.soLigado), faixa),
+          'vãos abaixo do mínimo',
+        ).toEqual([])
+      })
 
     test(`X8 ${tela}: vãos mínimos da página 404`, async ({ page }) => {
       await page.goto('/nao-existe')
@@ -2115,45 +2113,47 @@ for (const [tela, opcoes, faixa] of [
   })
 }
 
-test('X8: pelo menos 16 px livres abaixo da cedilha de SERVIÇOS, de 320 a 1440', async ({ page }) => {
-  await page.goto('/')
-  await esperarEntrada(page)
-  await page.locator('#sinapse-servicos-titulo').scrollIntoViewIfNeeded()
-  await expect(page.locator('#servicos')).toHaveAttribute('data-visto', 'true')
-  await esperarEntrada(page)
-  const apertadas: string[] = []
-  // O pior caso fica perto de 580, onde o vão ainda está no mínimo e o título já cresceu com a janela.
-  // 740 e 767 pegam a volta de um vão fixo até a faixa do tablet.
-  for (const largura of [320, 390, 455, 540, 580, 620, 740, 767, 768, 1024, 1440]) {
-    await page.setViewportSize({ width: largura, height: 900 })
-    const livre = await livreAbaixoDaCedilha(page)
-    if (livre < LIVRE_ABAIXO_DA_CEDILHA_PX) apertadas.push(`${largura} px: ${livre.toFixed(2)} px livres`)
-  }
-  expect(apertadas, 'larguras com a cedilha perto demais do apoio').toEqual([])
-})
+for (const modo of MODOS)
+  test(`X8, ${modo}: pelo menos 16 px livres abaixo da cedilha de SERVIÇOS, de 320 a 1440`, async ({ page }) => {
+    await abrir(page, modo)
+    await page.locator('#sinapse-servicos-titulo').scrollIntoViewIfNeeded()
+    await expect(page.locator('#servicos')).toHaveAttribute('data-visto', 'true')
+    await esperarEntrada(page)
+    const apertadas: string[] = []
+    // O pior caso fica perto de 580, onde o vão ainda está no mínimo e o título já cresceu com a janela.
+    // 740 e 767 pegam a volta de um vão fixo até a faixa do tablet.
+    for (const largura of [320, 390, 455, 540, 580, 620, 740, 767, 768, 1024, 1440]) {
+      await page.setViewportSize({ width: largura, height: 900 })
+      const livre = await livreAbaixoDaCedilha(page)
+      if (livre < LIVRE_ABAIXO_DA_CEDILHA_PX) apertadas.push(`${largura} px: ${livre.toFixed(2)} px livres`)
+    }
+    expect(apertadas, 'larguras com a cedilha perto demais do apoio').toEqual([])
+  })
 
-test('X8: as barras "Como funciona na prática" dos 3 cartões ficam na mesma linha, de 900 a 1440', async ({ page }) => {
-  await page.goto('/')
-  await esperarEntrada(page)
-  const barras = page.locator('.sinapse-servico-pratica-resumo')
-  await expect(barras).toHaveCount(3)
-  const tortas: string[] = []
-  const conferir = async (estado: string) => {
-    const topos = await barras.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
-    const diferenca = Math.max(...topos) - Math.min(...topos)
-    if (diferenca > 1) tortas.push(`${estado}: ${diferenca.toFixed(1)} px`)
-  }
-  for (const largura of [900, 1024, 1280, 1440]) {
-    await page.setViewportSize({ width: largura, height: 900 })
-    await conferir(`${largura} px, fechados`)
-    // Abrir um cartão não pode empurrar as barras dos outros dois.
-    await barras.first().click()
-    await expect(page.locator('.sinapse-servico-pratica').first()).toHaveAttribute('open', '')
-    await conferir(`${largura} px, com o primeiro aberto`)
-    await barras.first().click()
-  }
-  expect(tortas, 'barras fora da mesma linha').toEqual([])
-})
+for (const modo of MODOS)
+  test(`X8, ${modo}: as barras "Como funciona na prática" dos 3 cartões ficam na mesma linha, de 900 a 1440`, async ({
+    page,
+  }) => {
+    await abrir(page, modo)
+    const barras = page.locator('.sinapse-servico-pratica-resumo')
+    await expect(barras).toHaveCount(3)
+    const tortas: string[] = []
+    const conferir = async (estado: string) => {
+      const topos = await barras.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+      const diferenca = Math.max(...topos) - Math.min(...topos)
+      if (diferenca > 1) tortas.push(`${estado}: ${diferenca.toFixed(1)} px`)
+    }
+    for (const largura of [900, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width: largura, height: 900 })
+      await conferir(`${largura} px, fechados`)
+      // Abrir um cartão não pode empurrar as barras dos outros dois.
+      await barras.first().click()
+      await expect(page.locator('.sinapse-servico-pratica').first()).toHaveAttribute('open', '')
+      await conferir(`${largura} px, com o primeiro aberto`)
+      await barras.first().click()
+    }
+    expect(tortas, 'barras fora da mesma linha').toEqual([])
+  })
 
 test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela estreita ou baixa', async ({ page }) => {
   const fora: string[] = []
@@ -2164,8 +2164,7 @@ test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela e
     [1366, 768],
   ] as const) {
     await page.setViewportSize({ width, height })
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
     const cabecalho = await page.locator('.sinapse-cabecalho').boundingBox()
     const balao = await page.locator('.sinapse-balao').boundingBox()
     const nome = await page.locator('.sinapse-palavra-btn').first().boundingBox()
@@ -2177,7 +2176,7 @@ test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela e
   expect(fora, 'telas em que o balão encosta no cabeçalho ou no nome').toEqual([])
 })
 
-// Camadas com reserva no próprio lugar. As quatro que faltam não reservam espaço: fundo, efeitos, Fenda e Dendê do menu.
+// Camadas com reserva no próprio lugar. As três que faltam não reservam espaço: fundo, efeitos e Fenda.
 const LUGARES_DAS_CAMADAS = [
   '.sinapse-pouso',
   '.sinapse-rede',
@@ -2188,6 +2187,7 @@ const LUGARES_DAS_CAMADAS = [
   '.sinapse-ram-holograma',
   '.sinapse-mascote-perguntas',
   '.sinapse-aceno',
+  '.sinapse-passeio',
 ] as const
 
 type LeituraDaPagina = {
@@ -2233,13 +2233,13 @@ async function descerPagina(page: Page): Promise<void> {
   })
 }
 
-/** Foca o primeiro trabalho, que é o que pede o desenho da Fenda de Prisma. Dá para repetir: antes, tira o foco. */
+/**
+ * Leva o Tab ao primeiro trabalho, que é o que pede o desenho da Fenda de Prisma. Um `focus()` por script, depois do
+ * clique na tecla, não conta como foco visível.
+ */
 async function focarTrabalho(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const trabalho = document.querySelector<HTMLElement>('.sinapse-trabalho a')
-    trabalho?.blur()
-    trabalho?.focus()
-  })
+  await page.locator('.sinapse-trabalhos-filtro').last().focus()
+  await page.keyboard.press('Tab')
 }
 
 /** Abre a página inteira e devolve os scripts que ela pede sem estarem no HTML. O nome deles muda a cada build. */
@@ -2257,6 +2257,7 @@ async function descobrirTardios(page: Page): Promise<string[]> {
   )
   const tardios = () => [...pedidos].filter((url) => !noHtml.has(url))
   await esperarEntrada(page)
+  await ligar(page)
   let contados = 0
   const pararamDeCrescer = () => {
     const iguais = contados > 0 && tardios().length === contados
@@ -2289,7 +2290,7 @@ async function quedasSemScript(context: BrowserContext, url: string, inteira: Le
     if (mensagem.type() === 'error' && mensagem.text().includes('Failed to load chunk')) falhou = true
   })
   await page.route(url, (rota) => rota.abort())
-  await page.goto('/')
+  await abrir(page, 'ligado')
   // Repete a visita até a falha chegar: numa máquina lenta, a página ainda não acordou quando a rede fica parada, e o
   // Turbopack pede o script de novo antes de desistir.
   await expect
@@ -2353,7 +2354,7 @@ test('X9: sem o script do Operador, a chave da rede ainda leva ao serviço escol
     recusados++
     return rota.abort()
   })
-  await page.goto('/')
+  await abrir(page, 'ligado')
   await expect.poll(() => recusados, { message: 'script do Operador recusado', timeout: 20_000 }).toBeGreaterThan(0)
   const chave = page.locator('.sinapse-rede-chave[data-servico="manutencao"]')
   await chave.scrollIntoViewIfNeeded()
@@ -2440,8 +2441,7 @@ test.describe('Fase 2: gaveta mobile em 375×667', () => {
   test('gaveta mobile: botão 3×3 ≥ 44×44 px abre, fecha com Escape devolvendo foco e fecha ao escolher seção', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     const botao = page.locator('.sinapse-burger')
     await expect(botao).toBeVisible()
@@ -2482,8 +2482,7 @@ test.describe('Fase 2: scroll-spy, Dendê 1:1 e Rever abertura (1440)', () => {
   test('cabeçalho e rodapé: scroll-spy marca aria-current="location", Dendê exibe dica e Rever abertura reexecuta cortina', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     await expect(page.locator('.sinapse-burger')).toHaveCount(0)
     await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(0)
@@ -2512,8 +2511,7 @@ test.describe('Fase 3: Hero re-decodificável, Dendê 32-bit pousado e Marquee c
   test('Hero: clique em palavra preserva texto (X3) e clique em "Sistemas" no marquee seleciona sistema em #servicos', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     const antes = await textoDoMain(page)
     const palavrasHero = page.locator('.sinapse-palavra-btn')
@@ -2549,8 +2547,7 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
   test('Serviços: arrasto no sensor 12×12 altera telemetria e exibe Restaurar, Restaurar limpa ruído e bandeja prática abre 3 etapas', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     const grade = page.locator('.sinapse-servicos-grade')
     await grade.scrollIntoViewIfNeeded()
@@ -2573,7 +2570,7 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
     // Telemetria começa no texto padrão e botão Restaurar começa oculto.
     const telemetria = page.locator('.sinapse-rede-telemetria')
     const restaurar = page.locator('.sinapse-rede-restaurar')
-    await expect(telemetria).toContainText('desenhe nos quadradinhos')
+    await expect(telemetria).toHaveText(REDE_TELEMETRIA_PADRAO)
     await expect(restaurar).toHaveCount(0)
 
     // Arrasto contínuo sobre a sobreposição .sinapse-sensor-toque pinta múltiplas células 12×12.
@@ -2631,8 +2628,7 @@ test.describe('Fase 5: Trabalhos com 3 projetos WebP, filtros, Fenda de Prisma 3
   test('Trabalhos: exibe 3 projetos https válidos (4:3 via srcSet), filtra por categoria, abre Detalhes e não aninha <a>', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     const secao = page.locator('#trabalhos')
     await secao.scrollIntoViewIfNeeded()
@@ -2780,8 +2776,7 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
     browser,
     baseURL,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     const secao = page.locator('#quem')
     await secao.scrollIntoViewIfNeeded()
@@ -2873,8 +2868,7 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
     const contextoReduzido = await browser.newContext({ ...DESKTOP, baseURL, reducedMotion: 'reduce' })
     try {
       const pageRed = await contextoReduzido.newPage()
-      await pageRed.goto('/')
-      await esperarEntrada(pageRed)
+      await abrir(pageRed, 'ligado')
       await pageRed.locator('#quem').scrollIntoViewIfNeeded()
 
       await pageRed.locator('.sinapse-ram-mascote-btn').click()
@@ -2892,8 +2886,7 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
   test('Perguntas filtra e expõe ponte #contato; Contato atualiza prévia/href, acende Farol WhatsApp e preserva AssinaturaStory', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     // G4 no carregamento inicial: CTA final igual a linkWhatsApp().
     const ctaFinal = page.locator('[data-testid="whatsapp-final"]')
@@ -3011,8 +3004,7 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
   test('Fluxo Serviços -> Contato pré-seleciona assunto no Montador, atualiza presencial e expõe CTAs contextuais', async ({
     page,
   }) => {
-    await page.goto('/')
-    await esperarEntrada(page)
+    await abrir(page, 'ligado')
 
     // Carga inicial preserva G4 em todos os links de WhatsApp, inclusive nos CTAs contextuais de Trabalhos e Quem faz.
     await conferirLinksWhatsApp(page, 4)
@@ -3066,8 +3058,7 @@ test.describe('Zero Mixels e Orçamento de rAF (rigor gráfico e desempenho)', (
       const contexto = await browser.newContext(opcoes)
       const page = await contexto.newPage()
       try {
-        await page.goto('/')
-        await esperarEntrada(page)
+        await abrir(page, 'ligado')
         await page.waitForFunction(
           () => {
             const f = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
@@ -3206,7 +3197,7 @@ test.describe('Zero Mixels e Orçamento de rAF (rigor gráfico e desempenho)', (
     }
   })
 
-  test('Orçamento rAF: relógio compartilhado reduz rAF ocioso (<= 40 / 2s) e zera em pausa e movimento reduzido', async ({
+  test('Orçamento rAF: relógio compartilhado reduz rAF ocioso (<= 40 / 2s) e zera desligado e com menos movimento', async ({
     browser,
   }) => {
     const contexto = await browser.newContext(CELULAR)
@@ -3233,8 +3224,7 @@ test.describe('Zero Mixels e Orçamento de rAF (rigor gráfico e desempenho)', (
         }
       })
 
-      await page.goto('/')
-      await esperarEntrada(page)
+      await abrir(page, 'ligado')
       await page.waitForTimeout(750)
 
       await page.evaluate(() => {
@@ -3254,14 +3244,14 @@ test.describe('Zero Mixels e Orçamento de rAF (rigor gráfico e desempenho)', (
       expect(medicaoNormal.raf, 'rAF em 2s no topo com relógio compartilhado').toBeLessThanOrEqual(40)
       expect(medicaoNormal.longTasks100, 'zero long tasks > 100ms em repouso').toBe(0)
 
-      await page.getByTestId('pausar-animacoes').click()
+      await page.getByTestId('ligar-animacoes').click()
       await page.waitForTimeout(250)
       await page.evaluate(() => {
         ;(window as unknown as { __rafCount: number }).__rafCount = 0
       })
       await page.waitForTimeout(2000)
-      const rafPausado = await page.evaluate(() => (window as unknown as { __rafCount: number }).__rafCount)
-      expect(rafPausado, 'zero rAF após Pausar animações').toBe(0)
+      const rafDesligado = await page.evaluate(() => (window as unknown as { __rafCount: number }).__rafCount)
+      expect(rafDesligado, 'zero rAF depois de desligar').toBe(0)
     } finally {
       await contexto.close()
     }
@@ -3279,8 +3269,7 @@ test.describe('Zero Mixels e Orçamento de rAF (rigor gráfico e desempenho)', (
           return orig(cb)
         }
       })
-      await pageRed.goto('/')
-      await esperarEntrada(pageRed)
+      await abrir(pageRed, 'ligado')
       await pageRed.evaluate(() => {
         ;(window as unknown as { __rafCount: number }).__rafCount = 0
       })

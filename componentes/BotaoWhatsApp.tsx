@@ -21,7 +21,7 @@ export type PropsBotaoWhatsApp = {
 /** Ícone pixelado 12x12 do WhatsApp com antena de transmissão 16x10 em tira SVG (B-01=B, G26). */
 function IconeWhatsAppPixel() {
   return (
-    <span className="sinapse-wa-icone" aria-hidden="true">
+    <span className="sinapse-wa-icone" data-arte="" aria-hidden="true">
       <PixelSpriteAnimado
         sprite={SPRITE_WA_ANTENA}
         escala={2}
@@ -114,12 +114,12 @@ export function BotaoWhatsApp({
     >
       <IconeWhatsAppPixel />
       <span className="sinapse-botao-texto">{BOTAO_WHATSAPP}</span>
-      <span className="sinapse-wa-vesiculas" aria-hidden="true">
+      <span className="sinapse-wa-vesiculas" data-arte="" aria-hidden="true">
         <i />
         <i />
         <i />
       </span>
-      <span className="sinapse-wa-pulso-trilha" aria-hidden="true">
+      <span className="sinapse-wa-pulso-trilha" data-arte="" aria-hidden="true">
         <span className="sinapse-wa-pulso-crista" />
       </span>
     </a>

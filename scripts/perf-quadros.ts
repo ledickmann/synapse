@@ -1,10 +1,11 @@
-// Auditoria serial de orçamento de frames sob CPU 4x (mediana de 3 corridas em 390x844).
+// Auditoria serial de orçamento de frames sob CPU 4x (mediana de 3 corridas em 390x844): site calmo, play, arte ligada
+// e desligada.
 // Grava `verificacao/perf-quadros.json` para comparação objetiva contra a linha de base de `develop`.
 // Uso: pnpm build && pnpm start --port 3100   e depois   $env:PORTA='3100'; pnpm verificar:perf-quadros
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
-import { CELULAR, esperarEntrada } from '../tests/comum.ts'
+import { CELULAR, esperarEntrada, ligar } from '../tests/comum.ts'
 
 const RAIZ = path.resolve(import.meta.dirname, '..')
 const SAIDA = path.join(RAIZ, 'verificacao', 'perf-quadros.json')
@@ -14,8 +15,10 @@ const CORRIDAS = 3
 type Corrida = {
   readonly tbtProxyMs: number
   readonly maxLongTaskBootMs: number
+  readonly rafCalmo2s: number
+  readonly maxLongTaskPlayMs: number
   readonly rafOcioso2s: number
-  readonly rafPausado2s: number
+  readonly rafDesligado2s: number
   readonly longTasksOcioso50: number
 }
 
@@ -70,49 +73,47 @@ try {
     await esperarEntrada(page)
     await page.waitForTimeout(700)
 
-    const bootStats = await page.evaluate(() => {
-      const w = window as unknown as { __longTasks: Array<{ start: number; duration: number }> }
-      const tarefas = w.__longTasks
-      let tbt = 0
-      let maxDur = 0
-      for (const t of tarefas) {
-        if (t.duration > 50) tbt += t.duration - 50
-        if (t.duration > maxDur) maxDur = t.duration
-      }
-      w.__longTasks = []
-      return { tbtProxyMs: Math.round(tbt), maxLongTaskBootMs: Math.round(maxDur) }
-    })
+    const lerTarefas = () =>
+      page.evaluate(() => {
+        const w = window as unknown as { __longTasks: Array<{ start: number; duration: number }> }
+        const duracoes = w.__longTasks.map((t) => t.duration)
+        w.__longTasks = []
+        return {
+          bloqueioMs: Math.round(duracoes.reduce((soma, d) => soma + Math.max(0, d - 50), 0)),
+          maiorMs: Math.round(Math.max(0, ...duracoes)),
+          acimaDe50: duracoes.filter((d) => d > 50).length,
+        }
+      })
+    const contarQuadros2s = async () => {
+      await page.evaluate(() => {
+        const w = window as unknown as { __rafCount: number }
+        w.__rafCount = 0
+      })
+      await page.waitForTimeout(2000)
+      return page.evaluate(() => (window as unknown as { __rafCount: number }).__rafCount)
+    }
 
-    await page.evaluate(() => {
-      const w = window as unknown as { __rafCount: number; __longTasks: Array<{ start: number; duration: number }> }
-      w.__rafCount = 0
-      w.__longTasks = []
-    })
-    await page.waitForTimeout(2000)
+    const abertura = await lerTarefas()
+    const rafCalmo2s = await contarQuadros2s()
 
-    const ocioso = await page.evaluate(() => {
-      const w = window as unknown as { __rafCount: number; __longTasks: Array<{ start: number; duration: number }> }
-      return {
-        rafOcioso2s: w.__rafCount,
-        longTasksOcioso50: w.__longTasks.filter((t) => t.duration > 50).length,
-      }
-    })
+    await ligar(page)
+    await page.waitForTimeout(700)
+    const play = await lerTarefas()
+    const rafOcioso2s = await contarQuadros2s()
+    const ocioso = await lerTarefas()
 
-    await page.getByTestId('pausar-animacoes').click()
+    await page.getByTestId('ligar-animacoes').click()
     await page.waitForTimeout(250)
-    await page.evaluate(() => {
-      const w = window as unknown as { __rafCount: number }
-      w.__rafCount = 0
-    })
-    await page.waitForTimeout(2000)
-    const rafPausado2s = await page.evaluate(() => (window as unknown as { __rafCount: number }).__rafCount)
+    const rafDesligado2s = await contarQuadros2s()
 
     corridas.push({
-      tbtProxyMs: bootStats.tbtProxyMs,
-      maxLongTaskBootMs: bootStats.maxLongTaskBootMs,
-      rafOcioso2s: ocioso.rafOcioso2s,
-      rafPausado2s,
-      longTasksOcioso50: ocioso.longTasksOcioso50,
+      tbtProxyMs: abertura.bloqueioMs,
+      maxLongTaskBootMs: abertura.maiorMs,
+      rafCalmo2s,
+      maxLongTaskPlayMs: play.maiorMs,
+      rafOcioso2s,
+      rafDesligado2s,
+      longTasksOcioso50: ocioso.acimaDe50,
     })
     await contexto.close()
   }
@@ -126,8 +127,10 @@ const resumo = {
   medianas: {
     tbtProxyMs: mediana(corridas.map((c) => c.tbtProxyMs)),
     maxLongTaskBootMs: mediana(corridas.map((c) => c.maxLongTaskBootMs)),
+    rafCalmo2s: mediana(corridas.map((c) => c.rafCalmo2s)),
+    maxLongTaskPlayMs: mediana(corridas.map((c) => c.maxLongTaskPlayMs)),
     rafOcioso2s: mediana(corridas.map((c) => c.rafOcioso2s)),
-    rafPausado2s: mediana(corridas.map((c) => c.rafPausado2s)),
+    rafDesligado2s: mediana(corridas.map((c) => c.rafDesligado2s)),
     longTasksOcioso50: mediana(corridas.map((c) => c.longTasksOcioso50)),
   },
 }
@@ -136,7 +139,8 @@ mkdirSync(path.dirname(SAIDA), { recursive: true })
 writeFileSync(SAIDA, JSON.stringify(resumo, null, 2), 'utf8')
 console.log('Medianas CPU 4x (390x844):', JSON.stringify(resumo.medianas))
 
-if (resumo.medianas.rafOcioso2s > 40 || resumo.medianas.rafPausado2s !== 0 || resumo.medianas.longTasksOcioso50 > 0) {
+const { rafCalmo2s, rafOcioso2s, rafDesligado2s, longTasksOcioso50 } = resumo.medianas
+if (rafCalmo2s !== 0 || rafOcioso2s > 40 || rafDesligado2s !== 0 || longTasksOcioso50 > 0) {
   console.error('Orçamento de frames CPU 4x excedido.')
   process.exitCode = 1
 }
