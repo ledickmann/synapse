@@ -15,13 +15,13 @@ import {
   REDE_BOTAO_RESTAURAR,
   REDE_BOTAO_RUIDO,
   REDE_DEMONSTRACAO_ROTULO,
-  REDE_TELEMETRIA_PADRAO,
   ROTULOS_SERVICOS_CURTOS,
   SERVICOS_APOIO,
   SERVICOS_LINHAS,
   SERVICOS_PRATICA_TITULO,
   SERVICOS_TITULO,
   SERVICOS_XRAY_TEXTO,
+  fraseEstadoRede,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import type { PedidoOperador } from './Operador'
@@ -124,20 +124,6 @@ const COR_LED_SERVICO: Readonly<Record<Servico, TokenCorSprite>> = {
   site: 'azul',
   sistema: 'dourado',
   manutencao: 'pessego',
-}
-
-function formatarTelemetria(t: TelemetriaRede | null): string {
-  if (t === null) return REDE_TELEMETRIA_PADRAO
-  const base = ROTULOS_SERVICOS_CURTOS[t.servico]
-  const vencedora = ROTULOS_SERVICOS_CURTOS[t.vencedora]
-  if (t.trocados > 0) {
-    const unidade = t.trocados === 1 ? 'pixel alterado' : 'pixels alterados'
-    return `${t.trocados} ${unidade} em ${base}: rede aponta ${vencedora} (${t.confianca}%).`
-  }
-  if (t.origem === 'restaurar') {
-    return `Sensor restaurado em ${base}: rede aponta ${vencedora} (${t.confianca}%).`
-  }
-  return REDE_TELEMETRIA_PADRAO
 }
 
 function ChaveServico({
@@ -314,14 +300,7 @@ function CartaoServico({
   )
 }
 
-/**
- * Seção de Serviços (`#servicos`): título com letras espalhadas ao rolar, painel interativo da rede
- * neural vertical (legenda de demonstração, chaves táteis, `Testar ruído`, `Restaurar` condicional, sensor
- * 12×12 com pintura contínua, telemetria viva, Dendê Operador 32-bit com acting e trilhos de Escada de Jacó),
- * os 3 cartões com bandeja expansível "Como funciona na prática" alinhados às saídas no desktop (X2, X3, X5),
- * a faixa sempre visível do processo de atendimento em 4 etapas e a frase gigante do atendimento.
- * `mascote` controla a hidratação do canvas estático/animado do Operador.
- */
+/** Seção de Serviços (`#servicos`). `mascote` libera o desenho do Dendê Operador, e `movimento` o anima (X4). */
 export function Servicos({
   movimento,
   mascote,
@@ -420,7 +399,9 @@ export function Servicos({
 
   const selecionado = lendo ?? vencedora
   const trocados = telemetria?.trocados ?? 0
-  const textoTelemetria = formatarTelemetria(telemetria)
+  const textoTelemetria = fraseEstadoRede(
+    telemetria && { ...telemetria, restaurada: telemetria.origem === 'restaurar' },
+  )
 
   return (
     <section

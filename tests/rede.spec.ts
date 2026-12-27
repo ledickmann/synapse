@@ -32,6 +32,7 @@ import {
   prepararCachePassada,
   subcurvaBezierVertical,
 } from '../componentes/rede/sinapses.ts'
+import { fraseEstadoRede } from '../lib/texto.ts'
 
 test.describe('X6 modelo da rede neural de Serviços', () => {
   test('X6: cada ícone vence na própria saída com ≥ 0,8 (limpo e com 2 pixels trocados em 50 sementes), H sem linha nula e det(H·Hᵀ) acima do piso', () => {
@@ -138,6 +139,23 @@ test.describe('X6 modelo da rede neural de Serviços', () => {
   })
 })
 
+test.describe('Frase de estado da rede (lib/texto.ts)', () => {
+  test('conta os pixels alterados e diz se a rede manteve a resposta ou mudou de ideia', () => {
+    const convite = 'Toque num serviço ou desenhe nos quadradinhos: a rede tenta reconhecer.'
+    const leitura = { trocados: 0, servico: 'site', vencedora: 'site', confianca: 97, restaurada: false } as const
+    expect(fraseEstadoRede(null), 'antes da primeira leitura').toBe(convite)
+    expect(fraseEstadoRede(leitura), 'serviço escolhido, sem pixel alterado').toBe(convite)
+    expect(fraseEstadoRede({ ...leitura, trocados: 3 })).toBe('3 pixels alterados em Site: a rede ainda vê Site (97%).')
+    expect(fraseEstadoRede({ ...leitura, trocados: 1 })).toBe('1 pixel alterado em Site: a rede ainda vê Site (97%).')
+    expect(fraseEstadoRede({ ...leitura, trocados: 3, vencedora: 'sistema', confianca: 58 })).toBe(
+      '3 pixels alterados em Site: agora a rede vê Sistema (58%).',
+    )
+    expect(fraseEstadoRede({ ...leitura, restaurada: true, confianca: 95 })).toBe(
+      'Desenho restaurado: a rede reconhece Site (95%).',
+    )
+  })
+})
+
 test.describe('Geometria e sinapses puras da rede neural', () => {
   test('geometria desktop 1440 px preserva contrato do sensor em (606, 82) (X5), pistas crescentes e módulos nos limites', () => {
     const geo = calcularGeometria(1212, 616, [200, 606, 1012], true)
@@ -147,7 +165,7 @@ test.describe('Geometria e sinapses puras da rede neural', () => {
     const toqueX5 = hitTestRede(geo, 606, 82)
     expect(toqueX5, 'hitTest em (606, 82) cai no sensor 12×12 (X5)').toMatchObject({ tipo: 'pixel' })
 
-    // Pistas escalonadas do pooling ficam abaixo do sensor e acima de entrada 16, estritamente crescentes.
+    // Pistas escalonadas do pooling ficam abaixo do sensor e acima da camada de entrada, estritamente crescentes.
     const baseSensor = geo.sensor.y + geo.sensor.h
     expect(geo.pistasPoolingY[0], 'pista 0 abaixo do sensor').toBeGreaterThan(baseSensor)
     for (let i = 1; i < geo.pistasPoolingY.length; i++) {
@@ -202,7 +220,7 @@ test.describe('Geometria e sinapses puras da rede neural', () => {
       if (g.canalRotulos === 0) {
         expect(
           g.camadasY[0] - g.pistasPoolingY[3],
-          `folga da micro-etiqueta entrada 16 abaixo das pistas PCB em ${w}x${h}`,
+          `folga da micro-etiqueta da camada de entrada abaixo das pistas PCB em ${w}x${h}`,
         ).toBeGreaterThanOrEqual(24)
       }
       const pista = calcularPistaOperador(g)

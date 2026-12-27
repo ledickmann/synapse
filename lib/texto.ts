@@ -143,11 +143,10 @@ export const SERVICOS_PRATICA_TITULO = 'Como funciona na prática'
 export const SERVICOS_PROCESSO_TITULO = 'Como funciona do primeiro contato até ir ao ar'
 export const SERVICOS_PROCESSO_SUBTITULO =
   'Cada etapa acontece direto comigo pelo WhatsApp, sem intermediário e sem compromisso no orçamento.'
-export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa da rede neural'
-export const REDE_BOTAO_RUIDO = 'Testar ruído'
+export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa: a rede neural reconhece cada serviço pelo desenho.'
+export const REDE_BOTAO_RUIDO = 'Bagunçar'
 export const REDE_BOTAO_RESTAURAR = 'Restaurar'
-export const REDE_TELEMETRIA_PADRAO =
-  'Demonstração interativa: toque ou arraste nos pixels do sensor 12×12 para testar a rede.'
+export const REDE_TELEMETRIA_PADRAO = 'Toque num serviço ou desenhe nos quadradinhos: a rede tenta reconhecer.'
 export const SERVICOS_XRAY_TEXTO =
   'Rede 16-28-28-3: pintura contínua 12×12, Operador 32-bit com acting e Escada de Jacó dual-buffer'
 
@@ -167,6 +166,50 @@ export const SERVICOS_LINHAS: Readonly<Record<Servico, string>> = {
 export const FRASE_GIGANTE = `${ATENDIMENTO}.`
 
 export const TRABALHOS_TITULO = 'Trabalhos'
+/** Frase embaixo da rede, também para leitor de tela: quantos pixels mudaram e se a rede manteve a resposta. */
+export function fraseEstadoRede(
+  leitura: {
+    readonly trocados: number
+    readonly servico: Servico
+    readonly vencedora: Servico
+    readonly confianca: number
+    readonly restaurada: boolean
+  } | null,
+): string {
+  if (leitura === null) return REDE_TELEMETRIA_PADRAO
+  const { trocados, servico, vencedora } = leitura
+  const resposta = `${ROTULOS_SERVICOS_CURTOS[vencedora]} (${leitura.confianca}%)`
+  if (trocados > 0) {
+    const alterados = trocados === 1 ? '1 pixel alterado' : `${trocados} pixels alterados`
+    const reacao = vencedora === servico ? 'a rede ainda vê' : 'agora a rede vê'
+    return `${alterados} em ${ROTULOS_SERVICOS_CURTOS[servico]}: ${reacao} ${resposta}.`
+  }
+  if (leitura.restaurada) return `Desenho restaurado: a rede reconhece ${resposta}.`
+  return REDE_TELEMETRIA_PADRAO
+}
+
+/** Palavras desenhadas no canvas da rede, que não entram no texto da página (X3). */
+export const REDE_PALAVRAS = {
+  titulo: 'rede neural',
+  estagios: { sensor: 'desenho', camadas: 'leitura', saida: 'resposta' },
+  sensor: 'desenho',
+  convite: 'toque e desenhe',
+  pooling: 'resumo',
+  camadas: ['entrada', 'camada 1', 'camada 2', 'resposta'],
+  maximo: 'máx',
+  certeza: 'certeza',
+  ligada: 'ligada',
+  espera: 'em espera',
+  neuronio: 'neurônio',
+  sinal: 'sinal',
+  ligacoes: 'ligações',
+} as const
+
+/** Etiqueta do canvas que conta os pixels alterados. */
+export function etiquetaTrocados(quantidade: number): string {
+  return `${quantidade} ${quantidade === 1 ? 'trocado' : 'trocados'}`
+}
+
 export const TRABALHOS_APOIO = 'Sites e sistemas que já estão no ar. Toque para abrir numa aba nova.'
 export const TRABALHOS_FILTRO_ROTULO = 'Filtrar trabalhos por categoria'
 export const TRABALHOS_LINK_CODIGO = 'Ver código'

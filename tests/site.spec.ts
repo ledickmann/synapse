@@ -1667,9 +1667,9 @@ test.describe('X5 rede vertical responde a hover, foco e chaves (1440)', () => {
     await expect(chaveSite, 'chave site com aria-pressed="true"').toHaveAttribute('aria-pressed', 'true')
     await expect(chaveSistema, 'chave sistema com aria-pressed="false"').toHaveAttribute('aria-pressed', 'false')
 
-    // Botão Ruído e clique num pixel do sensor mantêm a rede funcional e com vencedora válida.
+    // Bagunçar o desenho e clicar num pixel do sensor mantêm a rede funcional e com vencedora válida.
     await acaoRuido.click()
-    await expect(grade, 'botão Ruído mantém data-vencedora válida').toHaveAttribute(
+    await expect(grade, 'bagunçar mantém data-vencedora válida').toHaveAttribute(
       'data-vencedora',
       /^(site|sistema|manutencao)$/,
       { timeout: 5000 },
@@ -2524,12 +2524,12 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
     const grade = page.locator('.sinapse-servicos-grade')
     await grade.scrollIntoViewIfNeeded()
 
-    // Rede neural permanece acima dos 3 cartões, com texto de apoio direto, legenda e botão "Testar ruído" (D-04 Opção B).
+    // Rede neural permanece acima dos 3 cartões, com texto de apoio direto, legenda e botão de bagunçar (D-04 Opção B).
     const apoioServicos = page.locator('#servicos .sinapse-servicos-apoio')
     await expect(apoioServicos).toContainText('Escolha o que o seu negócio precisa hoje')
     await expect(apoioServicos).not.toContainText(/rede decide|Dendê liga/i)
     await expect(page.locator('#servicos .sinapse-rede-legenda')).toContainText('Demonstração interativa')
-    await expect(page.locator('#servicos .sinapse-rede-acao')).toHaveText('Testar ruído')
+    await expect(page.locator('#servicos .sinapse-rede-acao')).toHaveText('Bagunçar')
     const boxRede = await page.locator('#servicos .sinapse-rede-moldura').boundingBox()
     const boxLista = await page.locator('#servicos .sinapse-servicos-lista').boundingBox()
     expect(boxRede && boxLista && boxRede.y < boxLista.y, 'rede neural acima dos 3 cartões de serviço').toBe(true)
@@ -2542,7 +2542,7 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
     // Telemetria começa no texto padrão e botão Restaurar começa oculto.
     const telemetria = page.locator('.sinapse-rede-telemetria')
     const restaurar = page.locator('.sinapse-rede-restaurar')
-    await expect(telemetria).toContainText('sensor 12×12')
+    await expect(telemetria).toContainText('desenhe nos quadradinhos')
     await expect(restaurar).toHaveCount(0)
 
     // Arrasto contínuo sobre a sobreposição .sinapse-sensor-toque pinta múltiplas células 12×12.
@@ -2566,7 +2566,7 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
     await restaurar.click()
     await expect(restaurar).toHaveCount(0)
     await expect(telemetria).toHaveAttribute('data-editado', 'false')
-    await expect(telemetria).toContainText('Sensor restaurado')
+    await expect(telemetria).toContainText('Desenho restaurado')
 
     // Hierarquia semântica: cada serviço usa <h3> e <p> dentro do <article>.
     await expect(page.locator('article.sinapse-servico-item h3.sinapse-servico-nome')).toHaveCount(3)

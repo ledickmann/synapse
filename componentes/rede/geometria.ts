@@ -132,7 +132,7 @@ export function calcularGeometria(
     basePistas + passoPista * 3,
   ]
 
-  // Com canal lateral ausente, reserva folga vertical extra para a micro-etiqueta `entrada 16` abaixo das pistas PCB.
+  // Com canal lateral ausente, reserva folga vertical extra para a micro-etiqueta da camada de entrada abaixo das pistas PCB.
   const folgaEntrada = celular ? 28 : canalRotulos === 0 ? 24 : 18
   const yEntrada = Math.round(pistasPoolingY[3] + folgaEntrada)
   const ySaida = Math.round(altura - (celular ? 100 : 132))
