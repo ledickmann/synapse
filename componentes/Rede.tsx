@@ -4,7 +4,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Servico } from '@/lib/oferta'
 import { codificarCamposDaRede } from './memoria/codificar'
 import { enderecoDoPixel } from './memoria/mapa'
-import { memoriaDaVisita } from './memoria/visita'
+import { esquecerRede, memoriaDaVisita } from './memoria/visita'
 import { desenharBaseRede } from './rede/base'
 import { desenharQuadroRede } from './rede/desenho'
 import {
@@ -60,6 +60,14 @@ type TracoPintura = {
   readonly valor: ValorPixel
   readonly visitadas: Set<string>
   mudouDuranteArrasto: boolean
+}
+
+/** O que sobrevive à troca de "menos movimento", que refaz o motor. */
+type RedeGuardada = {
+  readonly servico: Servico
+  readonly resultado: ResultadoPassada
+  readonly cicloCancelado: boolean
+  readonly proximoIndiceCiclo: number
 }
 
 type MotorRede = {
@@ -187,6 +195,7 @@ export function Rede({
   const toqueInicioRef = useRef<{ id: number; x: number; y: number } | null>(null)
   const tracoRef = useRef<TracoPintura | null>(null)
   const motorRef = useRef<MotorRede | null>(null)
+  const guardadaRef = useRef<RedeGuardada | null>(null)
   const callbacksRef = useRef({ aoPedirOperador, aoLendo, aoVencer, aoLigadaMudar, aoTelemetriaMudar, aoPulsoSaida })
 
   useEffect(() => {
@@ -210,8 +219,9 @@ export function Rede({
     let quadro = 0
     let resizeRaf = 0
     let visivel = false
-    let cicloCancelado = false
-    let proximoIndiceCiclo = 0
+    const guardada = guardadaRef.current
+    let cicloCancelado = guardada?.cicloCancelado ?? false
+    let proximoIndiceCiclo = guardada?.proximoIndiceCiclo ?? 0
     let cicloEmAndamento = false
     let timerCiclo = 0
     let timerEspera = 0
@@ -220,7 +230,7 @@ export function Rede({
     let resizeObserver: ResizeObserver | null = null
     let intersectionObserver: IntersectionObserver | null = null
 
-    let servicoAtual: Servico = 'site'
+    let servicoAtual: Servico = guardada?.servico ?? 'site'
     let resultado: ResultadoPassada | null = null
     let cache: CachePassada | null = null
     let emFila: Servico | null = null
@@ -237,7 +247,7 @@ export function Rede({
 
     const garantirEstadoInicial = (): { readonly res: ResultadoPassada; readonly ch: CachePassada } => {
       if (resultado === null || cache === null) {
-        resultado = passada('site', 0, 0)
+        resultado = guardada?.resultado ?? passada('site', 0, 0)
         cache = prepararCachePassada(resultado)
         valoresExibidos = valoresIniciais(resultado)
       }
@@ -669,6 +679,7 @@ export function Rede({
     return () => {
       montado = false
       geracaoLeitura++
+      if (resultado) guardadaRef.current = { servico: servicoAtual, resultado, cicloCancelado, proximoIndiceCiclo }
       cicloCancelado = true
       cicloEmAndamento = false
       pararAnimacao()
@@ -680,11 +691,18 @@ export function Rede({
       resizeObserver?.disconnect()
       intersectionObserver?.disconnect()
       motorRef.current = null
-      memoriaDaVisita.escrever(codificarCamposDaRede(passada('site', 0, 0)))
       callbacksRef.current.aoLigadaMudar(false)
       callbacksRef.current.aoLendo(null)
     }
   }, [ativo, palcoRef, gradeRef])
+
+  useEffect(
+    () => () => {
+      guardadaRef.current = null
+      esquecerRede()
+    },
+    [],
+  )
 
   useEffect(() => {
     if (acao !== null) motorRef.current?.executarAcao(acao)

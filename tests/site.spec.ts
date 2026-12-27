@@ -2231,7 +2231,7 @@ async function lerPagina(page: Page): Promise<LeituraDaPagina> {
   return { ...resto, texto: visivel, h1 }
 }
 
-/** Desce a página inteira: há script que só é pedido quando a camada dele chega perto da tela. */
+/** Desce a página inteira, para o script que só é pedido quando a camada dele chega perto da tela. */
 async function descerPagina(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const passo = innerHeight * 0.8

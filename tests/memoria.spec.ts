@@ -2,10 +2,20 @@
 import { expect, test, type Page } from '@playwright/test'
 import { celulasDoByte, FONTE_GRANDE, FONTE_PEQUENA } from '../componentes/memoria/digitos.ts'
 import { codificarI32, codificarRede } from '../componentes/memoria/codificar.ts'
-import { BASE, campoDe, decodificar, emHex, enderecoDoPixel, MAPA, TAMANHO } from '../componentes/memoria/mapa.ts'
+import { focoDaEscrita } from '../componentes/memoria/foco.ts'
+import {
+  BASE,
+  BYTES_DA_JANELA,
+  campoDe,
+  decodificar,
+  emHex,
+  enderecoDoPixel,
+  MAPA,
+  TAMANHO,
+} from '../componentes/memoria/mapa.ts'
 import { criarMemoria, type Memoria } from '../componentes/memoria/memoria.ts'
 import { criarPlaca, legendaDo } from '../componentes/memoria/placa.ts'
-import { passada, passadaGrade } from '../componentes/rede/modelo.ts'
+import { GRADE, passada, passadaGrade } from '../componentes/rede/modelo.ts'
 import { prepararCachePassada } from '../componentes/rede/sinapses.ts'
 import { CELULAR, esperarEntrada, ligar } from './comum.ts'
 
@@ -136,6 +146,11 @@ test.describe('X13: a memória da visita', () => {
     placa.lerAssinatura(false)
     expect(placa.estado().foco.endereco, 'uma escrita no meio vale mais').toBe(0x4010)
 
+    placa.tocarChip(7)
+    placa.lerAssinatura(true)
+    placa.lerAssinatura(false)
+    expect(placa.estado(), 'o chip escolhido volta junto').toMatchObject({ foco: { endereco: 0x4017 }, escolhido: 7 })
+
     placa.lerCoordenadas()
     expect(placa.estado()).toMatchObject({ janela: 0x4030, foco: { endereco: 0x4038, bytes: 8 } })
     placa.lerProximo()
@@ -144,6 +159,21 @@ test.describe('X13: a memória da visita', () => {
     largar()
     memoria.trocarBit(0x4015, 0x40)
     expect(placa.estado().foco.endereco, 'sem ninguém ouvindo, ela não acompanha').toBe(0x4031)
+  })
+
+  test('X13: a placa que chega depois já mostra a última escrita, e o primeiro toque no chip 0 lê a primeira batida', () => {
+    const memoria = criarMemoria()
+    const nova = criarPlaca(memoria)
+    nova.tocarChip(0)
+    expect(nova.estado()).toMatchObject({ foco: { endereco: 0x4010, modo: 'leitura' }, escolhido: 0 })
+    nova.tocarChip(0)
+    expect(nova.estado().foco.endereco).toBe(0x4018)
+    nova.tocarChip(0)
+    expect(nova.estado().foco.endereco).toBe(0x4020)
+
+    memoria.trocarBit(0x4015, 0x40)
+    const atrasada = criarPlaca(memoria, focoDaEscrita([{ endereco: 0x4015, antes: 1, mascara: 0x40, depois: 0x41 }]))
+    expect(legendaDo(atrasada.estado())).toBe('chip 5 recebeu 41')
   })
 
   test('X13: cada algarismo do visor é diferente dos outros e cabe na fonte', () => {
@@ -190,7 +220,14 @@ const medirVisor = (page: Page) =>
     })
     const limite = placa.getBoundingClientRect()
     const pecas = document.querySelectorAll('.sinapse-ram-visor, .sinapse-ram-aberto > *, .sinapse-ram-rodape > *')
+    // O nome de cada parte do endereço é um `::after`: só o estilo diz a largura dele.
+    const rotulos = Array.from(document.querySelectorAll('.sinapse-ram-parte'), (el) => {
+      const { left, right } = el.getBoundingClientRect()
+      const largura = Number.parseFloat(getComputedStyle(el, '::after').width)
+      return el.matches('[data-parte="chip"]') ? [right - largura, right] : [left, left + largura]
+    })
     return {
+      respiro: Math.min(...rotulos.slice(1).map(([de], i) => (de ?? 0) - (rotulos[i]?.[1] ?? 0))),
       alturas,
       desvios,
       fora: Array.from(pecas).filter((el) => {
@@ -220,10 +257,90 @@ test('X13: o visor tem números de 14 px no computador e de 10 px no celular, ca
       expect(Math.abs(desvio), `par fora do centro do chip em ${width} px`).toBeLessThanOrEqual(1.05)
     }
     expect(medida?.fora, `peças fora da placa em ${width} px`).toBe(0)
+    await page.locator('.sinapse-coordenadas').click()
+    await expect(page.locator('.sinapse-ram-endereco')).toHaveAttribute('data-endereco', '0x4038')
+    const respiro = (await medirVisor(page))?.respiro
+    expect(respiro, `espaço entre os nomes das partes em ${width} px`).toBeGreaterThanOrEqual(8)
     expect(medida?.linhasDoRodape, `endereço e legenda numa linha só em ${width} px`).toBe(24)
     expect(medida?.sobra, `rolagem horizontal em ${width} px`).toBeLessThanOrEqual(0)
   }
 })
+
+/** Um byte como os números do visor, em células a partir do canto do que está aceso. */
+function encostar(celulas: readonly (readonly [number, number])[]): string {
+  const [x0, y0] = [Math.min(...celulas.map(([x]) => x)), Math.min(...celulas.map(([, y]) => y))]
+  return celulas
+    .map(([x, y]) => `${x - x0},${y - y0}`)
+    .sort()
+    .join(' ')
+}
+
+/** O que o visor desenha em cima de cada chip: os 8 da primeira linha e os 8 da segunda. */
+async function lerVisor(page: Page): Promise<readonly string[]> {
+  const pares = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-ram-visor canvas')
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return []
+    const { left, width } = canvas.getBoundingClientRect()
+    const lado = width / canvas.width
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const centros = Array.from(document.querySelectorAll('.sinapse-ram-chip'), (el) => {
+      const caixa = el.getBoundingClientRect()
+      return ((caixa.left + caixa.right) / 2 - left) / lado
+    })
+    const meioVao = ((centros[1] ?? 0) - (centros[0] ?? 0)) / 2
+    const meiaAltura = Math.floor(canvas.height / 2)
+    return [0, 1].flatMap((linha) =>
+      centros.map((centro) => {
+        const celulas: [number, number][] = []
+        for (let y = linha * meiaAltura; y < (linha + 1) * meiaAltura; y++) {
+          for (let x = Math.max(0, Math.ceil(centro - meioVao)); x < Math.min(canvas.width, centro + meioVao); x++) {
+            if ((data[(y * canvas.width + x) * 4 + 2] ?? 0) > 170) celulas.push([x, y])
+          }
+        }
+        return celulas
+      }),
+    )
+  })
+  return pares.map(encostar)
+}
+
+/** Os 64 bytes que a placa mostra, janela por janela. Em cada uma, o visor tem de dizer o mesmo que os chips. */
+async function lerPlaca(page: Page): Promise<readonly number[]> {
+  const fonte = (page.viewportSize()?.width ?? 0) < 768 ? FONTE_PEQUENA : FONTE_GRANDE
+  const chip = page.locator('.sinapse-ram-chip').first()
+  const bytes = new Array<number>(TAMANHO).fill(-1)
+  while (bytes.includes(-1)) {
+    await chip.click()
+    const inicio = Number(await page.locator('.sinapse-ram-endereco').getAttribute('data-endereco')) - BASE
+    if (inicio % BYTES_DA_JANELA !== 0) continue
+    const chips = await page
+      .locator('.sinapse-ram-chip')
+      .evaluateAll((els) =>
+        els.map((el) => Array.from(el.querySelectorAll('i'), (i) => i.getAttribute('data-bit')).join('')),
+      )
+    chips.forEach((celulas, i) => {
+      bytes[inicio + i] = Number.parseInt(celulas.slice(0, 8), 2)
+      bytes[inicio + i + 8] = Number.parseInt(celulas.slice(8), 2)
+    })
+    const janela = bytes.slice(inicio, inicio + BYTES_DA_JANELA)
+    expect(await lerVisor(page), `números do visor a partir de 0x${emHex(BASE + inicio, 4)}`).toEqual(
+      janela.map((byte) => encostar(celulasDoByte(fonte, byte))),
+    )
+  }
+  return bytes
+}
+
+const daRede = (bytes: readonly number[]) =>
+  bytes.slice(MAPA.desenho[0] - BASE, MAPA.trocados[0] + MAPA.trocados[1] - BASE)
+
+/** Espera a rede terminar de ler o desenho de Sistema. */
+async function esperarSistema(page: Page): Promise<void> {
+  await expect(page.locator('.sinapse-rede-telemetria')).toHaveAttribute('data-editado', 'false')
+  await expect(page.locator('.sinapse-servicos-grade[data-lendo="nenhum"][data-vencedora="sistema"]')).toBeAttached({
+    timeout: 6000,
+  })
+}
 
 for (const [tela, opcoes] of [
   ['390×844', CELULAR],
@@ -269,6 +386,49 @@ for (const [tela, opcoes] of [
       expect(await page.evaluate(() => document.querySelector('main')?.textContent?.includes('0x4015')), 'X3').toBe(
         false,
       )
+    })
+
+    test(`X13 ${tela}: depois de escolher, bagunçar e restaurar, a placa guarda o que a rede mostra`, async ({
+      page,
+    }) => {
+      test.slow()
+      await page.goto('/')
+      await esperarEntrada(page)
+      // No calmo, a chave liga a arte: a rede grava antes de a placa existir.
+      await page.locator('.sinapse-rede-chave[data-servico="sistema"]').click()
+      await expect(page.locator('.sinapse-ram-endereco')).toHaveAttribute('data-modo', 'escrita')
+      await esperarSistema(page)
+      expect(hex(daRede(await lerPlaca(page))), 'Sistema').toBe(SISTEMA)
+
+      await page.locator('.sinapse-rede-acao').click()
+      await expect(page.locator('.sinapse-rede-telemetria')).toHaveAttribute('data-editado', 'true')
+      await expect(page.locator('.sinapse-servicos-grade')).toHaveAttribute('data-lendo', 'nenhum', { timeout: 6000 })
+      const baguncados = daRede(await lerPlaca(page))
+      const desenho = baguncados
+        .slice(0, 18)
+        .map((byte) => byte.toString(2).padStart(8, '0'))
+        .join('')
+      const grade = Array.from({ length: GRADE }, (_, lin) =>
+        desenho.slice(lin * GRADE, (lin + 1) * GRADE).replace(/[01]/g, (bit) => (bit === '1' ? '#' : '.')),
+      )
+      const limpa = passada('sistema', 0, 0).grade
+      const trocados = grade.flatMap((linha, lin) =>
+        Array.from(linha).flatMap((celula, col) => (celula === limpa[lin]?.[col] ? [] : [[lin, col] as const])),
+      )
+      expect(trocados.length, 'quadradinhos sorteados').toBeGreaterThan(0)
+      expect(hex(baguncados), 'Bagunçado').toBe(hex(codificarRede(passadaGrade(grade, trocados))))
+
+      await page.locator('.sinapse-rede-restaurar').click()
+      await esperarSistema(page)
+      expect(hex(daRede(await lerPlaca(page))), 'Restaurado').toBe(SISTEMA)
+
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
+      await expect(page.locator('.sinapse-ram-endereco'), 'ninguém escreveu nada').toHaveAttribute(
+        'data-modo',
+        'leitura',
+      )
+      expect(hex(daRede(await lerPlaca(page))), 'com menos movimento, a rede continua onde estava').toBe(SISTEMA)
     })
   })
 }

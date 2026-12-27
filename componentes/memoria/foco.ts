@@ -29,10 +29,10 @@ export function focoDaEscrita(escritas: readonly Escrita[]): Foco | null {
 }
 
 /** Próxima leitura de um chip: as duas batidas da janela à mostra e, depois, a primeira da janela seguinte. */
-export function lerChip(chip: number, janela: number, foco: Foco): Foco {
+export function lerChip(chip: number, janela: number, foco: Foco, escolhido: number | null): Foco {
   const primeira = janela + chip
   const segunda = primeira + CHIPS
-  const lendo = foco.modo === 'leitura' && foco.bytes === 1
+  const lendo = escolhido === chip
   const endereco =
     lendo && foco.endereco === primeira
       ? segunda

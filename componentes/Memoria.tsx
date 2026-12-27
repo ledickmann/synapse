@@ -6,7 +6,7 @@ import type { Foco, ModoRam } from './memoria/foco'
 import { CHIPS, decodificar, emHex } from './memoria/mapa'
 import { CelulasDoChip, Pente } from './memoria/Pente'
 import { criarPlaca, legendaDo, type EstadoDaPlaca } from './memoria/placa'
-import { memoriaDaVisita } from './memoria/visita'
+import { memoriaDaVisita, ultimaEscrita } from './memoria/visita'
 import { VisorRam } from './memoria/VisorRam'
 import { emitirFx } from './pixel/fx'
 
@@ -57,7 +57,7 @@ function escrever(estado: EstadoDaPlaca) {
     binario,
     linha: `linha ${emHex(linha, 3)}`,
     batida: `batida ${batida}`,
-    chip: foco.bytes > 1 ? `chips 0 a ${CHIPS - 1}` : `chip ${chip}`,
+    chip: foco.bytes > 1 ? 'todos' : `chip ${chip}`,
     legenda: legendaDo(estado),
   }
 }
@@ -80,7 +80,7 @@ export function Memoria({
   readonly aoMudarModo: (modo: ModoRam) => void
   readonly aoLer: () => void
 }) {
-  const [placa] = useState(() => criarPlaca(memoriaDaVisita))
+  const [placa] = useState(() => criarPlaca(memoriaDaVisita, ultimaEscrita()))
   const estado = useSyncExternalStore(placa.assinar, placa.estado, placa.estado)
   const ultimoPedido = useRef(0)
   const { bytes, janela, foco, escolhido } = estado

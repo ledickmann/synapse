@@ -18,10 +18,10 @@ const ASSINATURA: Foco = { endereco: MAPA.assinatura[0], bytes: 1, modo: 'leitur
 /** Latitude e longitude cabem numa batida: os oito chips respondem juntos. */
 const COORDENADAS: Foco = { endereco: MAPA.latitude[0], bytes: CHIPS, modo: 'leitura' }
 
-/** Acompanha uma memória enquanto alguém assina. */
-export function criarPlaca(memoria: Memoria) {
+/** Acompanha uma memória enquanto alguém assina. `comeco` é o que ela mostra ao chegar. */
+export function criarPlaca(memoria: Memoria, comeco: Foco | null = null) {
   const ouvintes = new Set<() => void>()
-  let antesDaAssinatura: Foco | null = null
+  let antesDaAssinatura: Pick<EstadoDaPlaca, 'foco' | 'escolhido'> | null = null
 
   const mostrar = (foco: Foco, escolhido: number | null): EstadoDaPlaca => {
     const janela = janelaDe(foco.endereco)
@@ -32,7 +32,7 @@ export function criarPlaca(memoria: Memoria) {
       escolhido,
     }
   }
-  let estado = mostrar(COMECO, null)
+  let estado = mostrar(comeco ?? COMECO, null)
 
   const mudar = (foco: Foco, escolhido: number | null) => {
     estado = mostrar(foco, escolhido)
@@ -61,7 +61,7 @@ export function criarPlaca(memoria: Memoria) {
         if (ouvintes.size === 0) largarMemoria()
       }
     },
-    tocarChip: (chip: number) => lerUm(lerChip(chip, estado.janela, estado.foco)),
+    tocarChip: (chip: number) => lerUm(lerChip(chip, estado.janela, estado.foco, estado.escolhido)),
     /** Lê o byte seguinte ao último lido, na ordem dos endereços. */
     lerProximo() {
       const { foco, escolhido } = estado
@@ -75,10 +75,10 @@ export function criarPlaca(memoria: Memoria) {
     /** Com o ponteiro ou o foco na linha direta, a placa lê a assinatura; depois, volta ao que mostrava. */
     lerAssinatura(lendo: boolean) {
       if (lendo) {
-        antesDaAssinatura ??= estado.foco
+        antesDaAssinatura ??= estado
         mudar(ASSINATURA, null)
       } else if (antesDaAssinatura) {
-        mudar(antesDaAssinatura, null)
+        mudar(antesDaAssinatura.foco, antesDaAssinatura.escolhido)
         antesDaAssinatura = null
       }
     },
