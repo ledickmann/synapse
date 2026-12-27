@@ -1502,9 +1502,11 @@ main#conteudo-principal:focus {
   z-index: 1;
 }
 
+/* O loading="lazy" sozinho baixa a foto a milhares de pixels da tela; com isto, só quando ela está chegando (G10). */
 .sinapse-trabalho-imagem {
   position: relative;
   display: block;
+  content-visibility: auto;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   background-color: var(--color-sinapse-fundo-alto);
