@@ -189,22 +189,13 @@ export const SPRITE_FAISCA_ENCAIXE: SpritePixel = {
   ],
 }
 
-/** Ícone de pausa (8x8 -> 16x16, escala inteira 2x) para o controle do marquee no Hero. */
-export const SPRITE_PAUSA: SpritePixel = {
-  id: 'pausa',
+/** Cadeado (8x8 -> 16x16) da tecla de pausa quando é o aparelho que pede menos movimento. */
+export const SPRITE_CADEADO: SpritePixel = {
+  id: 'cadeado',
   largura: 8,
   altura: 8,
   paleta: { '@': 'current' },
-  quadros: [['.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.']],
-}
-
-/** Ícone de reproduzir (8x8 -> 16x16, escala inteira 2x) para retomar animações no Hero. */
-export const SPRITE_REPRODUZIR: SpritePixel = {
-  id: 'reproduzir',
-  largura: 8,
-  altura: 8,
-  paleta: { '@': 'current' },
-  quadros: [['.@@.....', '.@@@@...', '.@@@@@..', '.@@@@@@@', '.@@@@@@@', '.@@@@@..', '.@@@@...', '.@@.....']],
+  quadros: [['..@@@@..', '.@@..@@.', '.@@..@@.', '@@@@@@@@', '@@@..@@@', '@@@..@@@', '@@@@@@@@', '@@@@@@@@']],
 }
 
 /** Serviço 1 (12x12 -> 24x24): janela de site/loja com barra de título e blocos de conteúdo. */
@@ -385,19 +376,19 @@ export const SPRITE_LED_SMD: SpritePixel = {
 }
 
 /**
- * Metamorfose de retorno do controle "Pausar animações" (8x8 -> 16x16 em 2x, 5 quadros, one-shot).
- * Parte de `SPRITE_REPRODUZIR` (quadro 0) e assenta em `SPRITE_PAUSA` (quadro 4) conservando volume.
+ * Ícone da tecla de pausa (8x8 -> 16x16 em 2x). Em repouso, a tira mostra só uma das pontas: o quadro 0 é o ícone
+ * de tocar, e o último, o de pausa. A volta ao movimento percorre todos os quadros, do dourado ao creme.
  */
 export const SPRITE_PAUSA_RETOMAR: SpritePixel = {
   id: 'pausa-retomar',
   largura: 8,
   altura: 8,
-  paleta: { '@': 'current', h: 'dourado', '*': 'estrela' },
+  paleta: { '@': 'current', h: 'dourado' },
   quadros: [
-    ['.@@.....', '.@@@@...', '.@@@@@..', '.@@@@@@@', '.@@@@@@@', '.@@@@@..', '.@@@@...', '.@@.....'],
-    ['.hhh....', '.hhhh...', '.hhhhh..', '.hhhhhh.', '.hhhhhh.', '.hhhhh..', '.hhhh...', '.hhh....'],
-    ['.hh.hh..', '.hh.hhh.', '.hh*hhh.', '.hh*hhh.', '.hh*hhh.', '.hh*hhh.', '.hh.hhh.', '.hh.hh..'],
-    ['**....**', '**....**', '**....**', '**....**', '**....**', '**....**', '**....**', '**....**'],
+    ['.h......', '.hhh....', '.hhhhh..', '.hhhhhhh', '.hhhhhhh', '.hhhhh..', '.hhh....', '.h......'],
+    ['.hh.....', '.hhh....', '.hhhh...', '.hhhhhh.', '.hhhhhh.', '.hhhh...', '.hhh....', '.hh.....'],
+    ['.hh.h...', '.hh.hh..', '.hh.hh..', '.hh.hhh.', '.hh.hhh.', '.hh.hh..', '.hh.hh..', '.hh.h...'],
+    ['.@@..@..', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@..'],
     ['.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.', '.@@..@@.'],
   ],
 }

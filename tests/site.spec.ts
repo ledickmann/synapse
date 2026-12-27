@@ -1261,8 +1261,8 @@ for (const [tela, opcoes] of [
       expect(infinitasAntes, 'animações infinitas rodando antes de pausar').toBeGreaterThan(0)
 
       // Alcança o botão via Tab para conferir contorno visível (>= 3 px) e ativa com Enter.
-      const linkAnterior = page.locator('.sinapse-papel-link').last()
-      await linkAnterior.focus()
+      const palavraAnterior = page.locator('.sinapse-palavra-btn').last()
+      await palavraAnterior.focus()
       await page.keyboard.press('Tab')
       await expect(botaoPausa).toBeFocused()
       const focoBotao = await botaoPausa.evaluate((el) => {
@@ -1309,6 +1309,307 @@ for (const [tela, opcoes] of [
     })
   })
 }
+
+test.describe('X4 tecla de pausa: lugar, congelamento e "menos movimento"', () => {
+  const EXPLICACAO = 'Seu aparelho pede menos movimento'
+
+  for (const [largura, altura] of [
+    [320, 568],
+    [375, 667],
+    [390, 844],
+    [412, 844],
+    [455, 844],
+    [768, 1024],
+    [1024, 768],
+    [1280, 720],
+    [1440, 900],
+  ] as const) {
+    test.describe(`${largura} px`, () => {
+      const viewport = { width: largura, height: altura }
+      test.use(largura < 768 ? { ...CELULAR, viewport } : { viewport })
+      test(`X4 ${largura} px: a tecla fecha o nome na primeira tela, com 44×44 px e sem encostar na faixa`, async ({
+        page,
+      }) => {
+        await page.goto('/')
+        await esperarEntrada(page)
+        const medir = () =>
+          page.evaluate(() => {
+            const caixa = (seletor: string) => {
+              const el = document.querySelector(seletor)
+              if (!el) throw new Error(`sem ${seletor}`)
+              return el.getBoundingClientRect()
+            }
+            const palavra = Array.from(document.querySelectorAll('.sinapse-palavra-btn .sinapse-decod-real')).at(-1)
+            if (!palavra) throw new Error('sem a última palavra do nome')
+            // Um inline-block vazio assenta na linha de base: é a base das letras, sem depender da métrica da fonte.
+            const prumo = document.createElement('span')
+            prumo.style.display = 'inline-block'
+            palavra.append(prumo)
+            const base = prumo.getBoundingClientRect().bottom
+            prumo.remove()
+            const tecla = caixa('[data-testid="pausar-animacoes"]')
+            const faixa = caixa('.sinapse-marquee')
+            return {
+              largura: tecla.width,
+              altura: tecla.height,
+              esquerda: tecla.left,
+              direita: tecla.right,
+              topo: tecla.top,
+              pe: tecla.bottom,
+              vaoDoNome: tecla.left - palavra.getBoundingClientRect().right,
+              desnivelDaBase: caixa('.sinapse-tecla-placa').bottom - base,
+              vaoDaFaixa: faixa.top - tecla.bottom,
+              erroDaFaisca: caixa('.sinapse-tecla-faisca').bottom - faixa.top,
+            }
+          })
+
+        const m = await medir()
+        expect(m.largura, 'largura de toque').toBeGreaterThanOrEqual(44)
+        expect(m.altura, 'altura de toque').toBeGreaterThanOrEqual(44)
+        expect(m.topo, 'tecla dentro da primeira tela, em cima').toBeGreaterThanOrEqual(0)
+        expect(m.pe, 'tecla dentro da primeira tela, embaixo').toBeLessThanOrEqual(altura)
+        expect(m.direita, 'tecla dentro da tela, à direita').toBeLessThanOrEqual(largura)
+        expect(m.vaoDaFaixa, 'distância entre a tecla e a faixa').toBeGreaterThan(0)
+        expect(Math.abs(m.vaoDoNome - 24), 'desvio dos 24 px à direita do nome').toBeLessThanOrEqual(1)
+        expect(Math.abs(m.desnivelDaBase), 'desnível entre a placa e a base das letras').toBeLessThanOrEqual(0.5)
+        expect(Math.abs(m.erroDaFaisca), 'desvio entre o pouso da faísca e a borda da faixa').toBeLessThanOrEqual(0.5)
+
+        // A mesma fonte tem métricas diferentes no Windows e nos outros sistemas: outra fonte faz o papel deles.
+        const outraFonte = await page.addStyleTag({ content: '.sinapse-nome { font-family: serif !important; }' })
+        const comOutra = await medir()
+        expect(Math.abs(comOutra.desnivelDaBase), 'desnível com outra métrica de fonte').toBeLessThanOrEqual(0.5)
+        expect(comOutra.vaoDaFaixa, 'distância até a faixa com outra métrica de fonte').toBeGreaterThan(0)
+        await outraFonte.evaluate((el) => {
+          if (el instanceof Element) el.remove()
+        })
+
+        await page.addStyleTag({ content: '* { letter-spacing: 0.12em !important; }' })
+        expect((await medir()).direita, 'tecla inteira com espaçamento de texto (WCAG 1.4.12)').toBeLessThanOrEqual(
+          largura,
+        )
+      })
+    })
+  }
+
+  test('X4: a faixa corre de ponta a ponta, sem buraco no fim da volta, até em monitor largo', async ({ page }) => {
+    await page.goto('/')
+    await esperarEntrada(page)
+    for (const largura of [320, 1023, 1024, 1440, 2560, 3440]) {
+      await page.setViewportSize({ width: largura, height: 900 })
+      const faixa = await page.evaluate(() => {
+        const largo = (seletor: string) => document.querySelector(seletor)?.getBoundingClientRect().width ?? 0
+        return {
+          janela: largo('.sinapse-marquee-janela'),
+          pagina: document.documentElement.clientWidth,
+          sobraNoFim:
+            largo('.sinapse-marquee-trilho') -
+            largo('.sinapse-marquee-copia:not(.sinapse-marquee-copia-antes)') -
+            largo('.sinapse-marquee-janela'),
+        }
+      })
+      expect(faixa.janela, `faixa de borda a borda em ${largura} px`).toBeGreaterThanOrEqual(faixa.pagina)
+      expect(faixa.sobraNoFim, `texto além da borda no fim da volta em ${largura} px`).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  test.describe('no toque', () => {
+    test.use(CELULAR)
+
+    test('X4: a tecla afunda quando o dedo encosta, antes de soltar, e volta se ele rola a página', async ({
+      page,
+    }) => {
+      await page.goto('/')
+      await esperarEntrada(page)
+      const tecla = page.getByTestId('pausar-animacoes')
+      const capa = page.locator('.sinapse-tecla-capa')
+      const altura = async () => (await capa.boundingBox())?.y ?? Number.NaN
+      const caixa = await tecla.boundingBox()
+      if (!caixa) throw new Error('tecla sem caixa')
+      const ponto = { x: caixa.x + 22, y: caixa.y + 22 }
+      const cdp = await page.context().newCDPSession(page)
+      const dedo = (type: 'touchStart' | 'touchEnd' | 'touchCancel') =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [ponto] : [] })
+
+      const emRepouso = await altura()
+      await dedo('touchStart')
+      await expect.poll(altura, 'afundada com o dedo em cima').toBe(emRepouso + 8)
+      await expect(tecla, 'encostar ainda não pausa').toHaveAttribute('aria-pressed', 'false')
+      await dedo('touchCancel')
+      await expect.poll(altura, 'de volta quando o gesto vira rolagem').toBe(emRepouso)
+
+      await tecla.tap()
+      await expect(tecla).toHaveAttribute('aria-pressed', 'true')
+      const pausada = await altura()
+      await dedo('touchStart')
+      await expect.poll(altura, 'pausada, ela ainda responde ao dedo').toBe(pausada + 2)
+      await dedo('touchCancel')
+      await expect.poll(altura).toBe(pausada)
+    })
+  })
+
+  test.describe('no computador', () => {
+    test.use(DESKTOP)
+
+    test('X4: ao pausar, tudo para já no quadro seguinte, inclusive a tecla e o ponto de luz', async ({ page }) => {
+      await page.goto('/')
+      await esperarEntrada(page)
+      const tecla = page.getByTestId('pausar-animacoes')
+      const luzAndando = () =>
+        page
+          .locator('.sinapse-tecla-luz i')
+          .evaluateAll((els) => els.filter((el) => el.getAnimations().some((a) => a.playState === 'running')).length)
+      expect(await luzAndando(), 'ponto de luz dando a volta antes de pausar').toBeGreaterThan(0)
+
+      const quadros = await tecla.evaluate(async (el) => {
+        const ler = () => ({
+          movimento: document.querySelector('.sinapse-invol')?.getAttribute('data-motion'),
+          rodando: document.getAnimations().filter((a) => a.playState === 'running').length,
+          capa: document.querySelector('.sinapse-tecla-capa')?.getBoundingClientRect().top,
+        })
+        const proximo = () => new Promise<void>((ok) => requestAnimationFrame(() => ok()))
+        if (el instanceof HTMLElement) el.click()
+        await proximo()
+        const primeiro = ler()
+        for (let i = 0; i < 20; i++) await proximo()
+        return { primeiro, depois: ler() }
+      })
+      expect(quadros.primeiro.movimento).toBe('reduzido')
+      expect(quadros.primeiro.rodando, 'animações e transições no quadro seguinte ao clique').toBe(0)
+      expect(quadros.primeiro.capa, 'tecla afundada no ato, sem trajeto').toBe(quadros.depois.capa)
+      expect(await luzAndando(), 'ponto de luz parado').toBe(0)
+    })
+
+    test('X4: a volta ao movimento roda uma vez, solta a faísca, e pausar no meio dela para tudo', async ({ page }) => {
+      await page.goto('/')
+      await esperarEntrada(page)
+      const tecla = page.getByTestId('pausar-animacoes')
+      const lugar = page.locator('.sinapse-tecla-lugar')
+      const emVolta = () =>
+        lugar.evaluate((el) =>
+          el
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => (a instanceof CSSAnimation ? a.animationName : 'transição'))
+            .sort(),
+        )
+      expect(await emVolta(), 'nada encena antes do primeiro clique').toEqual([])
+
+      await tecla.click()
+      expect(await emVolta(), 'pausar não tem animação').toEqual([])
+
+      const nome = await tecla.evaluate(async (el) => {
+        if (el instanceof HTMLElement) el.click()
+        await new Promise<void>((ok) => requestAnimationFrame(() => ok()))
+        const linhas = Array.from(document.querySelectorAll('.sinapse-nome-linha'))
+        return {
+          entrando: linhas.filter((l) => l.getAnimations().some((a) => a.playState === 'running')).length,
+          opacidades: linhas.map((l) => Number(getComputedStyle(l).opacity)),
+        }
+      })
+      expect(nome, 'o nome não refaz a entrada, que apagaria a tecla').toEqual({ entrando: 0, opacidades: [1, 1, 1] })
+      expect((await emVolta()).length, 'salto, ícone e faísca na volta').toBeGreaterThanOrEqual(3)
+      await expect(lugar).not.toHaveAttribute('data-retomando', 'true')
+      expect(await emVolta(), 'a volta acaba sozinha').toEqual([])
+
+      const interrompida = await tecla.evaluate(async (el) => {
+        if (!(el instanceof HTMLElement)) return null
+        el.click()
+        el.click()
+        await new Promise<void>((ok) => requestAnimationFrame(() => ok()))
+        el.click()
+        await new Promise<void>((ok) => requestAnimationFrame(() => ok()))
+        return el.closest('.sinapse-tecla-lugar')?.getAnimations({ subtree: true }).length
+      })
+      expect(interrompida, 'pausar no meio da volta').toBe(0)
+      await expect(tecla).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    test('X4: a pausa da pessoa e a do aparelho não se misturam', async ({ page }) => {
+      await page.goto('/')
+      await esperarEntrada(page)
+      const tecla = page.getByTestId('pausar-animacoes')
+      const cadeado = tecla.locator('[data-sprite="cadeado"]')
+      await expect(cadeado).toBeHidden()
+      await expect(tecla).toHaveAccessibleDescription('')
+
+      await tecla.click()
+      await expect(tecla).toHaveAttribute('aria-pressed', 'true')
+      await expect(cadeado, 'pausada pela pessoa, a tecla não mostra cadeado').toBeHidden()
+      await expect(tecla).toHaveAccessibleDescription('')
+
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(cadeado).toBeVisible()
+      await expect(tecla).toHaveAccessibleDescription(EXPLICACAO)
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await expect(cadeado).toBeHidden()
+      await expect(tecla, 'a pausa da pessoa continua').toHaveAttribute('aria-pressed', 'true')
+      await tecla.click()
+      await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'normal')
+    })
+  })
+
+  for (const [tela, opcoes] of [
+    ['320×568', { ...CELULAR, viewport: { width: 320, height: 568 } }],
+    ['390×844', CELULAR],
+    ['768×1024', { viewport: { width: 768, height: 1024 } }],
+    ['1440×900', DESKTOP],
+  ] as const) {
+    test.describe(`"menos movimento" (${tela})`, () => {
+      test.use({ ...opcoes, reducedMotion: 'reduce' })
+      test(`X4 ${tela}: com "menos movimento", a tecla mostra o cadeado e explica por que está parada`, async ({
+        page,
+      }) => {
+        await page.goto('/')
+        await esperarEntrada(page)
+        const tecla = page.getByTestId('pausar-animacoes')
+        await expect(tecla).toHaveAccessibleName('Pausar animações')
+        await expect(tecla).toHaveAccessibleDescription(EXPLICACAO)
+        await expect(tecla).toHaveAttribute('aria-disabled', 'true')
+        await expect(tecla.locator('[data-sprite="cadeado"]')).toBeVisible()
+        await expect(tecla.locator('[data-sprite="pausa-retomar"]')).toBeHidden()
+
+        const balao = page.locator('.sinapse-tecla-balao')
+        await expect(balao).toBeHidden()
+        const textoAntes = (await textoDoMain(page)).visivel
+
+        // Pelo ponto da tela, como o dedo: o click() do Playwright esperaria a tecla ficar habilitada.
+        const caixa = await tecla.boundingBox()
+        if (!caixa) throw new Error('tecla sem caixa')
+        const [x, y] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]
+        if ('hasTouch' in opcoes) await page.touchscreen.tap(x, y)
+        else await page.mouse.click(x, y)
+        await expect(balao, 'balão ao tocar').toBeVisible()
+        expect(await balao.evaluate((el) => getComputedStyle(el, '::before').content)).toContain(EXPLICACAO)
+        const lugar = await balao.boundingBox()
+        if (!lugar) throw new Error('balão sem caixa')
+        expect(lugar.x, 'balão inteiro na tela, à esquerda').toBeGreaterThanOrEqual(0)
+        expect(lugar.x + lugar.width, 'balão inteiro na tela, à direita').toBeLessThanOrEqual(
+          await page.evaluate(() => innerWidth),
+        )
+        expect(lugar.y + lugar.height, 'balão acima da tecla').toBeLessThanOrEqual(caixa.y)
+        const palavra = await page.locator('.sinapse-palavra-btn').last().boundingBox()
+        if (!palavra) throw new Error('nome sem caixa')
+        expect(
+          lugar.x >= palavra.x + palavra.width || lugar.y + lugar.height <= palavra.y,
+          'balão fora do nome, que é da mesma cor',
+        ).toBe(true)
+        await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
+        await expect(tecla).toHaveAttribute('aria-pressed', 'true')
+        expect((await textoDoMain(page)).visivel, 'o balão não muda o texto da página (X3)').toBe(textoAntes)
+
+        await page.mouse.move(0, 0)
+        await expect(balao, 'o balão do toque some sozinho').toBeHidden({ timeout: 8000 })
+        await page.locator('.sinapse-palavra-btn').last().focus()
+        await page.keyboard.press('Tab')
+        await expect(tecla).toBeFocused()
+        await expect(balao, 'balão com o foco do teclado').toBeVisible()
+        await page.keyboard.press('Tab')
+        await expect(balao).toBeHidden()
+      })
+    })
+  }
+})
 
 test.describe('X5 rede vertical responde a hover, foco e chaves (1440)', () => {
   test.use(DESKTOP)
