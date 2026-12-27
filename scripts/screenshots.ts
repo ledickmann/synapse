@@ -70,7 +70,7 @@ async function pico(page: Page, contexto: string): Promise<void> {
   await page.waitForTimeout(800)
 }
 
-/** Seção Trabalhos no alto da tela, com revelação concluída e todas as imagens 4:3 carregadas. */
+/** Seção Trabalhos no alto da tela, com revelação concluída e carregadas as fotos que aparecem: as outras só descem perto da tela. */
 async function trabalhos(page: Page, contexto: string): Promise<void> {
   const secao = page.locator('#trabalhos')
   if ((await secao.count()) === 0) {
@@ -83,7 +83,10 @@ async function trabalhos(page: Page, contexto: string): Promise<void> {
     () => {
       const raiz = document.querySelector('#trabalhos')
       if (!raiz) return true
-      const imgs = Array.from(raiz.querySelectorAll('img'))
+      const imgs = Array.from(raiz.querySelectorAll('img')).filter((img) => {
+        const caixa = img.getBoundingClientRect()
+        return caixa.top < innerHeight && caixa.bottom > 0
+      })
       const imgsProntas =
         imgs.length > 0 && imgs.every((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)
       if (!imgsProntas) return false
@@ -101,6 +104,11 @@ async function trabalhos(page: Page, contexto: string): Promise<void> {
     undefined,
     { timeout: 8000 },
   )
+  // Com decoding="async", a foto baixada ainda leva alguns quadros para aparecer.
+  await secao.locator('img').evaluateAll(async (imgs) => {
+    await Promise.all(imgs.map((img) => (img instanceof HTMLImageElement && img.complete ? img.decode() : null)))
+    await new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir)))
+  })
 }
 
 /** Seção Quem faz no alto da tela, aguardando revelação e fim da rajada inicial da RAM. */
