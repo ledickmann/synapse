@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { quandoOcioso } from './ocioso'
 import { comporFaiscasNebulosa, gerarNebulosaBase, type FaiscaNebulosa } from './pixel/nebulosa'
 import { lerPaletaPixel, type PaletaPixel, type Rgb } from './pixel/paleta'
 import { gerarChuvaSinapsesSecao } from './pixel/passagens'
@@ -49,8 +50,6 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
     let resizeRaf = 0
     let intervalo = 0
     let ultimo = 0
-    let idleId: number | null = null
-    let fallbackTimer = 0
     let tarefa: ControleTarefaRelogio | null = null
     let tarefaAtiva = false
 
@@ -179,11 +178,7 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
       }
     }
 
-    if (typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(iniciar, { timeout: 600 })
-    } else {
-      fallbackTimer = window.setTimeout(iniciar, 450)
-    }
+    const cancelarInicio = quandoOcioso(iniciar)
 
     window.addEventListener('resize', aoRedimensionar, { passive: true })
     window.addEventListener('pointermove', aoMover, { passive: true })
@@ -192,10 +187,7 @@ export function Fundo({ ativo, secaoAtiva = 'topo' }: { readonly ativo: boolean;
     return () => {
       montado = false
       dispararChuvaRef.current = null
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId)
-      }
-      if (fallbackTimer !== 0) window.clearTimeout(fallbackTimer)
+      cancelarInicio()
       if (intervalo !== 0) window.clearInterval(intervalo)
       if (resizeRaf !== 0) cancelAnimationFrame(resizeRaf)
       window.removeEventListener('resize', aoRedimensionar)

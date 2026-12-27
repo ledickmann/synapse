@@ -25,6 +25,8 @@ import {
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
+import { Camada } from './Camada'
+import type { EstadoArte } from './ligar'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { dividirTrechoAlterado } from './pixel/trecho'
@@ -150,7 +152,7 @@ export function Rodape({
 }) {
   return (
     <footer className="sinapse-rodape" data-revelado={revelado ? 'true' : undefined}>
-      <span className="sinapse-rodape-placa-chao" aria-hidden="true" />
+      <span className="sinapse-rodape-placa-chao" data-arte="" aria-hidden="true" />
       <nav className="sinapse-rodape-nav" aria-label="Seções, no rodapé">
         {NAV.map((item) => (
           <LinkRodape key={item.href} {...item} />
@@ -169,12 +171,14 @@ export function Rodape({
  * do servidor (G4, X3); `assunto` e `aoMudarAssunto` o ligam aos cartões de Serviços.
  */
 export function Contato({
+  arte,
   movimento,
   raioX = false,
   assunto: assuntoControlado,
   pulsoAssuntoExterno = 0,
   aoMudarAssunto,
 }: {
+  readonly arte: EstadoArte
   readonly movimento: boolean
   readonly raioX?: boolean
   readonly assunto?: AssuntoWhatsApp
@@ -278,7 +282,7 @@ export function Contato({
       aria-labelledby="sinapse-contato-titulo"
       data-visto={visto ? 'true' : 'false'}
     >
-      <span className="sinapse-crista-brasas" aria-hidden="true" />
+      <span className="sinapse-crista-brasas" data-arte="" aria-hidden="true" />
       <div className="sinapse-conteudo">
         <div className="sinapse-contato-topo">
           <h2
@@ -286,14 +290,16 @@ export function Contato({
             className="sinapse-titulo-gigante sinapse-contato-titulo sinapse-titulo-trilha"
           >
             {CONTATO_TITULO}
-            <span className="sinapse-titulo-pcb" aria-hidden="true" />
+            <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
           </h2>
-          <AcenoDende
-            movimento={movimento}
-            botaoAtivo={botaoAtivo}
-            pulsoExterno={pulsoDende}
-            direcaoChip={direcaoChip}
-          />
+          <Camada arte={arte} reserva={<AcenoReservado />}>
+            <AcenoDende
+              movimento={movimento}
+              botaoAtivo={botaoAtivo}
+              pulsoExterno={pulsoDende}
+              direcaoChip={direcaoChip}
+            />
+          </Camada>
         </div>
 
         <p className="sinapse-contato-texto">{CONTATO_TEXTO}</p>

@@ -19,6 +19,8 @@ import {
   PERGUNTAS_XRAY_TEXTO,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { Camada } from './Camada'
+import type { EstadoArte } from './ligar'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
@@ -193,7 +195,15 @@ function Pergunta({
  * filtros progressivos com ícones pixel art `20x20` (`2x`), acordeões `<details>` sem frestas
  * vazando o fundo e PixelFX `varredura`/`feixe`.
  */
-export function Perguntas({ movimento, raioX = false }: { readonly movimento: boolean; readonly raioX?: boolean }) {
+export function Perguntas({
+  arte,
+  movimento,
+  raioX = false,
+}: {
+  readonly arte: EstadoArte
+  readonly movimento: boolean
+  readonly raioX?: boolean
+}) {
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [filtro, setFiltro] = useState<FiltroPergunta>('todas')
   const [cicloFiltro, setCicloFiltro] = useState(0)
@@ -237,8 +247,10 @@ export function Perguntas({ movimento, raioX = false }: { readonly movimento: bo
           <h2 id="sinapse-perguntas-titulo" className="sinapse-h2">
             {PERGUNTAS_TITULO}
           </h2>
-          <span className="sinapse-perguntas-mascote" aria-hidden="true">
-            <PerguntasDende movimento={movimento} filtro={filtro} abertas={abertas} />
+          <span className="sinapse-perguntas-mascote" data-arte="" aria-hidden="true">
+            <Camada arte={arte} reserva={<PerguntasDendeReservado />}>
+              <PerguntasDende movimento={movimento} filtro={filtro} abertas={abertas} />
+            </Camada>
           </span>
         </div>
         {raioX && <p className="sinapse-xray-chip">{PERGUNTAS_XRAY_TEXTO}</p>}

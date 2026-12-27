@@ -32,11 +32,9 @@ const PASSO_REPOUSO_MS = 125
  * entre alternâncias de `movimento` e mantém quadro estático sem `rAF` em movimento reduzido (G7/X4).
  */
 export function Operador({
-  ativo,
   movimento,
   pedido,
 }: {
-  readonly ativo: boolean
   readonly movimento: boolean
   readonly pedido: PedidoOperador | null
 }) {
@@ -58,7 +56,7 @@ export function Operador({
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !ativo) return
+    if (!canvas) return
 
     let ctx: CanvasRenderingContext2D | null = null
     let paleta: PaletaPixel | null = null
@@ -161,7 +159,7 @@ export function Operador({
       observador?.disconnect()
       document.removeEventListener('visibilitychange', aoVisibilidade)
     }
-  }, [ativo])
+  }, [])
 
   useEffect(() => {
     let vivo = true
@@ -175,7 +173,7 @@ export function Operador({
       sincronizarRef.current?.()
     }
 
-    if (!ativo || !movimento) {
+    if (!movimento) {
       if (pedido !== null) {
         servicoRef.current = pedido.servico
         timer = window.setTimeout(() => {
@@ -247,7 +245,7 @@ export function Operador({
       vivo = false
       window.clearTimeout(timer)
     }
-  }, [ativo, movimento, pedido])
+  }, [movimento, pedido])
 
   return (
     <span

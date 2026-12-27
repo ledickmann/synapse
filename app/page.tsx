@@ -1,5 +1,5 @@
 import { AssinaturaStory } from '@/componentes/AssinaturaStory'
-import { BootFallback, ProcessoAtendimento } from '@/componentes/BlocosServidor'
+import { ProcessoAtendimento } from '@/componentes/BlocosServidor'
 import { DadosEstruturados } from '@/componentes/DadosEstruturados'
 import { Pagina } from '@/componentes/Pagina'
 import { metadadosDaPagina } from '@/lib/metadados'
@@ -10,11 +10,7 @@ export default function SinapsePagina() {
   return (
     <>
       <DadosEstruturados />
-      <Pagina
-        assinatura={<AssinaturaStory />}
-        fallbackBoot={<BootFallback />}
-        blocoProcesso={<ProcessoAtendimento />}
-      />
+      <Pagina assinatura={<AssinaturaStory />} blocoProcesso={<ProcessoAtendimento />} />
     </>
   )
 }

@@ -141,7 +141,7 @@ test.describe('X6 modelo da rede neural de Serviços', () => {
 
 test.describe('Frase de estado da rede (lib/texto.ts)', () => {
   test('conta os pixels alterados e diz se a rede manteve a resposta ou mudou de ideia', () => {
-    const convite = 'Toque num serviço ou desenhe nos quadradinhos: a rede tenta reconhecer.'
+    const convite = 'Toque num serviço: a rede tenta reconhecer o desenho dele.'
     const leitura = { trocados: 0, servico: 'site', vencedora: 'site', confianca: 97, restaurada: false } as const
     expect(fraseEstadoRede(null), 'antes da primeira leitura').toBe(convite)
     expect(fraseEstadoRede(leitura), 'serviço escolhido, sem pixel alterado').toBe(convite)

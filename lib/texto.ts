@@ -48,8 +48,10 @@ export const HERO_DENDE_FALAS: readonly string[] = [
 
 export const HERO_DENDE_ROTULO = 'Dendê, o mascote do site: toque para ele reagir'
 export const HERO_PALAVRA_ACAO = 'ver o efeito das letras'
-export const HERO_PAUSAR = 'Pausar animações'
-export const HERO_PAUSA_APARELHO = 'Seu aparelho pede menos movimento'
+export const HERO_LIGAR = 'Ligar animações'
+/** Desenhado por `content: attr(data-convite)` ao lado da tecla, para não entrar no texto da página (X3). */
+export const HERO_LIGAR_CONVITE = 'dê play'
+export const HERO_MENOS_MOVIMENTO = 'Seu aparelho pede menos movimento'
 export const HERO_XRAY_TEXTO = 'Hero: decodificação binária sob demanda, brasas PixelFX e Dendê 32-bit'
 
 export const H1 = `Faço o site do seu negócio em ${MUNICIPIO}.`
@@ -90,8 +92,6 @@ export const DICAS_DENDE_SECAO: Readonly<Record<string, string>> = {
   perguntas: 'veja como funciona o orçamento',
   contato: 'monte sua mensagem em 2 toques',
 }
-
-export const BOOT_TEXTO = 'iniciando sinapses'
 
 export const SOBRE_TITULO = 'Quem faz'
 export const SOBRE_LIDE = `Sou ${NOME_COMPLETO}, desenvolvedor em ${semQuebra(CIDADE)}. ${semQuebra('Eu atendo')}, desenho e construo o seu projeto.`
@@ -154,7 +154,7 @@ export const SERVICOS_PROCESSO_SUBTITULO = 'Quatro etapas, todas direto comigo p
 export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa: a rede neural reconhece cada serviço pelo desenho.'
 export const REDE_BOTAO_RUIDO = 'Bagunçar'
 export const REDE_BOTAO_RESTAURAR = 'Restaurar'
-export const REDE_TELEMETRIA_PADRAO = 'Toque num serviço ou desenhe nos quadradinhos: a rede tenta reconhecer.'
+export const REDE_TELEMETRIA_PADRAO = 'Toque num serviço: a rede tenta reconhecer o desenho dele.'
 export const SERVICOS_XRAY_TEXTO =
   'Rede 16-28-28-3: pintura contínua 12×12, Operador 32-bit com acting e Escada de Jacó dual-buffer'
 

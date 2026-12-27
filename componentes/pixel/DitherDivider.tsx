@@ -44,7 +44,14 @@ export function DitherDivider({
       data-passagem={passagem ? 'true' : undefined}
       aria-hidden="true"
     >
-      <svg className="sinapse-dither-svg" data-dither-pattern="" width="100%" height="12" focusable="false">
+      <svg
+        className="sinapse-dither-svg"
+        data-arte=""
+        data-dither-pattern=""
+        width="100%"
+        height="12"
+        focusable="false"
+      >
         <defs>
           {/* Faixa superior: densidade 25% (Bayer 4x4 em blocos de 2x2 px = U). */}
           <pattern id={`${idBase}-25`} width="8" height="4" patternUnits="userSpaceOnUse">
@@ -63,7 +70,7 @@ export function DitherDivider({
         <rect x="0" y="4" width="100%" height="4" fill={`url(#${idBase}-50)`} />
         <rect x="0" y="8" width="100%" height="4" fill={`url(#${idBase}-25)`} />
       </svg>
-      <span className="sinapse-dither-pulso" aria-hidden="true" />
+      <span className="sinapse-dither-pulso" data-arte="" aria-hidden="true" />
     </div>
   )
 }

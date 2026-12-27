@@ -21,6 +21,8 @@ import {
 import { TRABALHOS_REAIS, type CategoriaTrabalho, type Trabalho } from '@/lib/trabalhos'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
+import { Camada } from './Camada'
+import type { EstadoArte } from './ligar'
 import { type CorFendaPrisma } from './pixel/fenda'
 import type { PonteiroFenda } from './pixel/FendaPrisma'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
@@ -135,12 +137,14 @@ function BotaoFiltro({
 }
 
 function CartaoTrabalho({
+  arte,
   trabalho,
   hrefPrincipal,
   hrefCodigo,
   movimento,
   aoMudarCategoriaAtiva,
 }: {
+  readonly arte: EstadoArte
   readonly trabalho: Trabalho
   readonly hrefPrincipal: string
   readonly hrefCodigo: string | null
@@ -223,7 +227,9 @@ function CartaoTrabalho({
               decoding="async"
             />
           )}
-          <FendaPrisma cor={cor} ativo={principalAtivo} movimento={movimento} ponteiroRef={ponteiroRef} />
+          <Camada arte={arte}>
+            <FendaPrisma cor={cor} ativo={principalAtivo} movimento={movimento} ponteiroRef={ponteiroRef} />
+          </Camada>
         </div>
         <div className="sinapse-trabalho-texto">
           <div className="sinapse-trabalho-selos">
@@ -309,7 +315,15 @@ function CartaoTrabalho({
  * descritivo e `decoding="async"`, Fenda de Prisma 32-bit, acordeão nativo `<details>` para `Detalhes`
  * (indexável e funcional sem JS, preservando X2 e X3) e link secundário `Ver código`.
  */
-export function Trabalhos({ movimento, raioX = false }: { readonly movimento: boolean; readonly raioX?: boolean }) {
+export function Trabalhos({
+  arte,
+  movimento,
+  raioX = false,
+}: {
+  readonly arte: EstadoArte
+  readonly movimento: boolean
+  readonly raioX?: boolean
+}) {
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [filtro, setFiltro] = useState<'todos' | CategoriaTrabalho>('todos')
   const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaTrabalho | null>(null)
@@ -339,10 +353,12 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
           className="sinapse-titulo-gigante sinapse-trabalhos-titulo sinapse-titulo-trilha"
         >
           {TRABALHOS_TITULO}
-          <span className="sinapse-trabalhos-mascote" aria-hidden="true">
-            <TrabalhosDende movimento={movimento} categoriaAtiva={categoriaAtiva} />
+          <span className="sinapse-trabalhos-mascote" data-arte="" aria-hidden="true">
+            <Camada arte={arte} reserva={<TrabalhosDendeReservado />}>
+              <TrabalhosDende movimento={movimento} categoriaAtiva={categoriaAtiva} />
+            </Camada>
           </span>
-          <span className="sinapse-titulo-pcb" aria-hidden="true" />
+          <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
         </h2>
         <p className="sinapse-servicos-apoio">{TRABALHOS_APOIO}</p>
         {raioX && <p className="sinapse-xray-chip">{TRABALHOS_XRAY_TEXTO}</p>}
@@ -362,6 +378,7 @@ export function Trabalhos({ movimento, raioX = false }: { readonly movimento: bo
           {trabalhosVisiveis.map(({ trabalho, hrefPrincipal, hrefCodigo }) => (
             <CartaoTrabalho
               key={trabalho.id}
+              arte={arte}
               trabalho={trabalho}
               hrefPrincipal={hrefPrincipal}
               hrefCodigo={hrefCodigo}

@@ -1,6 +1,6 @@
 /* Sinapse: base, carregamento, cabeçalho, hero, seções, trabalhos, perguntas, contato e rodapé.
    As cores vêm só dos tokens em app/tokens.css (G26).
-   Estilos de mascote, rede neural/serviços, Quem faz e tecla de pausa vivem em app/estilos/*.css. */
+   Estilos de mascote, rede neural/serviços, Quem faz, tecla e site calmo vivem em app/estilos/*.css. */
 
 /* O fundo no html: é ele que aparece na rolagem elástica do Safari, acima e abaixo da página.
    --gutter e --topo vivem aqui para o scroll-padding-top resolver na rolagem raiz (WCAG 2.4.11 / G12). */
@@ -147,7 +147,7 @@ main#conteudo-principal:focus {
   z-index: 1;
 }
 
-/* ---------- Carregamento (cortina Diamond Wipe em canvas + fallback CSS sem JS) ---------- */
+/* ---------- Passagem do play (cortina em losangos no canvas) ---------- */
 
 .sinapse-boot-canvas {
   position: fixed;
@@ -157,72 +157,6 @@ main#conteudo-principal:focus {
   max-width: none;
   pointer-events: none;
   image-rendering: pixelated;
-}
-
-.sinapse-boot {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  background: var(--color-sinapse-fundo-baixo);
-  color: var(--color-sinapse-texto);
-  pointer-events: none;
-  animation: sinapse-boot-sair 240ms var(--ease-sinapse-pixel) 140ms forwards;
-}
-
-.sinapse-boot-centro {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-}
-
-.sinapse-boot .sinapse-mascote {
-  width: 52px;
-  color: var(--color-sinapse-acento);
-}
-
-.sinapse-boot-barra {
-  display: flex;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--color-sinapse-texto-suave);
-}
-
-.sinapse-boot-bit {
-  padding: 4px 6px;
-  border: 1px solid var(--color-sinapse-linha);
-  opacity: 0.25;
-  animation: sinapse-boot-bit 90ms steps(1) calc(20ms + var(--i) * 16ms) forwards;
-}
-
-.sinapse-boot-texto {
-  font-size: 13px;
-  letter-spacing: 0.18em;
-  color: var(--color-sinapse-azul);
-}
-
-/* 2 ciclos (400 ms) cobrem o boot sem deixar animação infinita rodando escondida após visibility: hidden. */
-.sinapse-boot-texto::after {
-  content: "_";
-  animation: sinapse-piscar 200ms steps(1) 2;
-}
-
-@keyframes sinapse-boot-bit {
-  to {
-    opacity: 1;
-    color: var(--color-sinapse-dourado);
-    border-color: var(--color-sinapse-dourado);
-  }
-}
-
-@keyframes sinapse-boot-sair {
-  to {
-    clip-path: inset(0 0 100% 0);
-    visibility: hidden;
-  }
 }
 
 @keyframes sinapse-piscar {
@@ -297,10 +231,11 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-nav-link {
+  --vao-desenho: 5px;
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--vao-desenho);
   min-height: 44px;
   font-size: 13px;
   font-weight: 700;
@@ -455,12 +390,14 @@ main#conteudo-principal:focus {
 
 /* Atalho direto de WhatsApp no cabeçalho desktop (>= 768 px) e na gaveta mobile (G4/G11/X2). */
 .sinapse-cabecalho-whatsapp {
+  --vao-desenho: 8px;
+  --lado: 12px;
   display: none;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--vao-desenho);
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--lado);
   flex-shrink: 0;
   font-size: 13px;
   font-weight: 700;
@@ -514,7 +451,13 @@ main#conteudo-principal:focus {
   border-color: var(--color-sinapse-dourado);
 }
 
-/* O Dendê interativo da barra (>= 1024 px): canvas quadrado 40x40 (1:1) movido apenas por translateX. */
+/* O lugar do Dendê da barra existe sempre a partir de 1024 px, para ligar não mover o menu. */
+@media (max-width: 1023.98px) {
+  .sinapse-passeio {
+    display: none;
+  }
+}
+
 .sinapse-passeio {
   position: relative;
   order: 2;
@@ -589,7 +532,7 @@ main#conteudo-principal:focus {
   }
 
   .sinapse-nav-link {
-    gap: 4px;
+    --vao-desenho: 4px;
   }
 
   .sinapse-cabecalho-whatsapp {
@@ -616,12 +559,12 @@ main#conteudo-principal:focus {
   }
 
   .sinapse-nav-link {
-    gap: 3px;
+    --vao-desenho: 3px;
   }
 
   .sinapse-cabecalho-whatsapp {
-    gap: 6px;
-    padding: 0 10px;
+    --vao-desenho: 6px;
+    --lado: 10px;
   }
 }
 
@@ -640,12 +583,12 @@ main#conteudo-principal:focus {
   }
 
   .sinapse-nav-link {
-    gap: 6px;
+    --vao-desenho: 6px;
   }
 
   .sinapse-cabecalho-whatsapp {
+    --lado: 14px;
     order: 4;
-    padding: 0 14px;
   }
 }
 
@@ -655,7 +598,7 @@ main#conteudo-principal:focus {
   }
 
   .sinapse-nav-link {
-    gap: 8px;
+    --vao-desenho: 8px;
   }
 }
 
@@ -690,6 +633,10 @@ main#conteudo-principal:focus {
 }
 
 /* Decodificação: o texto real some enquanto a camada de 0 e 1 roda por cima, no mesmo lugar. */
+.sinapse-palavra {
+  display: inline-block;
+}
+
 .sinapse-palavra-btn {
   display: inline-block;
   padding: 0;
@@ -2302,17 +2249,15 @@ main#conteudo-principal:focus {
   outline-offset: 3px;
 }
 
-/* ---------- Movimento reduzido e pausa manual: nada roda sozinho, tudo fica visível (WCAG 2.2.2 / X4) ----------
-   Decisão D-05 Opção A: tanto sob prefers-reduced-motion: reduce quanto quando o visitante aciona
-   "Pausar animações" ([data-motion="reduzido"]), param 100% das animações contínuas, transientes e mascotes. */
+/* ---------- Sem movimento: nada roda sozinho, tudo fica visível (WCAG 2.2.2 / X4) ----------
+   Vale para o site calmo e para o site ligado num aparelho que pede menos movimento ([data-motion="reduzido"]):
+   param todas as animações contínuas e transientes, inclusive as dos mascotes (D-05 Opção A). */
 
 @media (prefers-reduced-motion: reduce) {
-  .sinapse-boot,
   .sinapse-gaveta-mobile,
   .sinapse-balao,
   .sinapse-marquee-trilho,
   .sinapse-trabalho-extra,
-  .sinapse-boot-texto::after,
   .sinapse-nome-linha,
   .sinapse-pergunta-corpo,
   .sinapse-servico-pratica-lista,
@@ -2367,7 +2312,6 @@ main#conteudo-principal:focus {
     transform: translateX(-64px);
   }
 
-  .sinapse-boot,
   .sinapse-boot-canvas,
   .sinapse-fio,
   .sinapse-marquee-copia-antes {
@@ -2379,12 +2323,10 @@ main#conteudo-principal:focus {
   }
 }
 
-.sinapse-invol[data-motion="reduzido"] .sinapse-boot,
 .sinapse-invol[data-motion="reduzido"] .sinapse-gaveta-mobile,
 .sinapse-invol[data-motion="reduzido"] .sinapse-balao,
 .sinapse-invol[data-motion="reduzido"] .sinapse-marquee-trilho,
 .sinapse-invol[data-motion="reduzido"] .sinapse-trabalho-extra,
-.sinapse-invol[data-motion="reduzido"] .sinapse-boot-texto::after,
 .sinapse-invol[data-motion="reduzido"] .sinapse-pergunta-corpo,
 .sinapse-invol[data-motion="reduzido"] .sinapse-servico-pratica-lista,
 .sinapse-invol[data-motion="reduzido"] .sinapse-wa-antena-tira,
@@ -2417,7 +2359,7 @@ main#conteudo-principal:focus {
   transition: none !important;
 }
 
-/* Termina a entrada em vez de tirá-la: com `animation: none`, ela recomeçaria ao retomar e apagaria a tecla de pausa. */
+/* Termina a entrada em vez de tirá-la: com `animation: none`, ela recomeçaria ao ligar e apagaria a tecla. */
 .sinapse-invol[data-motion="reduzido"] .sinapse-nome-linha {
   animation-duration: 0s !important;
   animation-delay: 0s !important;
@@ -2444,7 +2386,6 @@ main#conteudo-principal:focus {
   transform: translateX(-64px);
 }
 
-.sinapse-invol[data-motion="reduzido"] .sinapse-boot,
 .sinapse-invol[data-motion="reduzido"] .sinapse-boot-canvas,
 .sinapse-invol[data-motion="reduzido"] .sinapse-fio,
 .sinapse-invol[data-motion="reduzido"] .sinapse-marquee-copia-antes {

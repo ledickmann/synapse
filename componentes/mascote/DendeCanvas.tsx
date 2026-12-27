@@ -43,7 +43,7 @@ export type PropsDendeCanvas = {
  * - Usa o relógio compartilhado `relogio.ts` (8 fps em repouso, 15 fps em interação) e pausa
  *   fora da viewport (`IntersectionObserver` com `rootMargin: 40px`) ou quando `document.hidden`.
  * - Mantém buffers reutilizáveis entre alternâncias de `movimento` e renderiza um quadro estático
- *   sem `rAF` nem timer em movimento reduzido ou pausa manual (D-05 / WCAG 2.2.2 / G7 / X4).
+ *   sem `rAF` nem timer em movimento reduzido (D-05 / G7 / X4).
  */
 export function DendeCanvas({
   largura,

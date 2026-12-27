@@ -41,7 +41,6 @@
   --ease-sinapse-pixel: steps(6, end);
   --dur-sinapse-curta: 140ms; /* hover, foco */
   --dur-sinapse-media: 420ms; /* revelar, abrir */
-  --dur-sinapse-boot: 1300ms; /* sequência de carregamento */
 
   --radius-sinapse-botao: 2px;
 }

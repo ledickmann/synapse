@@ -1,4 +1,4 @@
-/* Tecla de pausa, o ponto final do nome no hero (WCAG 2.2.2 / X4).
+/* Tecla que liga e desliga a arte, o ponto final do nome no hero (WCAG 2.2.2 / X4 / X12).
    Arte de 22×22 em U = 2 px, feita de caixas e sombras duras, que o navegador encaixa no pixel da tela mesmo quando
    o nome termina em fração de pixel. */
 
@@ -183,15 +183,10 @@
   background: var(--color-sinapse-fundo-alto);
 }
 
-.sinapse-tecla-capa .sinapse-tecla-icone,
-.sinapse-tecla-cadeado {
+.sinapse-tecla-capa .sinapse-tecla-icone {
   position: absolute;
   left: 10px;
   top: 4px;
-}
-
-.sinapse-tecla-cadeado {
-  display: none;
 }
 
 .sinapse-tecla-icone .sinapse-pausa-metamorfose-tira {
@@ -212,21 +207,21 @@
 }
 
 .sinapse-tecla[data-apertada="true"],
-.sinapse-tecla[aria-pressed="true"] {
+.sinapse-tecla[aria-pressed="false"] {
   --tecla-sombra: var(--tecla-poco);
 }
 
 .sinapse-tecla[data-apertada="true"] .sinapse-tecla-capa,
-.sinapse-tecla[aria-pressed="true"] .sinapse-tecla-capa {
+.sinapse-tecla[aria-pressed="false"] .sinapse-tecla-capa {
   transform: translateY(8px);
   transition: none;
 }
 
-.sinapse-tecla[aria-pressed="true"][data-apertada="true"] .sinapse-tecla-capa {
+.sinapse-tecla[aria-pressed="false"][data-apertada="true"] .sinapse-tecla-capa {
   transform: translateY(10px);
 }
 
-.sinapse-tecla[aria-pressed="true"] {
+.sinapse-tecla[aria-pressed="false"] {
   --tecla-borda: var(--color-sinapse-ceu);
   --tecla-base: var(--tecla-contorno);
   --tecla-face: var(--color-sinapse-fundo-alto);
@@ -237,8 +232,8 @@
   --tecla-nucleo: var(--color-sinapse-fundo-baixo);
 }
 
-.sinapse-tecla[aria-pressed="true"][data-ativo="true"],
-.sinapse-tecla[aria-pressed="true"][data-apertada="true"] {
+.sinapse-tecla[aria-pressed="false"][data-ativo="true"],
+.sinapse-tecla[aria-pressed="false"][data-apertada="true"] {
   --tecla-borda: var(--color-sinapse-azul);
   --tecla-face: var(--color-sinapse-linha);
   --tecla-quina: var(--color-sinapse-linha);
@@ -246,15 +241,16 @@
   --tecla-brilho: var(--color-sinapse-ceu);
 }
 
-.sinapse-tecla[aria-pressed="true"] .sinapse-tecla-luz {
+/* Fora do movimento, a luz ficaria parada num canto da borda. */
+.sinapse-invol[data-motion="reduzido"] .sinapse-tecla-luz {
   display: none;
 }
 
-.sinapse-tecla[aria-pressed="true"] .sinapse-pausa-metamorfose-tira {
+.sinapse-tecla[aria-pressed="false"] .sinapse-pausa-metamorfose-tira {
   transform: translateX(0);
 }
 
-/* ---------- Volta ao movimento: salto, ícone e faísca até a faixa ---------- */
+/* ---------- Ao ligar: salto, ícone e faísca até a faixa ---------- */
 
 .sinapse-tecla-lugar[data-retomando="true"] .sinapse-tecla-capa {
   animation: sinapse-tecla-salto 400ms steps(1, end);
@@ -392,46 +388,40 @@
   }
 }
 
-/* ---------- "Menos movimento" no aparelho: rente à placa, com cadeado e explicação ---------- */
+/* ---------- Antes de funcionar e sem JavaScript ---------- */
 
-/* Pela media query, e não por atributo: antes da hidratação, o HTML ainda não sabe o que o aparelho pede. */
-@media (prefers-reduced-motion: reduce) {
-  .sinapse-tecla,
-  .sinapse-tecla[data-ativo="true"],
-  .sinapse-tecla[aria-pressed="true"][data-ativo] {
-    --tecla-borda: var(--color-sinapse-linha);
-    --tecla-poco: var(--color-sinapse-fundo);
-    --tecla-sombra: var(--color-sinapse-fundo);
-    --tecla-base: transparent;
-    --tecla-face: var(--color-sinapse-fundo);
-    --tecla-quina: var(--color-sinapse-fundo);
-    --tecla-canto: var(--color-sinapse-fundo);
-    --tecla-brilho: var(--color-sinapse-fundo);
-    --tecla-luz: var(--color-sinapse-fundo);
-    --tecla-nucleo: var(--color-sinapse-fundo);
+.sinapse-invol[data-pronto="false"] .sinapse-tecla {
+  opacity: 0.45;
+}
 
-    color: var(--color-sinapse-poeira);
-    cursor: help;
-  }
-
-  .sinapse-tecla[aria-pressed][data-ativo="true"] {
-    --tecla-borda: var(--color-sinapse-ceu);
-
-    color: var(--color-sinapse-texto-suave);
-  }
-
-  .sinapse-tecla[aria-pressed][data-ativo] .sinapse-tecla-capa {
-    transform: translateY(8px);
-  }
-
-  .sinapse-tecla .sinapse-tecla-luz,
-  .sinapse-tecla .sinapse-tecla-icone {
+@media (scripting: none) {
+  .sinapse-tecla-lugar {
     display: none;
   }
+}
 
-  .sinapse-tecla-cadeado {
-    display: block;
-  }
+/* ---------- Convite ao lado da tecla e balão de "menos movimento" ---------- */
+
+/* Fica dentro do botão para o toque na palavra também ligar. */
+.sinapse-tecla-convite {
+  position: absolute;
+  /* Preso pela direita: com mais espaço entre as letras, ele cresce para dentro da tela (WCAG 1.4.12). */
+  right: -2px;
+  bottom: calc(100% + 6px);
+  font:
+    500 14px/1.2 var(--fonte-sinapse-texto),
+    sans-serif;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--color-sinapse-texto-suave);
+}
+
+.sinapse-tecla-convite::before {
+  content: attr(data-convite);
+}
+
+.sinapse-tecla[data-ativo="true"] .sinapse-tecla-convite {
+  color: var(--color-sinapse-dourado);
 }
 
 .sinapse-tecla-balao {
@@ -472,6 +462,13 @@
 
 /* Daqui para cima, a letra alcança o balão: alinhado à direita, ele cobriria o fim do nome. */
 @media (min-width: 640px) {
+  .sinapse-tecla-convite {
+    right: auto;
+    left: calc(100% + 12px);
+    bottom: 9px;
+    font-size: 16px;
+  }
+
   .sinapse-tecla-balao {
     right: auto;
     left: 0;

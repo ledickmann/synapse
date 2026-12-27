@@ -1,26 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
-import { SPRITE_CADEADO, SPRITE_PAUSA_RETOMAR } from '@/lib/sprites/catalogo'
-import { HERO_PAUSA_APARELHO, HERO_PAUSAR } from '@/lib/texto'
+import { SPRITE_PAUSA_RETOMAR } from '@/lib/sprites/catalogo'
+import { HERO_LIGAR, HERO_LIGAR_CONVITE, HERO_MENOS_MOVIMENTO } from '@/lib/texto'
 import { useAtivo } from './ativo'
-import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 
 const EXPLICACAO_MS = 4000
 const ID_BALAO = 'sinapse-tecla-balao'
 
-/** Quem parou o movimento. A pausa da pessoa se desfaz na tecla; a do aparelho, só na configuração dele. */
-export type OrigemPausa = 'pessoa' | 'aparelho' | null
-
 /**
- * Tecla que fecha o nome e pausa a página inteira (WCAG 2.2.2 / X4). Com "menos movimento" no aparelho, ela não
- * alterna nada: explica por que está parada, só em atributos, para o texto da página não mudar (X3).
+ * Tecla que fecha o nome e liga a arte da página inteira; o segundo toque desliga (WCAG 2.2.2). Com "menos movimento"
+ * no aparelho, a arte ligada fica parada e o balão explica por quê, só em atributos, para o texto não mudar (X3).
  */
-export function TeclaPausa({ pausa, aoAlternar }: { readonly pausa: OrigemPausa; readonly aoAlternar: () => void }) {
+export function TeclaLigar({
+  ligado,
+  menosMovimento,
+  aoAlternar,
+  aoAproximar,
+}: {
+  readonly ligado: boolean
+  readonly menosMovimento: boolean
+  readonly aoAlternar: () => void
+  readonly aoAproximar: () => void
+}) {
   const { ativo, props } = useAtivo()
   const [momento, setMomento] = useState<'volta' | 'explicacao' | null>(null)
   const [apertada, setApertada] = useState(false)
   const relogioRef = useRef(0)
-  const doAparelho = pausa === 'aparelho'
+  const explica = ligado && menosMovimento
 
   useEffect(() => () => window.clearTimeout(relogioRef.current), [])
 
@@ -28,31 +34,37 @@ export function TeclaPausa({ pausa, aoAlternar }: { readonly pausa: OrigemPausa;
 
   const aoClicar = () => {
     window.clearTimeout(relogioRef.current)
-    if (doAparelho) {
+    if (ligado) setMomento(null)
+    else if (menosMovimento) {
       setMomento('explicacao')
       relogioRef.current = window.setTimeout(() => setMomento(null), EXPLICACAO_MS)
-      return
-    }
-    setMomento(pausa === 'pessoa' ? 'volta' : null)
+    } else setMomento('volta')
     aoAlternar()
   }
 
   return (
-    <span className="sinapse-tecla-lugar" data-retomando={momento === 'volta' && pausa === null ? 'true' : undefined}>
+    <span className="sinapse-tecla-lugar" data-retomando={momento === 'volta' && ligado ? 'true' : undefined}>
       <span className="sinapse-tecla-prumo">
         <button
           type="button"
           className="sinapse-tecla"
-          data-testid="pausar-animacoes"
-          aria-label={HERO_PAUSAR}
-          aria-describedby={doAparelho ? ID_BALAO : undefined}
-          aria-pressed={pausa !== null}
-          aria-disabled={doAparelho || undefined}
+          data-testid="ligar-animacoes"
+          aria-label={HERO_LIGAR}
+          aria-describedby={explica ? ID_BALAO : undefined}
+          aria-pressed={ligado}
           data-efeito=""
           data-ativo={ativo ? 'true' : 'false'}
           data-apertada={apertada ? 'true' : undefined}
           onClick={aoClicar}
-          {...props}
+          onPointerEnter={(e) => {
+            props.onPointerEnter(e)
+            if (!ligado) aoAproximar()
+          }}
+          onFocus={(e) => {
+            props.onFocus(e)
+            if (!ligado) aoAproximar()
+          }}
+          onBlur={props.onBlur}
           // No toque, o Chromium atrasa o `:active`: num toque rápido, ele só chega quando o dedo solta.
           onPointerDown={(e) => setApertada(e.button === 0)}
           onPointerUp={soltar}
@@ -76,14 +88,14 @@ export function TeclaPausa({ pausa, aoAlternar }: { readonly pausa: OrigemPausa;
                 classeTira="sinapse-pausa-metamorfose-tira"
                 aoTerminarAnimacao={() => setMomento(null)}
               />
-              <PixelSprite sprite={SPRITE_CADEADO} className="sinapse-tecla-cadeado" />
             </span>
           </span>
-          {doAparelho && (
+          {!ligado && <span className="sinapse-tecla-convite" data-convite={HERO_LIGAR_CONVITE} aria-hidden="true" />}
+          {explica && (
             <span
               id={ID_BALAO}
               className="sinapse-tecla-balao"
-              aria-label={HERO_PAUSA_APARELHO}
+              aria-label={HERO_MENOS_MOVIMENTO}
               data-visivel={ativo || momento === 'explicacao' ? 'true' : 'false'}
               aria-hidden="true"
             />

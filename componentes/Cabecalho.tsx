@@ -18,12 +18,23 @@ import type { EstadoFioPasseio } from './mascote/PasseioDende'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
+import { baixarPasseio } from './primeira-tela'
 import { comReserva } from './tardio'
 
+/** Segura o vão do Dendê no menu, com a arte desligada ou enquanto ele não chega: assim, ligar não move os itens. */
+function PasseioReservado() {
+  return <div className="sinapse-passeio" aria-hidden="true" />
+}
+
 // Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
-const PasseioDende = dynamic(() => comReserva(import('./mascote/PasseioDende').then((m) => m.PasseioDende)), {
-  ssr: false,
-})
+const PasseioDende = dynamic(
+  () =>
+    comReserva(
+      baixarPasseio().then((m) => m.PasseioDende),
+      PasseioReservado,
+    ),
+  { ssr: false, loading: PasseioReservado },
+)
 
 const SECOES_OBSERVADAS = ['topo', 'servicos', 'trabalhos', 'quem', 'perguntas', 'contato'] as const
 const CONSULTA_MOBILE = '(max-width: 767.98px)'
@@ -60,6 +71,7 @@ const PIXEIS_FECHAR_X: readonly (readonly [number, number])[] = [
 
 /** Propriedades do cabeçalho fixo com fio sináptico, scroll-spy, gaveta mobile e Dendê 1:1. */
 export type PropsCabecalho = {
+  readonly arte: boolean
   readonly movimento: boolean
   readonly secaoAtiva: string
   readonly aoMudarSecao: (id: string) => void
@@ -196,7 +208,7 @@ function LinkWhatsAppCabecalho() {
       data-ativo={ativo ? 'true' : 'false'}
       {...props}
     >
-      <span className="sinapse-cabecalho-whatsapp-led" aria-hidden="true" />
+      <span className="sinapse-cabecalho-whatsapp-led" data-arte="" aria-hidden="true" />
       {CABECALHO_WHATSAPP}
     </a>
   )
@@ -214,7 +226,7 @@ function LinkWhatsAppGaveta({ aoClicar }: { readonly aoClicar: (e: MouseEvent<HT
       onClick={aoClicar}
       {...props}
     >
-      <span className="sinapse-cabecalho-whatsapp-led" aria-hidden="true" />
+      <span className="sinapse-cabecalho-whatsapp-led" data-arte="" aria-hidden="true" />
       {CABECALHO_WHATSAPP_ROTULO}
     </a>
   )
@@ -259,7 +271,7 @@ function BotaoMenuMobile({
  * Dendê quadrado 1:1 no desktop (>= 1024 px) e gaveta mobile sob demanda (< 768 px, sem montar `[data-efeito]`
  * oculto em 1440 px para preservar X2).
  */
-export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalho) {
+export function Cabecalho({ arte, movimento, secaoAtiva, aoMudarSecao }: PropsCabecalho) {
   const ehMobile = useSyncExternalStore(assinarMobile, lerMobile, snapshotFalso)
   const ehDesktopLargo = useSyncExternalStore(assinarDesktopLargo, lerDesktopLargo, snapshotFalso)
   const [gavetaAberta, setGavetaAberta] = useState(false)
@@ -331,7 +343,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
       rafId = requestAnimationFrame(medir)
     }
 
-    // Verifica rolagem inicial só no primeiro frame (evita leitura síncrona de layout logo após a hidratação).
+    // Mede no quadro seguinte à hidratação e ao play: ler a posição na hora forçaria um cálculo de layout.
     const rafInicial = requestAnimationFrame(() => {
       if (window.scrollY > 0) medir()
     })
@@ -344,7 +356,7 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
       window.removeEventListener('resize', agendar)
       if (rafId !== 0) cancelAnimationFrame(rafId)
     }
-  }, [])
+  }, [movimento])
 
   // Gerencia feixe de abertura, Escape com retorno de foco e clique fora na gaveta mobile.
   useEffect(() => {
@@ -396,7 +408,11 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
     <header ref={headerRef} className="sinapse-cabecalho">
       <LinkMarca />
 
-      {ehDesktopLargo && <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} estadoFioRef={estadoFioRef} />}
+      {arte && ehDesktopLargo ? (
+        <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} estadoFioRef={estadoFioRef} />
+      ) : (
+        <PasseioReservado />
+      )}
 
       <nav className="sinapse-nav" aria-label="Seções">
         {NAV.map((item) => (
@@ -426,10 +442,12 @@ export function Cabecalho({ movimento, secaoAtiva, aoMudarSecao }: PropsCabecalh
         </nav>
       )}
 
-      <div className="sinapse-fio" aria-hidden="true">
-        <div ref={fioProgressoRef} className="sinapse-fio-progresso" />
-        <span ref={fioCometaRef} className="sinapse-fio-cometa" />
-      </div>
+      {arte && (
+        <div className="sinapse-fio" aria-hidden="true">
+          <div ref={fioProgressoRef} className="sinapse-fio-progresso" />
+          <span ref={fioCometaRef} className="sinapse-fio-cometa" />
+        </div>
+      )}
     </header>
   )
 }

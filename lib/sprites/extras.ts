@@ -2,7 +2,6 @@
 // Mantidos fora de `lib/sprites/catalogo.ts` para não inflar nem duplicar o chunk inicial da página `/` (G10).
 
 import {
-  SPRITE_CADEADO,
   SPRITE_CONECTOR,
   SPRITE_CONVERSA,
   SPRITE_FAISCA_ENCAIXE,
@@ -313,7 +312,6 @@ export const CATALOGO_SPRITES: readonly SpritePixel[] = [
   SPRITE_CONECTOR,
   SPRITE_PLUGUE,
   SPRITE_FAISCA_ENCAIXE,
-  SPRITE_CADEADO,
   SPRITE_SERVICO_SITE,
   SPRITE_SERVICO_SISTEMA,
   SPRITE_SERVICO_MANUTENCAO,

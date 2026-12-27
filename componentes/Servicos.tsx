@@ -24,6 +24,8 @@ import {
   fraseEstadoRede,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { Camada } from './Camada'
+import type { EstadoArte } from './ligar'
 import type { PedidoOperador } from './Operador'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
@@ -226,7 +228,7 @@ function CartaoServico({
   readonly nome: string
   readonly vencedora: boolean
   readonly movimento: boolean
-  readonly aoAtivar: (s: Servico) => void
+  readonly aoAtivar?: (s: Servico) => void
   readonly aoEscolherContato?: (s: Servico) => void
 }) {
   const { ativo, props } = useAtivo()
@@ -236,7 +238,7 @@ function CartaoServico({
 
   // Só destaca a rede quando `useAtivo()` entra em `ativo` (mouse ou :focus-visible; toque fica no link).
   useEffect(() => {
-    if (ativo && !anterior.current) aoAtivar(id)
+    if (ativo && !anterior.current) aoAtivar?.(id)
     anterior.current = ativo
   }, [ativo, id, aoAtivar])
 
@@ -264,7 +266,7 @@ function CartaoServico({
         onClick={() => aoEscolherContato?.(id)}
         {...props}
       >
-        <div className="sinapse-servico-topo" aria-hidden="true">
+        <div className="sinapse-servico-topo" data-arte="" aria-hidden="true">
           <span className="sinapse-servico-icone">
             <PixelSprite sprite={SPRITE_SERVICO[id]} escala={2} />
           </span>
@@ -300,21 +302,26 @@ function CartaoServico({
   )
 }
 
-/** Seção de Serviços (`#servicos`). `mascote` libera o desenho do Dendê Operador, e `movimento` o anima (X4). */
+/**
+ * Seção de Serviços (`#servicos`). No site calmo a rede não existe: escolher um serviço ou bagunçar chama `aoLigar`, e a
+ * escolha espera em `acao` até a rede montar (X12). Passar o mouse nos cartões não liga nada.
+ */
 export function Servicos({
+  arte,
   movimento,
-  mascote,
   raioX = false,
   servicoExterno = null,
   aoEscolherContato,
   blocoProcesso,
+  aoLigar,
 }: {
+  readonly arte: EstadoArte
   readonly movimento: boolean
-  readonly mascote: boolean
   readonly raioX?: boolean
   readonly servicoExterno?: { readonly id: number; readonly servico: Servico } | null
   readonly aoEscolherContato?: (servico: Servico) => void
   readonly blocoProcesso?: ReactNode
+  readonly aoLigar: () => void
 }) {
   const [lendo, setLendo] = useState<Servico | null>(null)
   const [vencedora, setVencedora] = useState<Servico>('site')
@@ -333,6 +340,21 @@ export function Servicos({
   const titulo = useProgresso<HTMLHeadingElement>(movimento, 0.4)
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const frase = useProgresso<HTMLParagraphElement>(movimento, 0.3)
+  const calmo = arte === 'fora'
+  const [estavaCalmo, setEstavaCalmo] = useState(calmo)
+
+  // Desligar devolve a demonstração ao começo; sem isso, ligar de novo repetiria a última escolha.
+  if (calmo !== estavaCalmo) {
+    setEstavaCalmo(calmo)
+    if (calmo) {
+      setLendo(null)
+      setVencedora('site')
+      setAcao(null)
+      setPedidoOperador(null)
+      setTelemetria(null)
+      setRuidoAtivo(false)
+    }
+  }
 
   const dispararServico = useCallback((servico: Servico) => {
     setLendo(servico)
@@ -382,6 +404,16 @@ export function Servicos({
       })
     }
   }, [movimento])
+
+  const escolherServico = (servico: Servico) => {
+    dispararServico(servico)
+    aoLigar()
+  }
+
+  const baguncar = () => {
+    dispararRuido()
+    aoLigar()
+  }
 
   const pedirOperador = useCallback((rapido: boolean, servico: Servico, aoEncostar: () => void) => {
     setPedidoOperador({ id: ++seqOperador.current, rapido, servico, aoEncostar })
@@ -437,35 +469,41 @@ export function Servicos({
                     id={s.id}
                     ativa={selecionado === s.id}
                     movimento={movimento}
-                    aoClicar={dispararServico}
+                    aoClicar={escolherServico}
                   />
                 ))}
               </div>
               <div className="sinapse-rede-acoes">
                 {trocados > 0 && <BotaoRestaurar aoClicar={dispararRestaurar} />}
-                <BotaoRuido aoClicar={dispararRuido} />
+                <BotaoRuido aoClicar={baguncar} />
               </div>
             </div>
-            <div
-              ref={palcoRef}
-              className="sinapse-rede-palco"
-              data-ruido={movimento && ruidoAtivo ? 'true' : undefined}
-            >
-              <Rede
-                ativo={movimento}
-                acao={acao}
-                palcoRef={palcoRef}
-                gradeRef={gradeRef}
-                aoPedirOperador={pedirOperador}
-                aoLendo={setLendo}
-                aoVencer={setVencedora}
-                aoLigadaMudar={setLigada}
-                aoTelemetriaMudar={aoTelemetriaMudar}
-                aoPulsoSaida={aoPulsoSaida}
-              />
-              {movimento && ruidoAtivo && <span className="sinapse-rede-chuvisco" aria-hidden="true" />}
-              <Operador ativo={mascote} movimento={movimento} pedido={pedidoOperador} />
-            </div>
+            {!calmo && (
+              <div
+                ref={palcoRef}
+                className="sinapse-rede-palco"
+                data-ruido={movimento && ruidoAtivo ? 'true' : undefined}
+              >
+                <Camada arte={arte} reserva={<RedeReservada />}>
+                  <Rede
+                    ativo={movimento}
+                    acao={acao}
+                    palcoRef={palcoRef}
+                    gradeRef={gradeRef}
+                    aoPedirOperador={pedirOperador}
+                    aoLendo={setLendo}
+                    aoVencer={setVencedora}
+                    aoLigadaMudar={setLigada}
+                    aoTelemetriaMudar={aoTelemetriaMudar}
+                    aoPulsoSaida={aoPulsoSaida}
+                  />
+                </Camada>
+                {movimento && ruidoAtivo && <span className="sinapse-rede-chuvisco" aria-hidden="true" />}
+                <Camada arte={arte} reserva={<OperadorReservado />}>
+                  <Operador movimento={movimento} pedido={pedidoOperador} />
+                </Camada>
+              </div>
+            )}
             <p
               className="sinapse-rede-telemetria"
               role="status"
@@ -475,7 +513,9 @@ export function Servicos({
               {textoTelemetria}
             </p>
           </div>
-          <TrilhosEscadaJaco ativo={movimento} vencedora={vencedora} disparoId={pulsoTrilhos} gradeRef={gradeRef} />
+          <Camada arte={arte} reserva={<TrilhosReservados />}>
+            <TrilhosEscadaJaco ativo={movimento} vencedora={vencedora} disparoId={pulsoTrilhos} gradeRef={gradeRef} />
+          </Camada>
           <div className="sinapse-servicos-lista">
             {SERVICOS.map((s) => (
               <CartaoServico
@@ -484,7 +524,7 @@ export function Servicos({
                 nome={s.nome}
                 vencedora={vencedora === s.id}
                 movimento={movimento}
-                aoAtivar={dispararServico}
+                aoAtivar={calmo ? undefined : dispararServico}
                 aoEscolherContato={aoEscolherContato}
               />
             ))}

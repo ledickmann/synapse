@@ -10,18 +10,19 @@ import { Cabecalho } from './Cabecalho'
 import { Carregamento } from './Carregamento'
 import { Contato, Rodape } from './Contato'
 import { Hero } from './Hero'
+import { useLigar } from './ligar'
 import { Perguntas } from './Perguntas'
 import { DitherDivider } from './pixel/DitherDivider'
+import { adiantarPrimeiraTela, baixarEfeitos, baixarFundo } from './primeira-tela'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
 import { comReserva } from './tardio'
-import type { OrigemPausa } from './TeclaPausa'
+import { TeclaLigar } from './TeclaLigar'
 import { Trabalhos } from './Trabalhos'
 
-// Camadas canvas puramente visuais, carregadas depois da hidratação: ficam fora do JS inicial (G10) e nem são baixadas
-// sob movimento reduzido.
-const Fundo = dynamic(() => comReserva(import('./Fundo').then((m) => m.Fundo)), { ssr: false })
-const CamadaFx = dynamic(() => comReserva(import('./pixel/CamadaFx').then((m) => m.CamadaFx)), { ssr: false })
+// Ficam fora do JS inicial (G10), só baixam depois do play e nem montam quando o aparelho pede menos movimento.
+const Fundo = dynamic(() => comReserva(baixarFundo().then((m) => m.Fundo)), { ssr: false })
+const CamadaFx = dynamic(() => comReserva(baixarEfeitos().then((m) => m.CamadaFx)), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
 export type PedidoServicoExterno = {
@@ -36,25 +37,20 @@ function assinarMovimento(aoMudar: () => void): () => void {
 }
 
 /**
- * Invólucro da página, dono de `data-motion` ("normal" ou "reduzido"), `data-pronto`
- * (true depois da hidratação) e dos estados compartilhados (`pausa`, `raioX`, `aberturaSeq`, `servicoExterno`).
- * O HTML do servidor já traz o texto inteiro, os divisores Bayer 4x4 e os blocos estáticos (X3, X4, G10).
+ * Invólucro da página. `data-modo` diz se a arte está ligada; `data-motion` só é "normal" com ela ligada num aparelho
+ * que aceita movimento. O HTML do servidor é o site calmo, com o texto inteiro (X3, X4, X12).
  */
 export function Pagina({
   assinatura,
-  fallbackBoot,
   blocoProcesso,
 }: {
   readonly assinatura: ReactNode
-  readonly fallbackBoot?: ReactNode
   readonly blocoProcesso?: ReactNode
 }) {
   const [pronto, setPronto] = useState(false)
   const reduzido = useSyncExternalStore(assinarMovimento, prefereMovimentoReduzido, () => false)
-  const [pausadoManual, setPausadoManual] = useState(false)
-  const pausa: OrigemPausa = reduzido ? 'aparelho' : pausadoManual ? 'pessoa' : null
-  const animacoesPausadas = pausa !== null
-  const movimento = pronto && !animacoesPausadas
+  const { ligado, montada, completo, ligar, alternar, arteDe } = useLigar()
+  const movimento = montada && !reduzido
 
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
@@ -84,13 +80,13 @@ export function Pagina({
     setRaioX((atual) => !atual)
   }, [])
 
-  const alternarAnimacoes = useCallback(() => {
-    setPausadoManual((atual) => !atual)
-  }, [])
-
-  const selecionarServicoExterno = useCallback((servico: Servico) => {
-    setServicoExterno({ id: ++seqServicoRef.current, servico })
-  }, [])
+  // No site calmo não há rede para mostrar a escolha: o atalho da faixa só leva até Serviços.
+  const selecionarServicoExterno = useCallback(
+    (servico: Servico) => {
+      if (ligado) setServicoExterno({ id: ++seqServicoRef.current, servico })
+    },
+    [ligado],
+  )
 
   const escolherAssuntoContato = useCallback((assunto: AssuntoWhatsApp) => {
     setAssuntoContato(assunto)
@@ -100,44 +96,54 @@ export function Pagina({
   return (
     <div
       className="sinapse-invol"
-      data-motion={animacoesPausadas ? 'reduzido' : 'normal'}
-      data-pausado={animacoesPausadas ? 'true' : 'false'}
+      data-modo={ligado ? 'ligado' : 'calmo'}
+      data-motion={ligado && !reduzido ? 'normal' : 'reduzido'}
+      data-camadas={completo ? 'todas' : undefined}
       data-pronto={pronto ? 'true' : 'false'}
       data-xray={raioX ? 'true' : 'false'}
       data-abertura-seq={aberturaSeq}
       data-servico-externo={servicoExterno?.servico}
     >
-      <Carregamento ativo={movimento} sequenciaReplay={aberturaSeq} fallbackBoot={fallbackBoot} />
+      {ligado && !reduzido && <Carregamento sequencia={aberturaSeq} />}
       {movimento && <Fundo ativo={movimento} secaoAtiva={secaoAtiva} />}
       {movimento && <CamadaFx ativo={movimento} />}
       <a href="#conteudo-principal" className="sinapse-pular-conteudo">
         {PULAR_CONTEUDO}
       </a>
-      <Cabecalho movimento={movimento} secaoAtiva={secaoAtiva} aoMudarSecao={aoMudarSecao} />
+      <Cabecalho arte={montada} movimento={movimento} secaoAtiva={secaoAtiva} aoMudarSecao={aoMudarSecao} />
       <main id="conteudo-principal" tabIndex={-1}>
         <Hero
+          arte={arteDe('topo')}
           movimento={movimento}
           raioX={raioX}
-          pausa={pausa}
           aoSelecionarServico={selecionarServicoExterno}
-          aoAlternarAnimacoes={alternarAnimacoes}
+          tecla={
+            <TeclaLigar
+              ligado={ligado}
+              menosMovimento={reduzido}
+              aoAlternar={() => alternar(secaoAtiva)}
+              aoAproximar={() => adiantarPrimeiraTela(reduzido)}
+            />
+          }
         />
         <DitherDivider variante="ceu" passagem={Boolean(secoesVistas.servicos)} />
         <Servicos
+          arte={arteDe('servicos')}
           movimento={movimento}
-          mascote={pronto}
           raioX={raioX}
+          aoLigar={() => ligar('servicos')}
           servicoExterno={servicoExterno}
           aoEscolherContato={escolherAssuntoContato}
           blocoProcesso={blocoProcesso}
         />
         <DitherDivider variante="ceu" passagem={Boolean(secoesVistas.trabalhos)} />
-        <Trabalhos movimento={movimento} raioX={raioX} />
+        <Trabalhos arte={arteDe('trabalhos')} movimento={movimento} raioX={raioX} />
         <DitherDivider variante="trilha-pcb" passagem={Boolean(secoesVistas.quem)} />
-        <Sobre movimento={movimento} raioX={raioX} aoAlternarRaioX={alternarRaioX} />
+        <Sobre arte={arteDe('quem')} movimento={movimento} raioX={raioX} aoAlternarRaioX={alternarRaioX} />
         <DitherDivider variante="crista-suave" passagem={Boolean(secoesVistas.perguntas)} />
-        <Perguntas movimento={movimento} raioX={raioX} />
+        <Perguntas arte={arteDe('perguntas')} movimento={movimento} raioX={raioX} />
         <Contato
+          arte={arteDe('contato')}
           movimento={movimento}
           raioX={raioX}
           assunto={assuntoContato}
@@ -148,7 +154,8 @@ export function Pagina({
       <Rodape
         revelado={Boolean(secoesVistas.contato)}
         aoReverAbertura={() => {
-          if (!animacoesPausadas) setAberturaSeq((n) => n + 1)
+          if (ligado) setAberturaSeq((n) => n + 1)
+          else ligar(secaoAtiva)
         }}
       />
       <div className="sinapse-assinatura">{assinatura}</div>

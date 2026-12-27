@@ -56,6 +56,7 @@ export function PixelSprite({ sprite, escala = 2, quadro = 0, className, cores }
       height={hCss}
       shapeRendering="crispEdges"
       data-sprite={sprite.id}
+      data-arte=""
       aria-hidden="true"
       focusable="false"
     >

@@ -23,6 +23,8 @@ import {
 import { SPRITE_JANELA_SAIDA, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
+import { Camada } from './Camada'
+import type { EstadoArte } from './ligar'
 import { LinhaDireta } from './LinhaDireta'
 import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
 import { Monograma } from './Monograma'
@@ -83,10 +85,12 @@ type PulsoPlaca = 'nenhum' | 'leitura' | 'escrita'
 
 /** Seção Quem faz (`#quem`): o documento de quem faz e a placa interativa, que nunca mostra o telefone (X7). */
 export function Sobre({
+  arte,
   movimento,
   raioX = false,
   aoAlternarRaioX,
 }: {
+  readonly arte: EstadoArte
   readonly movimento: boolean
   readonly raioX?: boolean
   readonly aoAlternarRaioX?: () => void
@@ -150,13 +154,13 @@ export function Sobre({
       aria-labelledby="sinapse-sobre-titulo"
       data-visto={visto ? 'true' : 'false'}
     >
-      <Trechos />
+      {arte !== 'fora' && <Trechos />}
       <div className="sinapse-conteudo sinapse-sobre-grade">
         <div className="sinapse-sobre-texto">
           <div className="sinapse-sobre-cabecalho">
             <h2 id="sinapse-sobre-titulo" className="sinapse-h2 sinapse-titulo-trilha">
               {SOBRE_TITULO}
-              <span className="sinapse-titulo-pcb" aria-hidden="true" />
+              <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
             </h2>
             <div className="sinapse-sobre-marca" aria-hidden="true">
               <Monograma />
@@ -167,7 +171,7 @@ export function Sobre({
           <p className="sinapse-sobre-lide">{SOBRE_LIDE}</p>
 
           <p className="sinapse-sobre-destaque">
-            <span className="sinapse-sobre-marcador" aria-hidden="true">
+            <span className="sinapse-sobre-marcador" data-arte="" aria-hidden="true">
               <i />
               <i />
             </span>
@@ -245,7 +249,7 @@ export function Sobre({
               >
                 <span className="sinapse-so-leitor">{`Coordenadas de ${MUNICIPIO}: `}</span>
                 <span className="sinapse-coordenadas-topo" aria-hidden="true">
-                  <i className="sinapse-coordenadas-led" />
+                  <i className="sinapse-coordenadas-led" data-arte="" />
                   <span className="sinapse-coordenadas-tag" data-tag={decimal ? 'decimal' : 'graus'} />
                 </span>
                 <span className="sinapse-coordenadas-linhas">
@@ -254,24 +258,28 @@ export function Sobre({
                 </span>
                 <span className="sinapse-so-leitor">, alternar entre graus e decimal</span>
               </button>
-              <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" aria-hidden="true" />
+              <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" data-arte="" aria-hidden="true" />
             </div>
 
-            <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
+            <Camada arte={arte} reserva={<LeitorReservado />}>
+              <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
+            </Camada>
           </div>
 
-          <Memoria
-            ativo={movimento}
-            modo={modoRam}
-            escrevendo={linhaDireta.ativo}
-            pulsoExterno={pulsoExterno}
-            gatilhoCiclo={gatilhoCiclo}
-            aoMudarModo={setModoRam}
-            aoInteragir={pulsarTrilhas}
-          />
+          {arte !== 'fora' && (
+            <Memoria
+              ativo={movimento}
+              modo={modoRam}
+              escrevendo={linhaDireta.ativo}
+              pulsoExterno={pulsoExterno}
+              gatilhoCiclo={gatilhoCiclo}
+              aoMudarModo={setModoRam}
+              aoInteragir={pulsarTrilhas}
+            />
+          )}
 
           <div className="sinapse-placa-base">
-            <span className="sinapse-placa-trilha sinapse-placa-trilha-base" aria-hidden="true" />
+            <span className="sinapse-placa-trilha sinapse-placa-trilha-base" data-arte="" aria-hidden="true" />
             <LinhaDireta ativo={linhaDireta.ativo} eventos={linhaDireta.props} />
 
             <button
