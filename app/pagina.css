@@ -26,6 +26,10 @@ body {
   margin: 0;
 }
 
+:where(.sinapse-invol) :where(p) {
+  text-wrap: pretty;
+}
+
 /* :where() deixa componentes autocontidos (ex.: AssinaturaStory) sobrescreverem o foco sem disputa de especificidade. */
 :where(.sinapse-invol) :focus-visible {
   outline: 3px solid var(--color-sinapse-dourado);
@@ -788,6 +792,19 @@ main#conteudo-principal:focus {
   animation: none;
 }
 
+/* Em tela estreita ou baixa, o Dendê pousa rente ao cabeçalho fixo, que cobriria o alto do balão (X8). */
+@media (max-width: 374px) {
+  .sinapse-balao {
+    top: 8px;
+  }
+}
+
+@media (min-width: 1200px) and (max-height: 800px) {
+  .sinapse-balao {
+    top: 11px;
+  }
+}
+
 @keyframes sinapse-balao {
   0%,
   40%,
@@ -1293,6 +1310,7 @@ main#conteudo-principal:focus {
   font-family: var(--fonte-sinapse-display), sans-serif;
   font-size: clamp(28px, 4vw, 48px);
   line-height: 1;
+  text-wrap: balance;
   text-transform: uppercase;
   text-shadow:
     0 2px 0 var(--color-sinapse-fundo-baixo),

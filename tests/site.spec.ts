@@ -2132,6 +2132,51 @@ async function lerPagina(page: Page): Promise<LeituraDaPagina> {
       const contar = (seletor: string) => document.querySelectorAll(seletor).length
       return {
         lugares: seletores.map((seletor) => {
+test('X8: as barras "Como funciona na prática" dos 3 cartões ficam na mesma linha, de 900 a 1440', async ({ page }) => {
+  await page.goto('/')
+  await esperarEntrada(page)
+  const barras = page.locator('.sinapse-servico-pratica-resumo')
+  await expect(barras).toHaveCount(3)
+  const tortas: string[] = []
+  const conferir = async (estado: string) => {
+    const topos = await barras.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+    const diferenca = Math.max(...topos) - Math.min(...topos)
+    if (diferenca > 1) tortas.push(`${estado}: ${diferenca.toFixed(1)} px`)
+  }
+  for (const largura of [900, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width: largura, height: 900 })
+    await conferir(`${largura} px, fechados`)
+    // Abrir um cartão não pode empurrar as barras dos outros dois.
+    await barras.first().click()
+    await expect(page.locator('.sinapse-servico-pratica').first()).toHaveAttribute('open', '')
+    await conferir(`${largura} px, com o primeiro aberto`)
+    await barras.first().click()
+  }
+  expect(tortas, 'barras fora da mesma linha').toEqual([])
+})
+
+test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela estreita ou baixa', async ({ page }) => {
+  const fora: string[] = []
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [1280, 720],
+    [1366, 768],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await esperarEntrada(page)
+    const cabecalho = await page.locator('.sinapse-cabecalho').boundingBox()
+    const balao = await page.locator('.sinapse-balao').boundingBox()
+    const nome = await page.locator('.sinapse-palavra-btn').first().boundingBox()
+    if (!cabecalho || !balao || !nome) throw new Error('sem o cabeçalho, o balão ou o nome')
+    const acima = balao.y - (cabecalho.y + cabecalho.height)
+    const abaixo = nome.y - (balao.y + balao.height)
+    if (acima < 0 || abaixo < 0) fora.push(`${width}×${height}: ${acima.toFixed(1)} acima, ${abaixo.toFixed(1)} abaixo`)
+  }
+  expect(fora, 'telas em que o balão encosta no cabeçalho ou no nome').toEqual([])
+})
+
           const camada = document.querySelector<HTMLElement>(seletor)
           return camada ? `${seletor} ${camada.offsetWidth}×${camada.offsetHeight}` : `${seletor} ausente`
         }),
