@@ -629,6 +629,20 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 **Frente extra, dependências em dia (2026-12-27)**
 
 - **O Lighthouse foi à 13.9.1, e não à 13.9.0 do #38.** A 13.9.1 já tinha passado do prazo de espera de 3 dias e abriria outro PR na rodada seguinte.
-- **Os PRs #27, #38 e #40 se fecham à mão, e só depois do merge.** O nome do grupo mudou, e o código do Dependabot não fecha PR de um grupo que saiu da configuração. Fechados antes, a configuração antiga abriria os dois dele de novo.
+- **Só o #40 foi fechado à mão.** Segundos depois do merge do #48, o Dependabot fechou sozinho o #27 e o #38. A previsão era fechar os três à mão, porque o nome do grupo mudou, e estava errada.
 - **O PR de versão e o do Dependabot mudaram de ritmo a pedido do Lucas.** Ele pediu que esses PRs não voltem a aparecer. Isso mudou a decisão 3 da 0001.
 - **A versão exata não estava valendo.** O pnpm 12 ignora o `save-exact` do `.npmrc`, e um `pnpm add` comum gravava `^`. A regra passou para o `saveExact` do `pnpm-workspace.yaml`.
+
+**Frente 6, textos (2026-12-27)**
+
+- **Onde a parte 1.3 e `lib/` divergem, vale `lib/`.** O Lucas revisou os textos com base numa pesquisa e aprovou um a um. O título ficou o de antes, "Faço o site do seu negócio em Blumenau.": com o apoio mais curto, ele já é o elemento de LCP. As perguntas passaram de 7 para 9.
+- **O G23 falhava também em 455, e não só em 375 e 390.** O teste cobre essas larguras e 412. Fora delas, o LCP pode ser outro texto. Em celular alto, como 412×915, é o apoio de Serviços: com o topo mais curto, ele entra na primeira tela.
+- **Mais três testes citavam texto trocado:** o nome acessível das palavras do nome, a resposta de "Quanto custa?" e o horário embaixo do botão do Contato. Mudou só o valor citado.
+- **"Atendimento direto", na faixa, leva a Quem faz.** O plano não dizia o destino. Ele herdou o de "Front-end", que saiu.
+- **Os cartões de serviço dividem as linhas da grade.** Com os nomes novos, só o terceiro ocupa duas linhas em 1440, e a barra "Como funciona na prática" dele descia 31 px em relação às outras. Virou regra do X8.
+- **O balão do Dendê desce em tela estreita ou baixa.** O cabeçalho já cobria de 3 a 7 px dele em 320×568, 1280×720 e 1366×768. Com "oi", passava; com "oi, eu sou o Dendê", cortava a frase. Virou regra do X8.
+- **Parágrafo não termina mais com uma palavra sozinha**, onde o navegador aceita `text-wrap: pretty`. "Blumenau, SC", "Eu atendo", "Eu mesmo" e cada intervalo do horário do Contato levam espaço fixo, para não quebrar no meio.
+- **A etiqueta curta da rede em 320 px saiu.** Ela existia para o rótulo antigo, mais largo, e escreveria "ruído". Com as palavras novas, "144 trocados", o pior caso, cabe com 31 px de sobra.
+- **O sinal do neurônio para em 100%.** Conforme o desenho, a ativação passa de 1, e "sinal 140%" não diria nada a ninguém.
+- **O texto alternativo da prévia e a descrição do manifesto usam a frase aprovada para o Google.** Os dois ainda diziam "landing pages e sistemas sob medida".
+- **O visual do Smash Burger já mudou no ar.** A imagem do cartão ficou antiga. As imagens estavam fora desta frente.
