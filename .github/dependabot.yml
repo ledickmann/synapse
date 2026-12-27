@@ -5,8 +5,7 @@ updates:
     directory: /
     target-branch: develop
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: '06:00'
       timezone: America/Sao_Paulo
     # Espera a versão ter alguns dias de publicada, como o minimumReleaseAge do pnpm.

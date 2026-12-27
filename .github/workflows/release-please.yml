@@ -1,6 +1,6 @@
 name: release-please
 
-# Mantém o PR de versão em develop e, no merge dele, cria a tag e a release
+# Rodado à mão, abre o PR de versão em develop. No merge dele, o push cria a tag e a release
 # (docs/decisoes/0001-licenca-branches-e-versoes.md, decisão 3).
 on:
   push:
@@ -25,3 +25,5 @@ jobs:
           target-branch: develop
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          # No push, só a tag e a release: abrindo o PR também, ele voltaria a cada merge em develop.
+          skip-github-pull-request: ${{ github.event_name == 'push' }}

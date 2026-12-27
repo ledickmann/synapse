@@ -3,6 +3,7 @@
 - Data: 2026-11-14
 - Situação: aceita
 - Atualizada pela [0002](0002-hospedagem-no-cloudflare-pages.md): a hospedagem passou da Vercel para o Cloudflare Pages.
+- Atualizada em 2026-12-27: o PR de versão passou a ser aberto só na hora de publicar (decisão 3).
 
 ## Contexto
 
@@ -31,7 +32,7 @@ O fluxo é o GitHub Flow com uma branch de integração:
 
 ## Decisão 3: o release-please roda em `develop`
 
-O `release-please` roda a cada push em `develop`. Ele mantém aberto um PR de versão, com o próximo número (SemVer, calculado pelos commits) no `package.json` e o trecho novo do `CHANGELOG.md`. Quando esse PR entra em `develop`, ele cria a tag `vX.Y.Z` e publica a release no GitHub. Logo depois, sem nada entrar em `develop` no meio, o PR de `develop` para `main` leva essa versão para produção.
+Na hora de publicar, o Lucas roda o workflow do `release-please` à mão. Ele abre um PR de versão, com o próximo número (SemVer, calculado pelos commits) no `package.json` e o trecho novo do `CHANGELOG.md`. Quando esse PR entra em `develop`, o push roda o workflow de novo, que cria a tag `vX.Y.Z` e publica a release no GitHub. Logo depois, sem nada entrar em `develop` no meio, o PR de `develop` para `main` leva essa versão para produção.
 
 **Por quê.**
 
@@ -39,11 +40,13 @@ O `release-please` roda a cada push em `develop`. Ele mantém aberto um PR de ve
 - O PR de versão passa pelo mesmo caminho de qualquer PR: CI, título conferido e squash em `develop`.
 - O commit de versão nasce em `develop` e chega a `main` pelo merge commit. Rodando em `main`, o PR de versão criaria em `main` um commit que `develop` não tem, e cada versão pediria um merge de `main` de volta para `develop`.
 - O que vai para produção é sempre uma versão com tag.
+- O PR de versão existe só enquanto há uma versão para publicar. Aberto o tempo todo, ele se refaz a cada merge em `develop` e roda os checks de novo.
 
 **Consequências.**
 
 - A tag e a release no GitHub saem antes do deploy de produção. Entre o merge do PR de versão e o PR para `main`, a versão existe e ainda não está no ar.
 - O release-please usa o segredo `RELEASE_PLEASE_TOKEN`, um token fine-grained só deste repositório. Um PR aberto com o `GITHUB_TOKEN` não dispara workflows, então o CI não rodaria no PR de versão e o check obrigatório travaria o merge.
-- O PR de versão só aparece quando `develop` recebe um commit que entra no CHANGELOG (`feat`, `fix`, `perf` ou `revert`, ou uma quebra marcada com `!`).
+- O workflow só abre o PR de versão se `develop` recebeu, desde a última versão, um commit que entra no CHANGELOG (`feat`, `fix`, `perf` ou `revert`, ou uma quebra marcada com `!`).
+- Aberto, o PR de versão não se atualiza sozinho. O que entrar em `develop` antes do merge dele vai na versão e fica fora do CHANGELOG, a não ser que o workflow rode de novo.
 - O botão _Create a merge commit_ do GitHub usa `--no-ff`, criando um merge commit em `main` que preserva todos os SHAs e tags de `develop` sem divergir em conteúdo (embora `main` fique com esse commit de merge à frente no grafo). Por isso, `main` não pode ter a regra _Require linear history_ ligada.
 - O campo `"release-as"` em `release-please-config.json` não deve permanecer fixo após o merge da versão; caso contrário, execuções seguintes continuam propondo a mesma versão já lançada. Para forçar uma versão pontual, usar o rodapé `Release-As: X.Y.Z` no commit.
