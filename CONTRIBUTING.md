@@ -95,10 +95,10 @@ Não edite à mão o `CHANGELOG.md`, o `.release-please-manifest.json` nem o cam
 
 ## Dependências
 
-- Versão exata, sem `^`: o `.npmrc` tem `save-exact`.
-- O Dependabot abre PRs para `develop` com o prefixo `build(deps)`, uma vez por mês e só com versões publicadas há alguns dias: um com as versões minor e patch do npm e um com as Actions. Cada major do npm vem num PR próprio.
+- Versão exata, sem `^`: o `pnpm-workspace.yaml` tem `saveExact`.
+- O Dependabot abre PRs para `develop` com o prefixo `build(deps)`, uma vez por mês e só com versões publicadas há alguns dias: um com as versões minor e patch do npm e um com as Actions. Cada major do npm vem num PR próprio, menos os do TypeScript e do `@types/node`, que a configuração ignora.
 - O PR do mês entra antes da tarefa seguinte, com o `ci` verde e as notas de versão lidas. Aberto, ele se refaz a cada conflito com `develop`, e os checks rodam de novo.
-- A auditoria do CI só conhece um aviso depois que ele chega à base do GitHub, o que já levou mais de duas semanas no Next. A correção de segurança aparece antes nas notas de versão.
+- A auditoria do CI só acusa aviso alto ou crítico, e só depois que ele chega à base do GitHub, o que já levou mais de duas semanas no Next. A correção de segurança aparece antes nas notas de versão.
 - Pacote novo só com o motivo no corpo do commit (ver [docs/especificacao.md](docs/especificacao.md) §3).
 
 ## Formatação

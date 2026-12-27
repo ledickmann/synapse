@@ -25,5 +25,5 @@ jobs:
           target-branch: develop
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-          # No push, só a tag e a release: abrindo o PR também, ele voltaria a cada merge em develop.
+          # No push, só a tag e a release: abrindo o PR também, ele ficaria aberto o tempo todo.
           skip-github-pull-request: ${{ github.event_name == 'push' }}

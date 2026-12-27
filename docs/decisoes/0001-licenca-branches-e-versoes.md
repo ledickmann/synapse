@@ -40,7 +40,7 @@ Na hora de publicar, o Lucas roda o workflow do `release-please` à mão. Ele ab
 - O PR de versão passa pelo mesmo caminho de qualquer PR: CI, título conferido e squash em `develop`.
 - O commit de versão nasce em `develop` e chega a `main` pelo merge commit. Rodando em `main`, o PR de versão criaria em `main` um commit que `develop` não tem, e cada versão pediria um merge de `main` de volta para `develop`.
 - O que vai para produção é sempre uma versão com tag.
-- O PR de versão existe só enquanto há uma versão para publicar. Aberto o tempo todo, ele se refaz a cada merge em `develop` e roda os checks de novo.
+- O PR de versão existe só enquanto há uma versão para publicar. Aberto o tempo todo, ele se refaz a cada merge que muda as notas da versão e roda os checks de novo.
 
 **Consequências.**
 

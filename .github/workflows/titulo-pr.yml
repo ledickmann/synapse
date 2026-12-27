@@ -11,8 +11,8 @@ on:
 permissions:
   contents: read
 
-# Sem concurrency: o release-please e o Dependabot empurram o commit e editam o título no mesmo segundo, e um check
-# obrigatório que termina cancelado trava o merge.
+# Sem concurrency: o release-please e o Dependabot empurram o commit e editam a descrição do PR quase juntos. Se a
+# execução mais recente termina cancelada, o check obrigatório trava o merge.
 
 jobs:
   titulo:

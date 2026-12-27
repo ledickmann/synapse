@@ -527,22 +527,22 @@ _Teste:_ os acima. _Só o Lucas:_ se dá para entender que foi ele, se está bon
 
 **Causas e correções.**
 
-- **PR de versão sempre aberto.** O release-please o refazia a cada merge em `develop`, com ou sem versão para publicar. Ele passa a nascer quando o Lucas roda o workflow `release-please`, na hora de publicar.
-- **Dois PRs para o mesmo arquivo.** O Dependabot separava produção e desenvolvimento, e a família do Next caía em dois PRs. Toda segunda-feira, e a cada conflito, eles se refaziam e rodavam os checks de novo. Passa a ser um PR por mês, com tudo o que é minor e patch.
-- **Merge travado.** Os dois robôs empurram o commit e editam o título no mesmo segundo. Cada evento disparava o check `titulo` no mesmo commit, e o workflow cancelava uma das execuções. O GitHub [só olha a mais recente](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks): quando ela era a cancelada, o merge travava. Foi assim com o #40, com o #27 e o #28 de 7 a 14/12 e com o #38 por 14 horas. O check deixa de ser cancelado.
+- **PR de versão sempre aberto.** O release-please o refazia, com os checks, a cada merge que mudava as notas da versão, mesmo sem ninguém querer publicar. Ele passa a nascer quando o Lucas roda o workflow `release-please`, na hora de publicar.
+- **Dois PRs para o mesmo arquivo.** O Dependabot separava produção e desenvolvimento, e a família do Next caía em dois PRs. A cada segunda-feira com versão nova, e a cada conflito, eles se refaziam e rodavam os checks de novo. Passa a ser um PR por mês, com tudo o que é minor e patch.
+- **Merge travado.** Os dois robôs empurram o commit e editam a descrição do PR quase juntos. Cada evento disparava o check `titulo` no mesmo commit, e o workflow cancelava uma das execuções. O GitHub [só olha a mais recente](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks): no #40, ela era a cancelada, e o merge travou. O check deixa de ser cancelado.
 
-**Arquivos.** `package.json`, `pnpm-lock.yaml`, `.github/dependabot.yml`, `.github/workflows/titulo-pr.yml` e `release-please.yml`, `CONTRIBUTING.md`, `docs/decisoes/0001-licenca-branches-e-versoes.md` (decisão 3) e `.claude/skills/fechar-fase/SKILL.md`.
+**Arquivos.** `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.github/dependabot.yml`, `.github/workflows/titulo-pr.yml` e `release-please.yml`, `CONTRIBUTING.md`, `docs/especificacao.md` (§3), `docs/decisoes/0001-licenca-branches-e-versoes.md` (decisão 3) e `.claude/skills/fechar-fase/SKILL.md`.
 
-**De onde veio cada escolha.** Nenhuma fonte da Anthropic trata de Dependabot parado ou de PR de versão; a decisão de cada PR é do Claude, com estes princípios:
+**De onde veio cada escolha.** Das fontes da Anthropic lidas, nenhuma diz o que fazer com PR parado do Dependabot. A decisão de cada PR é do Claude, com estes princípios:
 
 - Corrigir o processo que gerou o problema, e não só o resultado ([migrações com o Claude Code](https://claude.com/resources/articles/ai-code-migration)): além das versões, mudaram as regras dos dois robôs e o check do título.
-- A solução mais simples que resolve ([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)): opções que as ferramentas já têm, sem script nem fluxo novo. Um PR só com as atualizações compatíveis é como o [`connect-rust`](https://github.com/anthropics/connect-rust/blob/main/.github/dependabot.yml), da Anthropic, faz.
+- A solução mais simples que resolve ([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)): opções que as ferramentas já têm, sem script nem fluxo novo. Um PR só com as atualizações compatíveis é como o [`connect-rust`](https://github.com/anthropics/connect-rust/blob/main/.github/dependabot.yml), da Anthropic, faz. Abrir a versão à mão, também: no [`claude-agent-sdk-python`](https://github.com/anthropics/claude-agent-sdk-python#release-workflow), alguém dispara o workflow, e ele abre o PR.
 - Fechar PR parado e dar à mudança um jeito de se conferir ([dicas da equipe do Claude Code](https://support.claude.com/en/articles/14554000-claude-code-power-user-tips)).
 - Ler o que o Dependabot propõe antes do merge: o fluxo de exemplo do [Claude Security](https://code.claude.com/docs/en/claude-security) deixa os PRs dele passarem sem varredura.
 
-**Descartado.** Pular o `ci` no PR de versão: um check obrigatório passaria sem rodar. Merge automático: o merge é do Lucas. Manter o Dependabot semanal: a correção chega antes, mas sobra um PR toda semana. O preço do mensal é esperar até um mês por uma correção que a auditoria do CI ainda não conhece.
+**Descartado.** Pular o `ci` no PR de versão: um check obrigatório passaria sem rodar. Merge automático: o merge é do Lucas. Manter o Dependabot semanal: a correção chega antes, mas sobra um PR toda semana. O preço do mensal é esperar cerca de um mês pela correção que a auditoria do CI não acusa: a que ainda não chegou à base do GitHub e toda a que for abaixo de `high`.
 
-**Prova.** _Antes de mudar:_ o aceite falhava em seis pontos: Next dentro dos avisos, nove pacotes atrasados, as mesmas atualizações em dois PRs, check obrigatório que podia terminar cancelado, Dependabot semanal e PR de versão a cada push. _Depois:_ passa, com os testes inteiros em cada troca de pacote e 18 telas idênticas às de antes, em nove larguras. _No #40:_ refazer a execução cancelada levou o PR de bloqueado a liberado, no mesmo commit. _Só depois do merge:_ o push em `develop` não abrir PR de versão, e o Dependabot abrir um PR só no mês.
+**Prova.** _Antes de cada mudança:_ o aceite falhava no ponto que ela resolve: Next dentro dos avisos, nove pacotes atrasados, as mesmas atualizações em dois PRs, check obrigatório que podia terminar cancelado, Dependabot semanal e PR de versão aberto no push. _Depois:_ passa, com os testes inteiros em cada troca de pacote e 18 telas idênticas às de antes, em nove larguras e com movimento reduzido. _No #40:_ refazer a execução cancelada levou o PR de bloqueado a liberado, no mesmo commit. _Só depois do merge:_ o push em `develop` não abrir PR de versão, e o Dependabot abrir um PR só no mês.
 
 ---
 
@@ -559,7 +559,7 @@ _Teste:_ os acima. _Só o Lucas:_ se dá para entender que foi ele, se está bon
 | Preferência global e regra do projeto  | Não comentar, contra JSDoc em todo exportado            | Resolvido em 2.2; diga se preferir outro caminho                                                                                                                             |
 | `docs/planos/`                         | O plano vai para o git                                  | A pasta está no `.git/info/exclude` desta máquina: sem `git add -f`, os arquivos ficam de fora sem aviso                                                                     |
 | `docs/auditoria/`                      | Contém o telefone                                       | Está fora do git. Não adicionar                                                                                                                                              |
-| README e decisão 0002                  | `main` é a produção, em `https://dlk-systems.pages.dev` | Nenhuma versão chegou ao `main`, e o endereço responde 404 em 27/12/2026. Só o preview de `develop` está no ar                                                               |
+| README e decisão 0002                  | `main` é a produção, em `https://dlk-systems.pages.dev` | Nenhuma versão chegou ao `main`, e o endereço responde 404 em 27/12/2026. Só os previews estão no ar                                                                         |
 
 # Parte 4 — O que fica com você, em ordem
 
@@ -628,6 +628,7 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 
 **Frente extra, dependências em dia (2026-12-27)**
 
-- **O Lighthouse foi à 13.9.1, e não à 13.9.0 do #38.** A 13.9.1 já tinha passado do prazo de espera de 3 dias e abriria outro PR na segunda-feira.
+- **O Lighthouse foi à 13.9.1, e não à 13.9.0 do #38.** A 13.9.1 já tinha passado do prazo de espera de 3 dias e abriria outro PR na rodada seguinte.
 - **Os PRs #27, #38 e #40 se fecham à mão, e só depois do merge.** O nome do grupo mudou, e o código do Dependabot não fecha PR de um grupo que saiu da configuração. Fechados antes, a configuração antiga abriria os dois dele de novo.
 - **O PR de versão e o do Dependabot mudaram de ritmo a pedido do Lucas.** Ele pediu que esses PRs não voltem a aparecer. Isso mudou a decisão 3 da 0001.
+- **A versão exata não estava valendo.** O pnpm 12 ignora o `save-exact` do `.npmrc`, e um `pnpm add` comum gravava `^`. A regra passou para o `saveExact` do `pnpm-workspace.yaml`.
