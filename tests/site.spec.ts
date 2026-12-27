@@ -1767,7 +1767,7 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
     }
   })
 
-  test('X7: hover e foco encaixam o plugue no conector e acendem a memória da placa', async ({
+  test('X7: hover e foco encaixam o plugue no conector e leem a assinatura na memória', async ({
     page,
     browser,
     baseURL,
@@ -1780,23 +1780,24 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
       })
     await abrir(page, 'ligado')
     const link = page.locator('.sinapse-direta')
-    const acesas = page.locator('.sinapse-ram-chip i[data-aceso="escrita"]')
+    const endereco = page.locator('.sinapse-ram-endereco')
     await link.scrollIntoViewIfNeeded()
     expect(await distancia(page), 'plugue solto em repouso').toBeGreaterThan(0)
 
     await link.hover()
     await expect.poll(() => distancia(page), 'plugue encaixado com o mouse').toBeLessThan(0)
-    await expect(acesas.first()).toBeAttached()
+    await expect(endereco).toHaveAttribute('data-endereco', '0x4000')
+    await expect(page.locator('.sinapse-ram-legenda')).toHaveAttribute('data-legenda', 'chip 0 guarda 44')
 
     await page.mouse.move(0, 0)
     await expect.poll(() => distancia(page), 'plugue solto ao sair').toBeGreaterThan(0)
-    await expect(acesas).toHaveCount(0)
+    await expect(endereco).toHaveAttribute('data-endereco', '0x4010')
 
     await page.locator('.sinapse-ram-chip[data-chip="7"]').focus()
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     await expect.poll(() => distancia(page), 'plugue encaixado com o teclado').toBeLessThan(0)
-    await expect(acesas.first()).toBeAttached()
+    await expect(endereco).toHaveAttribute('data-endereco', '0x4000')
 
     for (const modo of ['ligada com menos movimento', 'desligada'] as const) {
       const contexto = await browser.newContext({
@@ -1916,44 +1917,47 @@ test.describe('X7 placa interativa de Quem faz, sem telefone à mostra', () => {
     await expect(lcd).toContainText('49,0658° O')
   })
 
-  test('X7: os chips da RAM respondem ao clique, também com movimento reduzido', async ({ browser, baseURL }) => {
-    const contextoRam = await browser.newContext({ ...DESKTOP, baseURL })
-    try {
-      const pageRam = await contextoRam.newPage()
-      await abrir(pageRam, 'ligado')
-      await pageRam.locator('#quem').scrollIntoViewIfNeeded()
-
-      const chip3 = pageRam.locator('.sinapse-ram-chip[data-chip="2"]')
-      const endereco = pageRam.locator('.sinapse-ram-endereco')
-      const legenda = pageRam.locator('.sinapse-ram-legenda')
-      await chip3.click()
-      await expect(chip3).toHaveAttribute('data-selecionado', 'true')
-      await expect(chip3).toHaveAttribute('aria-pressed', 'true')
-      await expect(endereco).toHaveAttribute('data-endereco', /^0x402[0-9A-F]$/)
-      await expect(endereco).toHaveAttribute('data-modo', 'escrita')
-      await expect(legenda).toHaveAttribute('data-ascii', 'chip 3 [LK]')
-
-      await chip3.click()
-      await expect(endereco).toHaveAttribute('data-modo', 'leitura')
-    } finally {
-      await contextoRam.close()
-    }
-
-    const contextoReduzido = await browser.newContext({ ...DESKTOP, baseURL, reducedMotion: 'reduce' })
-    try {
-      const pageRed = await contextoReduzido.newPage()
-      await abrir(pageRed, 'ligado')
-      await pageRed.locator('#quem').scrollIntoViewIfNeeded()
-
-      const chip3 = pageRed.locator('.sinapse-ram-chip[data-chip="2"]')
-      const endereco = pageRed.locator('.sinapse-ram-endereco')
-      await chip3.click()
-      await expect(chip3).toHaveAttribute('aria-pressed', 'true')
-      await expect(endereco).toHaveAttribute('data-endereco', '0x4020')
-      await expect(endereco).toHaveAttribute('data-modo', 'escrita')
-      await expect(pageRed.locator('.sinapse-ram-chip i[data-aceso]')).toHaveCount(0)
-    } finally {
-      await contextoReduzido.close()
+  test('X7: tocar num chip lê a primeira batida, depois a segunda e passa à janela seguinte, com ou sem movimento', async ({
+    browser,
+    baseURL,
+  }) => {
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      const contexto = await browser.newContext({ ...DESKTOP, baseURL, reducedMotion })
+      try {
+        const pagina = await contexto.newPage()
+        await abrir(pagina, 'ligado')
+        const chips = pagina.locator('.sinapse-ram-chip')
+        for (let chip = 0; chip < 8; chip++) {
+          await expect(chips.nth(chip)).toHaveAccessibleName(new RegExp(`^Chip ${chip} da memória RAM`))
+        }
+        const chip5 = chips.nth(5)
+        const endereco = pagina.locator('.sinapse-ram-endereco')
+        const legenda = pagina.locator('.sinapse-ram-legenda')
+        await expect(chip5).toHaveAttribute('aria-pressed', 'false')
+        // A janela nasce no desenho de Site: 0x4010.
+        for (const [hex, byte] of [
+          ['0x4015', '01'],
+          ['0x401D', 'DB'],
+          ['0x4025', '34'],
+          ['0x402D', 'D0'],
+          ['0x4035', '00'],
+          ['0x403D', '83'],
+          ['0x4005', '00'],
+        ]) {
+          await chip5.click()
+          await expect(endereco).toHaveAttribute('data-endereco', hex ?? '')
+          await expect(endereco).toHaveAttribute('data-modo', 'leitura')
+          await expect(legenda).toHaveAttribute('data-legenda', `chip 5 guarda ${byte}`)
+          await expect(chip5).toHaveAttribute('aria-pressed', 'true')
+          await expect(chip5).toHaveAccessibleName(`Chip 5 da memória RAM, endereço ${hex}`)
+        }
+        await pagina.locator('.sinapse-coordenadas').click()
+        await expect(endereco).toHaveAttribute('data-endereco', '0x4038')
+        await expect(legenda).toHaveAttribute('data-legenda', 'os 8 chips de uma vez')
+        await expect(pagina.locator('.sinapse-ram-chip[data-selecionado="true"]')).toHaveCount(8)
+      } finally {
+        await contexto.close()
+      }
     }
   })
 })
@@ -2188,7 +2192,8 @@ const LUGARES_DAS_CAMADAS = [
   '.sinapse-trilhos-jaco-caixa',
   '#trabalhos .sinapse-mascote-dourado',
   '.sinapse-ram-mascote',
-  '.sinapse-ram-holograma',
+  '.sinapse-ram',
+  '.sinapse-ram-visor',
   '.sinapse-mascote-perguntas',
   '.sinapse-aceno',
   '.sinapse-passeio',
@@ -2269,10 +2274,8 @@ async function descobrirTardios(page: Page): Promise<string[]> {
     return iguais
   }
   await expect.poll(pararamDeCrescer, { message: 'scripts tardios da carga', intervals: [1_000] }).toBe(true)
-  const naCarga = contados
-  await expect
-    .poll(() => descerPagina(page).then(() => tardios().length), 'scripts tardios pedidos ao rolar')
-    .toBeGreaterThan(naCarga)
+  expect(contados, 'camadas da arte pedidas depois do play').toBeGreaterThan(10)
+  await descerPagina(page)
   const aoRolar = tardios().length
   await expect
     .poll(() => focarTrabalho(page).then(() => tardios().length), 'script tardio pedido ao focar um trabalho')
@@ -2773,9 +2776,9 @@ test.describe('Fase 5: Trabalhos com 3 projetos WebP, filtros, Fenda de Prisma 3
   })
 })
 
-test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP Raio-X (1440)', () => {
+test.describe('Fase 6: Quem faz PCB, visor da memória, Dendê Leitor e DIP Raio-X (1440)', () => {
   test.use(DESKTOP)
-  test('Quem faz: holograma RAM 120×27, Dendê Leitor aciona chips/modo e DIP alterna Raio-X', async ({
+  test('Quem faz: visor com os bytes da visita, Dendê Leitor lê chip por chip e DIP alterna Raio-X', async ({
     page,
     browser,
     baseURL,
@@ -2806,12 +2809,9 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
     ).not.toMatch(/\bformado\b|NFS-e|nota fiscal|credly|vou até você|R\$|dias úteis|garantia de/i)
     await expect(secao).toContainText('Blumenau, Indaial e Timbó, reunião presencial a combinar.')
 
-    // Holograma RAM 32-bit presente acima dos 8 chips DIMM.
-    const holograma = secao.locator('canvas.sinapse-ram-holograma')
-    await expect(holograma).toBeVisible()
-    await expect(holograma).toHaveAttribute('width', '120')
-    await expect(holograma).toHaveAttribute('height', '27')
-    await expect(holograma).toHaveAttribute('aria-hidden', 'true')
+    const visor = secao.locator('.sinapse-ram-visor canvas')
+    await expect(visor).toBeVisible()
+    await expect(visor).toHaveAttribute('aria-hidden', 'true')
 
     // Dendê Leitor Rosa 32-bit ampliado com canvas data-mascote e mini-balão via attr().
     const leitorBtn = secao.locator('.sinapse-ram-mascote-btn')
@@ -2833,15 +2833,15 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
     const balao = secao.locator('.sinapse-ram-balao')
     await expect(balao).toHaveText('')
     await leitorBtn.click()
-    await expect(secao.locator('.sinapse-ram-chip[data-chip="0"]')).toHaveAttribute('data-selecionado', 'true')
-    await expect(secao.locator('.sinapse-ram-endereco')).toHaveAttribute('data-modo', 'escrita')
+    await expect(secao.locator('.sinapse-ram-chip[data-chip="0"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(secao.locator('.sinapse-ram-endereco')).toHaveAttribute('data-endereco', /0$/)
     await expect(balao).toHaveAttribute('data-visivel', 'true')
-    await expect(balao).toHaveAttribute('data-fala', 'gravando DLK')
+    await expect(balao).toHaveAttribute('data-fala', 'lendo a memória')
 
     await leitorBtn.click()
-    await expect(secao.locator('.sinapse-ram-chip[data-chip="1"]')).toHaveAttribute('data-selecionado', 'true')
+    await expect(secao.locator('.sinapse-ram-chip[data-chip="1"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(secao.locator('.sinapse-ram-endereco')).toHaveAttribute('data-endereco', /1$/)
     await expect(secao.locator('.sinapse-ram-endereco')).toHaveAttribute('data-modo', 'leitura')
-    await expect(balao).toHaveAttribute('data-fala', 'lendo DLK')
 
     // Chave DIP "Bastidores técnicos" (>= 44px) com descrição ligada por aria-describedby alterna data-xray="true".
     const invol = page.locator('.sinapse-invol')
@@ -2868,7 +2868,7 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
     await expect(dipBtn).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('.sinapse-xray-chip')).toHaveCount(0)
 
-    // Movimento reduzido: Dendê Leitor alterna chip/modo sem acender células [data-aceso] (G7/X4/X7).
+    // Com movimento reduzido, o Dendê Leitor responde igual, sem trajeto (X4).
     const contextoReduzido = await browser.newContext({ ...DESKTOP, baseURL, reducedMotion: 'reduce' })
     try {
       const pageRed = await contextoReduzido.newPage()
@@ -2876,9 +2876,8 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
       await pageRed.locator('#quem').scrollIntoViewIfNeeded()
 
       await pageRed.locator('.sinapse-ram-mascote-btn').click()
-      await expect(pageRed.locator('.sinapse-ram-chip[data-chip="0"]')).toHaveAttribute('data-selecionado', 'true')
-      await expect(pageRed.locator('.sinapse-ram-endereco')).toHaveAttribute('data-modo', 'escrita')
-      await expect(pageRed.locator('.sinapse-ram-chip i[data-aceso]')).toHaveCount(0)
+      await expect(pageRed.locator('.sinapse-ram-chip[data-chip="0"]')).toHaveAttribute('aria-pressed', 'true')
+      await expect(pageRed.locator('.sinapse-ram-endereco')).toHaveAttribute('data-endereco', '0x4010')
     } finally {
       await contextoReduzido.close()
     }

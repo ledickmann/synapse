@@ -104,8 +104,8 @@ export const SOBRE_TRAJETORIA_TITULO = 'De onde vem a experiência'
 export const SOBRE_LINKEDIN_ROTULO = 'Ver perfil no LinkedIn'
 export const AVISO_NOVA_ABA = '(abre em nova aba)'
 export const SOBRE_DENDE_ROTULO = 'Acionar Dendê leitor nos chips da RAM'
-export const SOBRE_DENDE_FALA_LEITURA = 'lendo DLK'
-export const SOBRE_DENDE_FALA_ESCRITA = 'gravando DLK'
+export const SOBRE_DENDE_FALA_LEITURA = 'lendo a memória'
+export const SOBRE_DENDE_FALA_ESCRITA = 'gravando na memória'
 /** Placa de Quem faz: o telefone nunca entra aqui, só no `href` do link (X7). */
 export const SOBRE_LINHA_DIRETA = {
   rotulo: 'WhatsApp',
@@ -116,7 +116,7 @@ export const SOBRE_LINHA_DIRETA = {
 export const SOBRE_DIP_RAIO_X = 'Bastidores técnicos'
 export const SOBRE_DIP_DESCRICAO = 'Para quem avalia o código: mostra como cada seção foi construída.'
 export const SOBRE_XRAY_TEXTO =
-  'Quem faz: placa PCB em CSS, RAM DIMM 128b com holograma 32-bit, Dendê leitor com laser e chave DIP'
+  'Quem faz: placa PCB em CSS, RAM com os 64 bytes desta visita (chip, batida e linha), Dendê leitor e chave DIP'
 
 /** Blumenau, SC: as coordenadas mostradas na placa de Quem faz. */
 export const COORDENADAS = { lat: '-26.9189', lon: '-49.0658' } as const

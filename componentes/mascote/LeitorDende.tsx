@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SOBRE_DENDE_FALA_ESCRITA, SOBRE_DENDE_FALA_LEITURA, SOBRE_DENDE_ROTULO } from '@/lib/texto'
 import { useAtivo } from '../ativo'
-import type { ModoRam } from '../Memoria'
+import type { ModoRam } from '../memoria/foco'
 import {
   bayerPassa,
   desenharLinha,
