@@ -4,9 +4,9 @@ import { MUNICIPIO } from './marca'
 export type Servico = 'site' | 'sistema' | 'manutencao'
 
 export const SERVICOS: readonly { id: Servico; nome: string }[] = [
-  { id: 'site', nome: 'Site institucional ou landing page' },
-  { id: 'sistema', nome: 'Sistema ou painel sob medida' },
-  { id: 'manutencao', nome: 'Manutenção e evolução de site que já existe' },
+  { id: 'site', nome: 'Criação de site' },
+  { id: 'sistema', nome: 'Criação de sistema ou painel' },
+  { id: 'manutencao', nome: 'Manutenção de site que já existe' },
 ]
 
 /** Etapa factual exibida na bandeja "Como funciona na prática" de cada serviço. */
@@ -19,19 +19,19 @@ export type EtapaPratica = {
 export const PROCESSO_ATENDIMENTO: readonly [EtapaPratica, EtapaPratica, EtapaPratica, EtapaPratica] = [
   {
     titulo: 'Conversa inicial',
-    texto: 'Você me conta pelo WhatsApp o que o seu negócio precisa e tiramos as primeiras dúvidas, sem compromisso.',
+    texto: 'Você me conta o que o negócio precisa e tira as primeiras dúvidas, sem termos difíceis.',
   },
   {
     titulo: 'Proposta sob medida',
-    texto: 'Avalio o caso e envio uma proposta individual com o escopo e as condições do projeto.',
+    texto: 'Avalio o caso e envio uma proposta individual: o que vai ser feito e em que condições.',
   },
   {
     titulo: 'Construção acompanhada',
-    texto: 'Eu desenvolvo falando direto com você, alinhando cada etapa em português claro.',
+    texto: 'Desenvolvo falando direto com você e explico cada etapa em português claro.',
   },
   {
     titulo: 'Publicação e entrega',
-    texto: 'Coloco no ar, testo no celular e entrego tudo configurado para você usar e compartilhar.',
+    texto: 'Coloco no ar, testo no celular e entrego tudo configurado para você usar e divulgar.',
   },
 ]
 
@@ -40,44 +40,46 @@ export const SERVICOS_PRATICA: Readonly<Record<Servico, readonly [EtapaPratica, 
   site: [
     {
       titulo: 'Conversa e proposta',
-      texto: 'Entendo o seu negócio pelo WhatsApp e monto uma proposta individual para o objetivo da página.',
+      texto:
+        'Você me conta o que oferece e o que quer que o cliente faça na página. Eu envio uma proposta individual para esse objetivo.',
     },
     {
       titulo: 'Construção para o celular',
-      texto: 'Desenho e desenvolvo pensando no celular primeiro, alinhando cada avanço direto com você.',
+      texto: 'Começo pelo celular, onde a maioria dos clientes abre, e alinho cada avanço direto com você.',
     },
     {
       titulo: 'Publicação pronta',
-      texto: 'Coloco no ar, configurado e pronto para levar clientes direto para o seu WhatsApp.',
+      texto: 'Coloco no ar já configurado e testo no celular antes de entregar.',
     },
   ],
   sistema: [
     {
       titulo: 'Mapeamento e proposta',
-      texto: 'Entendo a rotina da equipe para reduzir controles soltos e envio uma proposta sob medida.',
+      texto:
+        'Entendo como a equipe trabalha hoje e o que ela controla em caderno, planilha ou mensagem. A proposta sai daí.',
     },
     {
       titulo: 'Telas claras com acompanhamento',
-      texto: 'Construo telas objetivas para quem usa todo dia, alinhando cada etapa direto com você.',
+      texto: 'Construo telas objetivas para quem usa todo dia e alinho cada etapa com você.',
     },
     {
-      titulo: 'Entrega testável',
-      texto: 'Publico e valido o funcionamento no dia a dia, pronto para acompanhar o crescimento do negócio.',
+      titulo: 'Entrega testada por quem usa',
+      texto: 'Publico e confiro o funcionamento com quem vai usar no dia a dia.',
     },
   ],
   manutencao: [
     {
       titulo: 'Diagnóstico e proposta',
       texto:
-        'Avalio o site atual no celular, a velocidade e os pontos de melhoria para enviar uma proposta individual.',
+        'Avalio o site no celular, a velocidade e o que pode melhorar. Você recebe uma proposta individual com o que precisa mudar.',
     },
     {
       titulo: 'Ajustes diretos',
-      texto: 'Corrijo falhas e crio novas páginas sem refazer o que já funciona bem.',
+      texto: 'Corrijo as falhas e crio as páginas que faltam. O que já funciona bem continua como está.',
     },
     {
       titulo: 'Acompanhamento direto',
-      texto: 'Você conversa e valida cada mudança direto com quem mexe no código, sem intermediário.',
+      texto: 'Você aprova cada mudança direto com quem mexe no código.',
     },
   ],
 }
@@ -109,6 +111,9 @@ export const REUNIAO_PRESENCIAL = true
 /** Perfil público verificado no LinkedIn (fonte única usada em `#quem` e `sameAs` do JSON-LD). */
 export const PERFIL_LINKEDIN = 'https://linkedin.com/in/lucasdickmann'
 
+/** Anos como despachante e assessor imobiliário, antes da tecnologia. */
+export const ANOS_NEGOCIOS_LOCAIS = 8
+
 /** Marco factual da trajetória exibido em `#quem` (dados puros, sem visual — G21). */
 export type MarcoTrajetoria = {
   readonly id: string
@@ -124,30 +129,30 @@ export const TRAJETORIA: readonly MarcoTrajetoria[] = [
     periodo: 'Desde nov/2025',
     titulo: `Cofundador da Belezuura (${MUNICIPIO})`,
     resumo:
-      'Loja virtual de moda e beleza. Conduzi a migração de Wix para Shopify sob medida em 9 meses, sem tirar a loja do ar.',
+      'Loja virtual de moda e beleza. Eu desenvolvo e corrijo a parte da loja que o cliente vê e usa, desde a mudança para a Shopify até hoje.',
   },
   {
     id: 'tecnologia-regiao',
     periodo: 'Dez/2023 a ago/2025',
     titulo: 'Experiência em tecnologia na região',
     resumo:
-      'Lesco Revestimentos em Itajaí (entrei como estagiário e fui promovido a Desenvolvedor de Sistemas Jr em 26 dias, jun a ago/2025), estágio em front-end na Roos Corporation em Blumenau (out/2024 a jan/2025) e portal de saúde mental do Centro Esperança em Imbituba (feito em dupla, dez/2023 a mai/2024).',
+      'Lesco Revestimentos, em Itajaí: entrei como estagiário e em 26 dias fui promovido a Desenvolvedor de Sistemas Jr (jun a ago/2025). Roos Corporation, em Blumenau: estágio em front-end (out/2024 a jan/2025). Centro Esperança, em Imbituba: portal de saúde mental, feito em dupla (dez/2023 a mai/2024).',
   },
   {
     id: 'negocios-locais',
     periodo: '2015 a 2022',
-    titulo: `Cerca de 8 anos com negócios locais em ${MUNICIPIO}`,
+    titulo: `Cerca de ${ANOS_NEGOCIOS_LOCAIS} anos com negócios locais em ${MUNICIPIO}`,
     resumo:
-      'Atuação como despachante e assessor imobiliário autônomo, atendendo loteadoras e imobiliárias de terrenos.',
+      'Fui despachante e assessor imobiliário autônomo. Atendia loteadoras, imobiliárias, advogados e clientes particulares. Eu explicava as regras do registro de imóveis em linguagem simples. Hoje explico tecnologia do mesmo jeito.',
   },
 ]
 
 // PENDENTE (docs/especificacao.md §6): anos de experiência em tecnologia. Enquanto for null, a frase não aparece.
 export const ANOS_EXPERIENCIA: number | null = null
 
-/** Formação acadêmica confirmada pela UNIVALI (sem afirmar "formado" antes da colação). */
+/** Formação confirmada pela UNIVALI. Até a colação, traz a previsão e não diz "formado" (§6 da especificação). */
 export const FORMACAO: string =
-  'Formação Acadêmica: Superior em Tecnologia em Análise e Desenvolvimento de Sistemas pela UNIVALI (Universidade do Vale do Itajaí)'
+  'Formação Acadêmica: Superior em Tecnologia em Análise e Desenvolvimento de Sistemas pela UNIVALI (Universidade do Vale do Itajaí), com conclusão prevista para fev/2027'
 
 /** Linhas condicionais do "Sobre mim", só com os dados confirmados. */
 export function linhasCondicionais(): string[] {
@@ -173,41 +178,53 @@ export const PERGUNTAS: readonly Pergunta[] = [
   {
     pergunta: 'Não entendo de tecnologia. Tem problema?',
     resposta:
-      'Não. Você me conta do seu negócio e eu cuido da parte técnica. A gente conversa em português claro, sem termos difíceis.',
+      'Nenhum. Você conhece o seu negócio, e eu cuido da parte técnica. A conversa é em português claro, sem termos difíceis, do começo ao fim.',
     categoria: 'comecar',
     ponteContato: true,
   },
   {
     pergunta: 'Quanto custa?',
     resposta:
-      'Cada projeto é avaliado na conversa pelo WhatsApp, de acordo com o que o seu negócio precisa — como o tipo de entrega, os recursos e se é um site novo ou melhoria de um que já existe. Sem compromisso: eu entendo o caso e envio uma proposta individual detalhando o escopo e as condições.',
+      'Depende do que o seu negócio precisa: quantas páginas, se tem agenda, loja ou painel, e se é algo novo ou a melhora do que já existe. Você me conta o caso no WhatsApp e recebe uma proposta individual, com o que vai ser feito e em que condições. Pedir não gera compromisso.',
     categoria: 'comecar',
     ponteContato: true,
   },
   {
     pergunta: `Você atende fora de ${MUNICIPIO}?`,
-    resposta: `Sim. Em ${formatarListaCidades([MUNICIPIO, ...CIDADES_REGIAO])}, reunião presencial a combinar. Para outras cidades de Santa Catarina e de ${REGIAO.distancia}, atendo à distância.`,
+    resposta: `Sim. Em ${formatarListaCidades([MUNICIPIO, ...CIDADES_REGIAO])}, dá para combinar uma reunião presencial. Nas outras cidades de Santa Catarina e de ${REGIAO.distancia}, atendo à distância, com o mesmo contato direto.`,
     categoria: 'atendimento',
   },
   {
     pergunta: 'Como funciona depois que eu chamo no WhatsApp?',
-    resposta: `A conversa abre direto comigo, sem intermediário. Atendo de ${HORARIO_ATENDIMENTO}: você conta o que o seu negócio precisa e, se fizer sentido avançar, eu preparo uma proposta individual com o escopo e as condições.`,
+    resposta: `Quem responde sou eu, de ${HORARIO_ATENDIMENTO}. Você conta o que precisa, tiramos as dúvidas e, se fizer sentido avançar, eu preparo uma proposta individual, com o que vai ser feito e em que condições.`,
     categoria: 'atendimento',
     ponteContato: true,
   },
   {
+    pergunta: 'E depois da entrega, com quem eu falo?',
+    resposta:
+      'Comigo, no mesmo WhatsApp. O que está incluído depois da entrega vem escrito na proposta. Se quiser mudar ou acrescentar algo mais tarde, eu avalio e envio uma nova proposta.',
+    categoria: 'atendimento',
+  },
+  {
     pergunta: 'O site funciona bem no celular?',
-    resposta: 'Sim. Eu faço pensando no celular primeiro, porque é onde a maioria dos clientes abre.',
+    resposta: 'Sim. Eu começo pelo celular, porque é onde a maioria dos clientes abre, e testo nele antes de entregar.',
     categoria: 'tecnico',
   },
   {
     pergunta: 'Preciso ter domínio e hospedagem antes?',
-    resposta: 'Não precisa ter antes. Eu oriento o que contratar e deixo tudo configurado.',
+    resposta:
+      'Não. Domínio é o endereço do site, e hospedagem é onde ele fica guardado. Eu oriento o que contratar e deixo tudo configurado.',
+    categoria: 'tecnico',
+  },
+  {
+    pergunta: 'O domínio fica no meu nome?',
+    resposta: 'Sim. O domínio, que é o endereço do site, é registrado no seu nome, e você fica com todos os acessos.',
     categoria: 'tecnico',
   },
   {
     pergunta: 'Posso mudar textos e fotos depois?',
-    resposta: 'Sim. No começo definimos o que você vai precisar alterar sozinho e eu preparo o site para isso.',
+    resposta: 'Sim. No começo, definimos juntos o que você quer trocar sozinho, e eu preparo o site para isso.',
     categoria: 'tecnico',
   },
 ]

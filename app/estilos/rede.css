@@ -532,11 +532,17 @@
 @media (min-width: 900px) {
   .sinapse-servicos-lista {
     grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
+    gap: 0 12px;
     align-items: start;
   }
 
+  /* As duas linhas são da lista: um nome que quebra não tira a barra do seu cartão da linha das outras (X8).
+     O fundo fica no link porque o cartão se estica até o fim de um vizinho aberto. */
   .sinapse-servico-item {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    background: none;
     border-left: 0;
     border-top: 4px solid var(--color-sinapse-linha);
   }
@@ -546,6 +552,11 @@
     grid-template-rows: auto auto 1fr;
     min-height: 196px;
     padding: 24px 22px 22px;
+    background: var(--color-sinapse-fundo-baixo);
+  }
+
+  .sinapse-servico-pratica {
+    align-self: start;
   }
 
   .sinapse-servico-no {
@@ -554,6 +565,7 @@
 
   .sinapse-servico[data-ativo="true"] {
     transform: translateY(-3px);
+    box-shadow: 0 3px 0 var(--color-sinapse-fundo-baixo);
   }
 
   .sinapse-servico-pratica-resumo {

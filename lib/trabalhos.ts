@@ -33,9 +33,8 @@ export const TRABALHOS: readonly Trabalho[] = [
     categoria: 'loja',
     natureza: 'real',
     destaque:
-      'Cofundador da loja em Blumenau: migração de Wix para Shopify sob medida em 9 meses, sem tirar a loja do ar.',
-    detalhe:
-      'Cofundador da loja virtual de moda feminina e beleza em Blumenau. Migração de Wix para Shopify sob medida em 9 meses, sem tirar a loja do ar.',
+      'Sou cofundador desta loja. Ela precisava ser mais rápida e se conectar a mais sistemas. Cuidei da mudança da Wix para a Shopify sem tirar a loja do ar.',
+    detalhe: 'O que você encontra lá: busca, coleções e catálogo por categoria, no computador e no celular.',
     imagem: '/trabalhos/belezuura-colecoes.webp',
     imagemPequena: '/trabalhos/belezuura-colecoes-640.webp',
     link: 'https://belezuura.com.br/',
@@ -44,10 +43,10 @@ export const TRABALHOS: readonly Trabalho[] = [
   {
     id: 'maos-de-tesoura',
     nome: 'Mãos de Tesoura',
-    tipo: 'Site de barbearia, com agenda de horários',
+    tipo: 'Site de barbearia, com serviços, equipe e contato',
     categoria: 'site',
     natureza: 'demonstrativo',
-    detalhe: 'Site pensado para o celular, com apresentação dos serviços, horários e contato direto.',
+    detalhe: 'Mostra os serviços, os horários e o contato direto, pensado para o celular.',
     imagem: '/trabalhos/maos-de-tesoura.webp',
     imagemPequena: '/trabalhos/maos-de-tesoura-640.webp',
     link: 'https://ledickmann.github.io/maos-de-tesoura/',
@@ -59,7 +58,8 @@ export const TRABALHOS: readonly Trabalho[] = [
     tipo: 'Sistema de delivery de hambúrgueres, com cardápio personalizável e painel',
     categoria: 'sistema',
     natureza: 'demonstrativo',
-    detalhe: 'Cardápio personalizável, carrinho, histórico de pedidos e painel de gestão pensados para celular.',
+    detalhe:
+      'Cardápio personalizável, carrinho, histórico de pedidos e painel de gestão, pensados para o celular. Serve de exemplo para quem vende por pedido.',
     imagem: '/trabalhos/smash-burguer.webp',
     imagemPequena: '/trabalhos/smash-burguer-640.webp',
     link: 'https://ledickmann.github.io/smash-burguer/#/',

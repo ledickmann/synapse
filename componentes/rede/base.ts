@@ -1,5 +1,6 @@
+import { REDE_PALAVRAS } from '@/lib/texto'
 import { calcularPistaOperador, type GeometriaRede } from './geometria'
-import { BLOCOS, ENTRADAS, GRADE, OCULTOS, SERVICOS_ORDEM } from './modelo'
+import { BLOCOS, ENTRADAS, GRADE } from './modelo'
 import type { PaletaRede } from './paleta'
 import { CONEXOES_BASE_CELULAR, CONEXOES_BASE_DESKTOP, controleBezierVertical } from './sinapses'
 
@@ -15,7 +16,7 @@ export const CHIP_TELEMETRIA = {
   h: 28,
 } as const
 
-/** Coordenada de um estágio (`sensor`, `camadas`, `saída`) na barra superior de telemetria. */
+/** Coordenadas do LED e da palavra de um estágio na barra superior de telemetria. */
 export type EstagioTopo = {
   readonly id: 'sensor' | 'camadas' | 'saida'
   readonly rotulo: string
@@ -30,15 +31,15 @@ export function posicoesEstagiosTopo(largura: number): readonly EstagioTopo[] {
   const segura = Number.isFinite(largura) ? Math.max(240, largura) : 240
   const cx = Math.round(segura / 2)
   return [
-    { id: 'sensor', rotulo: 'sensor', ledX: cx - 102, textoX: cx - 94 },
-    { id: 'camadas', rotulo: 'camadas', ledX: cx - 28, textoX: cx - 20 },
-    { id: 'saida', rotulo: 'saída', ledX: cx + 56, textoX: cx + 64 },
+    { id: 'sensor', rotulo: REDE_PALAVRAS.estagios.sensor, ledX: cx - 102, textoX: cx - 94 },
+    { id: 'camadas', rotulo: REDE_PALAVRAS.estagios.camadas, ledX: cx - 19, textoX: cx - 11 },
+    { id: 'saida', rotulo: REDE_PALAVRAS.estagios.saida, ledX: cx + 54, textoX: cx + 62 },
   ]
 }
 
 /**
  * Retorna a coordenada vertical central da etiqueta-chip da camada `k` no canal esquerdo.
- * A camada `saída 3` sobe acima da borda superior do módulo `Site` para evitar sobreposição.
+ * A da camada de saída sobe acima da borda superior do módulo `Site` para evitar sobreposição.
  */
 export function yChipCamada(geo: GeometriaRede, k: 0 | 1 | 2 | 3): number {
   const cy = geo.camadasY[k]
@@ -125,7 +126,7 @@ function desenharBarraTopoBase(ctx: CanvasRenderingContext2D, geo: GeometriaRede
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
   ctx.fillStyle = paleta.azul
-  ctx.fillText(`rede ${ENTRADAS}-${OCULTOS}-${OCULTOS}-${SERVICOS_ORDEM.length}`, 24, meioY)
+  ctx.fillText(REDE_PALAVRAS.titulo, 24, meioY)
 
   // Rótulos estáticos dos 3 estágios no centro em larguras de desktop.
   if (largura >= 760) {
@@ -167,12 +168,6 @@ function desenharGradeEBarramentos(
   ctx.lineTo(largura - 8.5, altura - 10)
   ctx.stroke()
 
-  const rotulos: readonly [string, string, string, string] = [
-    `entrada ${ENTRADAS}`,
-    `oculta ${OCULTOS}`,
-    `oculta ${OCULTOS}`,
-    `saída ${SERVICOS_ORDEM.length}`,
-  ]
   const coresFilete: readonly [string, string, string, string] = [
     paleta.azul,
     paleta.acento,
@@ -219,7 +214,7 @@ function desenharGradeEBarramentos(
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
       ctx.fillStyle = paleta.texto
-      ctx.fillText(rotulos[k], cx + 16, yChip - 6)
+      ctx.fillText(REDE_PALAVRAS.camadas[k], cx + 16, yChip - 6)
     }
   }
 }
@@ -352,12 +347,12 @@ function desenharEstagioOpticoBase(
   ctx.textBaseline = 'bottom'
   ctx.textAlign = 'left'
   ctx.fillStyle = paleta.azul
-  ctx.fillText('sensor 12×12', sx, sy - 3)
-  ctx.fillText('pooling 4×4', px, py - 3)
+  ctx.fillText(REDE_PALAVRAS.sensor, sx, sy - 3)
+  ctx.fillText(REDE_PALAVRAS.pooling, px, py - 3)
   ctx.font = `500 ${celular ? 10 : 11}px ${fonte}`
   ctx.textBaseline = 'top'
   ctx.fillStyle = paleta.suave
-  ctx.fillText('toque nos pixels', sx, sy + sh + 4)
+  ctx.fillText(REDE_PALAVRAS.convite, sx, sy + sh + 4)
 }
 
 function desenharSinapsesBase(ctx: CanvasRenderingContext2D, geo: GeometriaRede, paleta: PaletaRede) {

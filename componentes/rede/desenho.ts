@@ -1,5 +1,5 @@
 import type { Servico } from '@/lib/oferta'
-import { ROTULOS_SERVICOS_CURTOS } from '@/lib/texto'
+import { etiquetaTrocados, REDE_PALAVRAS, ROTULOS_SERVICOS_CURTOS } from '@/lib/texto'
 import { CHIP_TELEMETRIA, curvaSensorPoolingX, pinoPoolingX, posicoesEstagiosTopo, yChipCamada } from './base'
 import { blocoDoPixel, type AlvoToqueRede, type GeometriaRede, type Ponto } from './geometria'
 import { BLOCOS, ENTRADAS, GRADE, OCULTOS, SERVICOS_ORDEM, type ResultadoPassada } from './modelo'
@@ -59,7 +59,6 @@ const MINI_ICONES: Readonly<Record<Servico, readonly string[]>> = {
   ],
 }
 
-const NOMES_CAMADA_INSPECAO: readonly [string, string, string] = ['entrada', 'oculta 1', 'oculta 2']
 const ALTURA_PILL_CAMADA = 13
 
 function deslocamentoPillCamada(celular: boolean, k: 1 | 2 | 3): number {
@@ -86,9 +85,10 @@ export type EstadoQuadroRede = {
   readonly alvoHover: AlvoToqueRede | null
 }
 
-function formatarPtBr(valor: number): string {
-  const seguro = Number.isFinite(valor) ? valor : 0
-  return seguro.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** Com teto porque, conforme o desenho, a ativação de um neurônio passa de 1. */
+function porcentagem(valor: number): string {
+  const seguro = Number.isFinite(valor) ? Math.min(1, Math.max(0, valor)) : 0
+  return `${Math.round(seguro * 100)}%`
 }
 
 function desenharHaloDegraus(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, halo: HaloCor) {
@@ -277,7 +277,7 @@ function desenharSensorEPoolingVivos(ctx: CanvasRenderingContext2D, st: EstadoQu
     ctx.fillRect(meioX - 1, yDestino - 1, 3, 3)
   }
 
-  // Pistas escalonadas vivas entre pooling 4×4 e entrada 16 em um lote único.
+  // Pistas escalonadas vivas entre o pooling 4×4 e a camada de entrada em um lote único.
   ctx.strokeStyle = paleta.azul
   ctx.lineWidth = 1
   ctx.beginPath()
@@ -854,17 +854,16 @@ function desenharModulosSaida(ctx: CanvasRenderingContext2D, st: EstadoQuadroRed
         ctx.fillText(rot, tx, reguaY + 4)
       }
 
-      // Rodapé numérico: confiança à esquerda + valor pt-BR à direita.
       const rodapeY = mod.y + mod.h - 14
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
       ctx.font = `500 11px ${fonte}`
       ctx.fillStyle = paleta.poeira
-      ctx.fillText('confiança', mod.x + 12, rodapeY)
+      ctx.fillText(REDE_PALAVRAS.certeza, mod.x + 12, rodapeY)
       ctx.textAlign = 'right'
       ctx.font = `700 14px ${fonte}`
       ctx.fillStyle = ganhou ? corServico : paleta.suave
-      ctx.fillText(formatarPtBr(valor), mod.x + mod.w - 12, rodapeY)
+      ctx.fillText(porcentagem(valor), mod.x + mod.w - 12, rodapeY)
     } else {
       // Versão mobile compacta: ajusta fonte se o módulo ficar estreito para não vazar do badge.
       const headerY = mod.y + 24
@@ -915,7 +914,7 @@ function desenharModulosSaida(ctx: CanvasRenderingContext2D, st: EstadoQuadroRed
       const rodapeY = mod.y + mod.h - 14
       ctx.font = `700 12px ${fonte}`
       ctx.fillStyle = ganhou ? corServico : paleta.suave
-      ctx.fillText(formatarPtBr(valor), p.x, rodapeY)
+      ctx.fillText(porcentagem(valor), p.x, rodapeY)
     }
 
     // Portas físicas inferiores nos 3 módulos quando alinhados aos cartões DOM (>= 900 px).
@@ -993,8 +992,7 @@ function desenharTelemetriaEConector(ctx: CanvasRenderingContext2D, st: EstadoQu
     }
   }
 
-  // Status direito: LED 8×8 emoldurado + texto + tag bordada `ruído N px`.
-  const ledTexto = ligada ? 'ligada' : 'em espera'
+  const ledTexto = ligada ? REDE_PALAVRAS.ligada : REDE_PALAVRAS.espera
   ctx.font = `700 ${celular ? 10 : 11}px ${fonte}`
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'right'
@@ -1014,15 +1012,9 @@ function desenharTelemetriaEConector(ctx: CanvasRenderingContext2D, st: EstadoQu
 
   if (resultado.trocados.length > 0) {
     ctx.font = `700 ${celular ? 10 : 11}px ${fonte}`
-    let tagTexto = `ruído ${resultado.trocados.length} px`
-    let tagW = Math.ceil(ctx.measureText(tagTexto).width) + 12
-    let tagX = caixaLedX - tagW - 8
-    // Em celulares muito estreitos (ex.: 320 px), compacta para não colidir com o rótulo `rede 16-28-28-3`.
-    if (celular && tagX < 114) {
-      tagTexto = `ruído ${resultado.trocados.length}`
-      tagW = Math.ceil(ctx.measureText(tagTexto).width) + 10
-      tagX = caixaLedX - tagW - 6
-    }
+    const tagTexto = etiquetaTrocados(resultado.trocados.length)
+    const tagW = Math.ceil(ctx.measureText(tagTexto).width) + 12
+    const tagX = caixaLedX - tagW - 8
     const tagH = 16
     const tagY = meioY - Math.round(tagH / 2)
     ctx.fillStyle = paleta.baixo
@@ -1048,16 +1040,26 @@ function desenharTelemetriaEConector(ctx: CanvasRenderingContext2D, st: EstadoQu
     { rotulo: string; conta: string; cor: string; aceso: boolean },
   ] = [
     {
-      rotulo: `entrada ${ENTRADAS}`,
+      rotulo: REDE_PALAVRAS.camadas[0],
       conta: `${ativosEntrada}/${ENTRADAS}`,
       cor: paleta.azul,
       aceso: ativosEntrada > 0,
     },
-    { rotulo: `oculta ${OCULTOS}`, conta: `${ativosOculta1}/${OCULTOS}`, cor: paleta.acento, aceso: ativosOculta1 > 0 },
-    { rotulo: `oculta ${OCULTOS}`, conta: `${ativosOculta2}/${OCULTOS}`, cor: paleta.acento, aceso: ativosOculta2 > 0 },
     {
-      rotulo: `saída ${SERVICOS_ORDEM.length}`,
-      conta: `máx ${formatarPtBr(maxSaida)}`,
+      rotulo: REDE_PALAVRAS.camadas[1],
+      conta: `${ativosOculta1}/${OCULTOS}`,
+      cor: paleta.acento,
+      aceso: ativosOculta1 > 0,
+    },
+    {
+      rotulo: REDE_PALAVRAS.camadas[2],
+      conta: `${ativosOculta2}/${OCULTOS}`,
+      cor: paleta.acento,
+      aceso: ativosOculta2 > 0,
+    },
+    {
+      rotulo: REDE_PALAVRAS.camadas[3],
+      conta: `${REDE_PALAVRAS.maximo} ${porcentagem(maxSaida)}`,
       cor: paleta.dourado,
       aceso: chegou,
     },
@@ -1120,15 +1122,13 @@ function desenharTooltipInspecao(ctx: CanvasRenderingContext2D, st: EstadoQuadro
   const origem = geo.posicoes[neuronioFoco.k][neuronioFoco.i]
   if (origem === undefined) return
 
-  const nomeCamada = NOMES_CAMADA_INSPECAO[neuronioFoco.k]
-  // Sem zero à esquerda na numeração (#1, #2, #14) para cumprir G22.
-  const titulo = `${nomeCamada} #${neuronioFoco.i + 1}`
-  const ativTexto = `ativação ${formatarPtBr(info.ativacao)}`
+  const titulo = `${REDE_PALAVRAS.camadas[neuronioFoco.k]}, ${REDE_PALAVRAS.neuronio} ${neuronioFoco.i + 1}`
+  const ativTexto = `${REDE_PALAVRAS.sinal} ${porcentagem(info.ativacao)}`
   const totalPos = info.saidasPos.length + info.entradasPos.length
   const totalNeg = info.inibitoriasSaida.length + info.inibitoriasEntrada.length
   const textoPos = `+${totalPos}`
   const textoNeg = `-${totalNeg}`
-  const textoPesos = 'pesos'
+  const textoLigacoes = REDE_PALAVRAS.ligacoes
 
   ctx.font = `700 11px ${fonte}`
   const wTitulo = Math.ceil(ctx.measureText(titulo).width)
@@ -1136,12 +1136,12 @@ function desenharTooltipInspecao(ctx: CanvasRenderingContext2D, st: EstadoQuadro
   const wNeg = Math.ceil(ctx.measureText(textoNeg).width)
   ctx.font = `500 11px ${fonte}`
   const wAtiv = Math.ceil(ctx.measureText(ativTexto).width)
-  const wPesos = Math.ceil(ctx.measureText(textoPesos).width)
+  const wLigacoes = Math.ceil(ctx.measureText(textoLigacoes).width)
 
   // Mantém a etiqueta fora do canal esquerdo de telemetria no desktop (evita cobrir chips em 820..1440 px).
   const minX = geo.canalRotulos > 0 ? CHIP_TELEMETRIA.x + CHIP_TELEMETRIA.w + 8 : 12
   const larguraLinha1 = wTitulo + 18 + 6 + wPos + 10 + 6 + wNeg
-  const larguraLinha2 = wAtiv + 14 + wPesos
+  const larguraLinha2 = wAtiv + 14 + wLigacoes
   const boxW = Math.min(geo.largura - minX - 12, Math.max(176, Math.max(larguraLinha1, larguraLinha2) + 22))
   const boxH = 44
   const raio = geo.raiosNo[neuronioFoco.k]
@@ -1178,7 +1178,6 @@ function desenharTooltipInspecao(ctx: CanvasRenderingContext2D, st: EstadoQuadro
   ctx.fillStyle = paleta.estrela
   ctx.fillText(titulo, boxX + 10, boxY + 14)
 
-  // Contadores de pesos positivos (azul) e inibitórios (rosa) alinhados à direita da linha 1.
   const dirX = boxX + boxW - 10
   ctx.textAlign = 'right'
   ctx.fillStyle = paleta.rosa
@@ -1195,7 +1194,7 @@ function desenharTooltipInspecao(ctx: CanvasRenderingContext2D, st: EstadoQuadro
   ctx.fillText(ativTexto, boxX + 10, boxY + 31)
   ctx.textAlign = 'right'
   ctx.fillStyle = paleta.poeira
-  ctx.fillText(textoPesos, dirX, boxY + 31)
+  ctx.fillText(textoLigacoes, dirX, boxY + 31)
   ctx.textAlign = 'left'
 }
 
