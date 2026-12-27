@@ -108,6 +108,7 @@ import {
 } from '../lib/contato.ts'
 import { HORARIO_ATENDIMENTO, PERGUNTAS, PROCESSO_ATENDIMENTO } from '../lib/oferta.ts'
 import { ligar } from './comum.ts'
+import { PALETA_TESTE } from './paleta.ts'
 
 /** Desligar tira a arte da página: nenhum canvas fica, nem parado (X12). */
 async function ligarEDesligar(page: Page): Promise<void> {
@@ -116,56 +117,6 @@ async function ligarEDesligar(page: Page): Promise<void> {
   await expect(page.locator('[data-modo="calmo"]')).toBeAttached()
   await expect(page.locator('canvas')).toHaveCount(0)
 }
-
-const PALETA_TESTE: PaletaPixel = (() => {
-  const rgb = {
-    fundoBaixo: hexParaRgb('#04101d'),
-    fundo: hexParaRgb('#071a30'),
-    fundoAlto: hexParaRgb('#0f3a5c'),
-    ceu: hexParaRgb('#1f7fb0'),
-    azul: hexParaRgb('#5ad2f0'),
-    linha: hexParaRgb('#1d5a85'),
-    poeira: hexParaRgb('#8aa0b8'),
-    acento: hexParaRgb('#ff8a2a'),
-    brasa: hexParaRgb('#d9471a'),
-    pessego: hexParaRgb('#ffb37a'),
-    dourado: hexParaRgb('#ffd166'),
-    rosa: hexParaRgb('#ff6b9d'),
-    estrela: hexParaRgb('#fff6e0'),
-    ferrugem: hexParaRgb('#7a2e18'),
-    marrom: hexParaRgb('#2e1912'),
-    texto: hexParaRgb('#fff1d6'),
-    textoSuave: hexParaRgb('#d9b88a'),
-    logoLetra: hexParaRgb('#fbfbfb'),
-    logoAcento: hexParaRgb('#bcef40'),
-    whatsapp: hexParaRgb('#25d366'),
-    whatsappEscuro: hexParaRgb('#128c7e'),
-  }
-  const hex = {
-    fundoBaixo: '#04101d',
-    fundo: '#071a30',
-    fundoAlto: '#0f3a5c',
-    ceu: '#1f7fb0',
-    azul: '#5ad2f0',
-    linha: '#1d5a85',
-    poeira: '#8aa0b8',
-    acento: '#ff8a2a',
-    brasa: '#d9471a',
-    pessego: '#ffb37a',
-    dourado: '#ffd166',
-    rosa: '#ff6b9d',
-    estrela: '#fff6e0',
-    ferrugem: '#7a2e18',
-    marrom: '#2e1912',
-    texto: '#fff1d6',
-    textoSuave: '#d9b88a',
-    logoLetra: '#fbfbfb',
-    logoAcento: '#bcef40',
-    whatsapp: '#25d366',
-    whatsappEscuro: '#128c7e',
-  }
-  return { ...rgb, rgb, hex }
-})()
 
 function contarPixelsVisiveis(dados: Uint8ClampedArray): number {
   let total = 0
