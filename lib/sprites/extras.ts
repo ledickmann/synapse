@@ -26,7 +26,7 @@ import {
 import type { SpritePixel } from './tipos'
 import { SPRITE_WA_ANTENA } from './whatsapp'
 
-/** Etapa 1 do Processo (12x12 em 24x24, Server Component): conversa inicial sem compromisso. */
+/** Etapa 1 do Processo (12x12 em 24x24, Server Component): conversa inicial. */
 export const SPRITE_ETAPA_CONVERSA: SpritePixel = {
   id: 'etapa-conversa',
   largura: 12,
@@ -50,7 +50,7 @@ export const SPRITE_ETAPA_CONVERSA: SpritePixel = {
   ],
 }
 
-/** Etapa 2 do Processo (12x12 em 24x24, Server Component): proposta clara com escopo e prazo. */
+/** Etapa 2 do Processo (12x12 em 24x24, Server Component): proposta. */
 export const SPRITE_ETAPA_PROPOSTA: SpritePixel = {
   id: 'etapa-proposta',
   largura: 12,

@@ -222,7 +222,7 @@ export const SPRITE_SERVICO_SITE: SpritePixel = {
   ],
 }
 
-/** Serviço 2 (12x12 -> 24x24): painel sob medida com barras de dados ascendentes e LED. */
+/** Serviço 2 (12x12 -> 24x24): painel com barras de dados ascendentes e LED. */
 export const SPRITE_SERVICO_SISTEMA: SpritePixel = {
   id: 'servico-sistema',
   largura: 12,
@@ -246,7 +246,7 @@ export const SPRITE_SERVICO_SISTEMA: SpritePixel = {
   ],
 }
 
-/** Serviço 3 (12x12 -> 24x24): chave de manutenção com faísca de evolução. */
+/** Serviço 3 (12x12 -> 24x24): chave de manutenção com faísca. */
 export const SPRITE_SERVICO_MANUTENCAO: SpritePixel = {
   id: 'servico-manutencao',
   largura: 12,

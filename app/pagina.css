@@ -938,7 +938,7 @@ main#conteudo-principal:focus {
   border-left: 4px solid var(--color-sinapse-acento);
 }
 
-/* Destaque tipográfico no celular mantém o h1 como maior bloco visível da primeira tela (G23/X1). */
+/* Fora das telas mais estreitas, este tamanho mantém o h1 como elemento de LCP no celular (G23). */
 .sinapse-hero-texto h1 {
   font-size: clamp(32px, 7.6vw, 44px);
   font-weight: 700;

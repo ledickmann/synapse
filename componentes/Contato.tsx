@@ -165,11 +165,8 @@ export function Rodape({
 }
 
 /**
- * Seção de Contato (`#contato`): título contínuo acompanhado do Dendê Acenando 32-bit,
- * Montador em 2 toques iniciando em `site` + `qualquer` (garantindo `linkWhatsApp()` idêntico
- * no carregamento inicial para G4 e texto idêntico no SSR para X3), sincronizado com os cartões
- * de Serviços via `assunto`/`aoMudarAssunto`, prévia ao vivo em `aria-live`, botão Farol WhatsApp
- * seguido da expectativa de atendimento direto com horário confirmado e selo condicional dos Bastidores técnicos.
+ * Seção de Contato (`#contato`). O Montador nasce na mensagem padrão, para o link e o texto da carga serem os
+ * do servidor (G4, X3); `assunto` e `aoMudarAssunto` o ligam aos cartões de Serviços.
  */
 export function Contato({
   movimento,

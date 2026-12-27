@@ -1,10 +1,10 @@
 // Todas as strings do site. Os fatos vêm dos outros arquivos de lib/.
 import { CIDADE, MUNICIPIO, NOME_COMPLETO } from './marca'
 import {
+  ANOS_NEGOCIOS_LOCAIS,
   ATENDIMENTO,
   CIDADES_REGIAO,
   DIAS_ATENDIMENTO,
-  HORARIO_ATENDIMENTO,
   HORAS_ATENDIMENTO,
   REGIAO,
   formatarListaCidades,
@@ -20,31 +20,41 @@ export type AtalhoPapel = {
   readonly servico?: Servico
 }
 
+function semQuebra(trecho: string): string {
+  return trecho.replaceAll(' ', '\u00a0')
+}
+
 /** O nome gigante do hero, uma palavra por linha. */
 export const NOME_GIGANTE: readonly string[] = NOME_COMPLETO.split(' ')
 
 /** Papéis do marquee com âncora de destino e serviço opcional para pré-seleção na rede. */
 export const PAPEIS_ATALHOS: readonly AtalhoPapel[] = [
-  { rotulo: 'Front-end', href: '#quem' },
   { rotulo: 'Sites', href: '#servicos', servico: 'site' },
   { rotulo: 'Sistemas', href: '#servicos', servico: 'sistema' },
   { rotulo: 'Manutenção', href: '#servicos', servico: 'manutencao' },
+  { rotulo: 'Atendimento direto', href: '#quem' },
   { rotulo: MUNICIPIO, href: '#quem' },
 ]
 
 export const PAPEIS: readonly string[] = PAPEIS_ATALHOS.map((p) => p.rotulo)
 
 /** Falas curtas do mini-balão decorativo do Dendê pousado no Hero (renderizadas via `content: attr(data-fala)`). */
-export const HERO_DENDE_FALAS: readonly string[] = ['oi', 'clique em LUCAS', 'chama no WhatsApp', 'sinapse ativa']
+export const HERO_DENDE_FALAS: readonly string[] = [
+  'oi, eu sou o Dendê',
+  'toque no nome',
+  'chama no WhatsApp',
+  'vamos conversar?',
+]
 
-export const HERO_DENDE_ROTULO = 'Dendê pousado no nome: toque para reagir'
-export const HERO_PALAVRA_ACAO = 'ativar efeito visual de decodificação'
+export const HERO_DENDE_ROTULO = 'Dendê, o mascote do site: toque para ele reagir'
+export const HERO_PALAVRA_ACAO = 'ver o efeito das letras'
 export const HERO_PAUSAR = 'Pausar animações'
 export const HERO_PAUSA_APARELHO = 'Seu aparelho pede menos movimento'
 export const HERO_XRAY_TEXTO = 'Hero: decodificação binária sob demanda, brasas PixelFX e Dendê 32-bit'
 
 export const H1 = `Faço o site do seu negócio em ${MUNICIPIO}.`
-export const APOIO = `Sites, sistemas e manutenção direto com quem constrói. Experiência com negócios locais: presencial a combinar em ${formatarListaCidades([MUNICIPIO, ...CIDADES_REGIAO])}, ou à distância.`
+export const APOIO =
+  'Também faço sistemas e cuido de sites que já existem. Você fala direto comigo, da primeira conversa até o site no ar.'
 export const BOTAO_WHATSAPP = 'Chamar no WhatsApp'
 
 export const NAV: readonly { href: string; rotulo: string }[] = [
@@ -57,11 +67,11 @@ export const NAV: readonly { href: string; rotulo: string }[] = [
 
 /** Subtítulos curtos exibidos na gaveta de navegação do celular. */
 export const NAV_DESCRICOES: Readonly<Record<string, string>> = {
-  '#servicos': 'Rede neural interativa e frentes de trabalho',
-  '#trabalhos': 'Projetos publicados para abrir agora',
-  '#quem': 'Quem constrói e placa de contato em Blumenau',
-  '#perguntas': 'Dúvidas comuns antes de começar',
-  '#contato': 'Conversa direta pelo WhatsApp',
+  '#servicos': 'O que eu faço e como cada projeto funciona',
+  '#trabalhos': 'Uma loja real e projetos para abrir',
+  '#quem': 'Quem atende você e constrói o projeto',
+  '#perguntas': 'Orçamento, atendimento e o que você precisa ter',
+  '#contato': 'Monte a mensagem e chame no WhatsApp',
 }
 
 export const CABECALHO_MENU_ABRIR = 'Abrir menu de seções'
@@ -73,24 +83,24 @@ export const CABECALHO_WHATSAPP_ROTULO = 'Chamar no WhatsApp'
 
 /** Dicas contextuais curtas exibidas pelo Dendê da barra conforme a seção ativa. */
 export const DICAS_DENDE_SECAO: Readonly<Record<string, string>> = {
-  topo: 'explore as sinapses',
-  servicos: 'arraste no sensor 12×12',
-  trabalhos: 'espie os 3 projetos',
-  quem: 'toque nos 8 chips da RAM',
-  perguntas: 'filtre e abra suas dúvidas',
-  contato: 'monte sua mensagem no WhatsApp',
+  topo: 'toque no nome para brincar',
+  servicos: 'desenhe e veja a rede reagir',
+  trabalhos: 'abra os 3 projetos',
+  quem: 'conheça quem atende você',
+  perguntas: 'veja como funciona o orçamento',
+  contato: 'monte sua mensagem em 2 toques',
 }
 
 export const BOOT_TEXTO = 'iniciando sinapses'
 
 export const SOBRE_TITULO = 'Quem faz'
-export const SOBRE_LIDE = `${NOME_COMPLETO}, desenvolvedor front-end em ${CIDADE}.`
-export const SOBRE_ATENDIMENTO = `${ATENDIMENTO}.`
+export const SOBRE_LIDE = `Sou ${NOME_COMPLETO}, desenvolvedor em ${semQuebra(CIDADE)}. ${semQuebra('Eu atendo')}, desenho e construo o seu projeto.`
+export const SOBRE_DESTAQUE = `Antes da tecnologia, trabalhei cerca de ${ANOS_NEGOCIOS_LOCAIS} anos por conta própria, atendendo negócios de ${MUNICIPIO}. Por isso, primeiro entendo o seu negócio, e só depois construo.`
 export const SOBRE_ROTAS = {
   perto: `Em ${formatarListaCidades([MUNICIPIO, ...CIDADES_REGIAO])}, reunião presencial a combinar.`,
   longe: `Para Santa Catarina e ${REGIAO.distancia}, atendo à distância.`,
 } as const
-export const SOBRE_TRAJETORIA_TITULO = 'Trajetória na prática'
+export const SOBRE_TRAJETORIA_TITULO = 'De onde vem a experiência'
 export const SOBRE_LINKEDIN_ROTULO = 'Ver perfil no LinkedIn'
 export const AVISO_NOVA_ABA = '(abre em nova aba)'
 export const SOBRE_DENDE_ROTULO = 'Acionar Dendê leitor nos chips da RAM'
@@ -104,8 +114,7 @@ export const SOBRE_LINHA_DIRETA = {
   horas: HORAS_ATENDIMENTO,
 } as const
 export const SOBRE_DIP_RAIO_X = 'Bastidores técnicos'
-export const SOBRE_DIP_DESCRICAO =
-  'Mostra detalhes técnicos de como cada seção foi construída (para quem avalia o código).'
+export const SOBRE_DIP_DESCRICAO = 'Para quem avalia o código: mostra como cada seção foi construída.'
 export const SOBRE_XRAY_TEXTO =
   'Quem faz: placa PCB em CSS, RAM DIMM 128b com holograma 32-bit, Dendê leitor com laser e chave DIP'
 
@@ -138,11 +147,10 @@ export function coordenadaFormatada(coordenadas: { readonly lat: string; readonl
 
 export const SERVICOS_TITULO = 'Serviços'
 export const SERVICOS_APOIO =
-  'Escolha o que o seu negócio precisa hoje. Cada projeto é feito direto comigo, do planejamento até ir ao ar.'
+  'Um site novo, um sistema para a rotina ou a melhora do que você já tem. Escolha o que parece com o seu caso e veja como funciona.'
 export const SERVICOS_PRATICA_TITULO = 'Como funciona na prática'
 export const SERVICOS_PROCESSO_TITULO = 'Como funciona do primeiro contato até ir ao ar'
-export const SERVICOS_PROCESSO_SUBTITULO =
-  'Cada etapa acontece direto comigo pelo WhatsApp, sem intermediário e sem compromisso no orçamento.'
+export const SERVICOS_PROCESSO_SUBTITULO = 'Quatro etapas, todas direto comigo pelo WhatsApp.'
 export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa: a rede neural reconhece cada serviço pelo desenho.'
 export const REDE_BOTAO_RUIDO = 'Bagunçar'
 export const REDE_BOTAO_RESTAURAR = 'Restaurar'
@@ -157,15 +165,6 @@ export const ROTULOS_SERVICOS_CURTOS: Readonly<Record<Servico, string>> = {
   manutencao: 'Manutenção',
 }
 
-export const SERVICOS_LINHAS: Readonly<Record<Servico, string>> = {
-  site: 'Carrega rápido, funciona no celular e diz o que você faz e como falar com você.',
-  sistema: 'Um painel ou sistema feito para o jeito que o seu negócio trabalha.',
-  manutencao: 'Se o site já existe, eu cuido dele: correções, melhorias e novas páginas.',
-}
-
-export const FRASE_GIGANTE = `${ATENDIMENTO}.`
-
-export const TRABALHOS_TITULO = 'Trabalhos'
 /** Frase embaixo da rede, também para leitor de tela: quantos pixels mudaram e se a rede manteve a resposta. */
 export function fraseEstadoRede(
   leitura: {
@@ -210,11 +209,21 @@ export function etiquetaTrocados(quantidade: number): string {
   return `${quantidade} ${quantidade === 1 ? 'trocado' : 'trocados'}`
 }
 
-export const TRABALHOS_APOIO = 'Sites e sistemas que já estão no ar. Toque para abrir numa aba nova.'
+export const SERVICOS_LINHAS: Readonly<Record<Servico, string>> = {
+  site: 'Um site que abre rápido no celular. A gente decide junto o que ele mostra: serviços, horário, mapa, botão do WhatsApp.',
+  sistema: 'Um painel para controlar pedidos, agenda ou cadastros num lugar só, em vez de caderno e planilha.',
+  manutencao:
+    'Seu site já existe e precisa melhorar? Corrijo falhas e crio páginas novas, sem refazer o que funciona bem.',
+}
+
+export const FRASE_GIGANTE = `${ATENDIMENTO}.`
+
+export const TRABALHOS_TITULO = 'Trabalhos'
+export const TRABALHOS_APOIO = `Uma loja real de ${MUNICIPIO} e dois projetos demonstrativos, todos no ar. Toque para abrir.`
 export const TRABALHOS_FILTRO_ROTULO = 'Filtrar trabalhos por categoria'
 export const TRABALHOS_LINK_CODIGO = 'Ver código'
 export const TRABALHOS_BOTAO_DETALHES = 'Detalhes'
-export const TRABALHOS_CTA_TEXTO = 'Quer um site ou sistema parecido para o seu negócio?'
+export const TRABALHOS_CTA_TEXTO = 'Viu algo que serviria para o seu negócio? Me conta, e eu avalio o caso.'
 export const TRABALHOS_XRAY_TEXTO =
   'Trabalhos: grade 4:3 responsiva, filtros progressivos, Fenda de Prisma 32-bit, Belezuura em Shopify Headless com CI/CD GitHub Actions e Docker em VPS, e Smash Burger em Vue 3'
 
@@ -246,7 +255,7 @@ export const TRABALHOS_FILTROS: readonly { readonly id: 'todos' | CategoriaTraba
   { id: 'loja', rotulo: 'Loja' },
 ]
 
-export const PERGUNTAS_TITULO = 'Perguntas que sempre aparecem'
+export const PERGUNTAS_TITULO = 'Dúvidas antes de chamar'
 export const PERGUNTAS_FILTRO_ROTULO = 'Filtrar perguntas por assunto'
 export const PERGUNTAS_PONTE_CONTATO = 'Montar mensagem no WhatsApp'
 export const PERGUNTAS_XRAY_TEXTO =
@@ -261,11 +270,11 @@ export const PERGUNTAS_FILTROS: readonly { readonly id: 'todas' | CategoriaPergu
 ]
 
 export const CONTATO_TITULO = 'Contato'
-export const CONTATO_TEXTO = 'Me conta o que o seu negócio precisa, sem compromisso. Eu respondo direto pelo WhatsApp.'
-export const CONTATO_MONTADOR_ASSUNTO = 'Sobre o que vamos conversar (opcional):'
-export const CONTATO_MONTADOR_FORMATO = 'Formato da conversa:'
-export const CONTATO_MONTADOR_PREVIA_ROTULO = 'Mensagem pronta para o WhatsApp:'
-export const CONTATO_CARGA_DICA = `Atendimento direto com Lucas pelo WhatsApp, de ${HORARIO_ATENDIMENTO}.`
+export const CONTATO_TEXTO = `Me conta o que o seu negócio precisa. ${semQuebra('Eu mesmo')} respondo e, se fizer sentido, preparo a proposta.`
+export const CONTATO_MONTADOR_ASSUNTO = 'Escolha o assunto (opcional):'
+export const CONTATO_MONTADOR_FORMATO = 'Como prefere conversar:'
+export const CONTATO_MONTADOR_PREVIA_ROTULO = 'Sua mensagem sai pronta:'
+export const CONTATO_CARGA_DICA = `Respondo de ${DIAS_ATENDIMENTO}, ${HORAS_ATENDIMENTO.split(' e ').map(semQuebra).join(' e ')}.`
 export const CONTATO_DENDE_ROTULO = 'Dendê acenando no contato: toque para reagir'
 export const CONTATO_DENDE_FALAS: readonly string[] = ['chama aí', 'mensagem pronta', 'vamos conversar']
 export const CONTATO_XRAY_TEXTO =
@@ -276,7 +285,7 @@ export const RODAPE_REVER_ABERTURA = 'Rever abertura'
 export const NAO_ENCONTRADA_CODIGO = 'Erro 404'
 export const NAO_ENCONTRADA_TITULO = 'Página não encontrada'
 export const NAO_ENCONTRADA_TEXTO =
-  'O endereço que você tentou abrir não existe ou foi movido. Volte para a página inicial ou fale direto comigo pelo WhatsApp.'
+  'Este endereço não existe ou mudou de lugar. Volte para o início e veja os serviços, ou me chame no WhatsApp.'
 export const NAO_ENCONTRADA_VOLTAR = 'Voltar para o início'
 
 export const ERRO_TITULO = 'Esta página não abriu direito'

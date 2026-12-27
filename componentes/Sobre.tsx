@@ -8,7 +8,7 @@ import { PERFIL_LINKEDIN, TRAJETORIA, linhasCondicionais } from '@/lib/oferta'
 import {
   AVISO_NOVA_ABA,
   COORDENADAS,
-  SOBRE_ATENDIMENTO,
+  SOBRE_DESTAQUE,
   SOBRE_DIP_DESCRICAO,
   SOBRE_DIP_RAIO_X,
   SOBRE_LIDE,
@@ -166,12 +166,12 @@ export function Sobre({
 
           <p className="sinapse-sobre-lide">{SOBRE_LIDE}</p>
 
-          <p className="sinapse-sobre-atendimento">
+          <p className="sinapse-sobre-destaque">
             <span className="sinapse-sobre-marcador" aria-hidden="true">
               <i />
               <i />
             </span>
-            {SOBRE_ATENDIMENTO}
+            {SOBRE_DESTAQUE}
           </p>
 
           <div className="sinapse-sobre-trajetoria-bloco">

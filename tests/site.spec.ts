@@ -602,6 +602,37 @@ test('G19: html[lang="pt-BR"]', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
 })
 
+/** Candidatos a LCP, na ordem do navegador. Vale o último: ele só anuncia outro quando é maior que o anterior. */
+async function candidatosLcp(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolver) => {
+        new PerformanceObserver((lista) => {
+          const candidatos = lista.getEntries().filter((entrada) => entrada instanceof LargestContentfulPaint)
+          resolver(candidatos.map(({ element, size }) => `${element?.tagName} ${element?.className} (${size} px²)`))
+        }).observe({ type: 'largest-contentful-paint', buffered: true })
+      }),
+  )
+}
+
+for (const opcoes of [
+  CELULAR_375,
+  CELULAR,
+  { ...CELULAR, viewport: { width: 412, height: 844 } },
+  CELULAR_455,
+] as const) {
+  const { width: largura, height: altura } = opcoes.viewport
+  test.describe(`G23 elemento de LCP no celular (${largura}×${altura})`, () => {
+    test.use(opcoes)
+    test(`G23 ${largura} px: o último elemento de LCP é o h1`, async ({ page }) => {
+      await page.goto('/')
+      await esperarEntrada(page)
+      const candidatos = await candidatosLcp(page)
+      expect(candidatos.at(-1), `candidatos a LCP: ${candidatos.join(', ')}`).toMatch(/^H1 /)
+    })
+  })
+}
+
 test.describe('G27 cabeçalhos e 404 da exportação', () => {
   test('G27: cabeçalhos de segurança/CSP em /, cache em /_next/static e /trabalhos/*, e 404 em português', async ({
     page,
@@ -2101,37 +2132,6 @@ test('X8: pelo menos 16 px livres abaixo da cedilha de SERVIÇOS, de 320 a 1440'
   expect(apertadas, 'larguras com a cedilha perto demais do apoio').toEqual([])
 })
 
-// Camadas com reserva no próprio lugar. As quatro que faltam não reservam espaço: fundo, efeitos, Fenda e Dendê do menu.
-const LUGARES_DAS_CAMADAS = [
-  '.sinapse-pouso',
-  '.sinapse-rede',
-  '.sinapse-operador',
-  '.sinapse-trilhos-jaco-caixa',
-  '#trabalhos .sinapse-mascote-dourado',
-  '.sinapse-ram-mascote',
-  '.sinapse-ram-holograma',
-  '.sinapse-mascote-perguntas',
-  '.sinapse-aceno',
-] as const
-
-type LeituraDaPagina = {
-  viva: boolean
-  texto: string
-  h1: number
-  whatsapp: number
-  menu: number
-  alturas: number[]
-  lugares: string[]
-}
-
-/** O que a falha de um script não pode mudar: texto, links, a altura de cada seção e o lugar de cada camada. */
-async function lerPagina(page: Page): Promise<LeituraDaPagina> {
-  const { visivel, h1 } = await textoDoMain(page)
-  const resto = await page.evaluate(
-    ({ href, seletores }) => {
-      const contar = (seletor: string) => document.querySelectorAll(seletor).length
-      return {
-        lugares: seletores.map((seletor) => {
 test('X8: as barras "Como funciona na prática" dos 3 cartões ficam na mesma linha, de 900 a 1440', async ({ page }) => {
   await page.goto('/')
   await esperarEntrada(page)
@@ -2177,6 +2177,37 @@ test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela e
   expect(fora, 'telas em que o balão encosta no cabeçalho ou no nome').toEqual([])
 })
 
+// Camadas com reserva no próprio lugar. As quatro que faltam não reservam espaço: fundo, efeitos, Fenda e Dendê do menu.
+const LUGARES_DAS_CAMADAS = [
+  '.sinapse-pouso',
+  '.sinapse-rede',
+  '.sinapse-operador',
+  '.sinapse-trilhos-jaco-caixa',
+  '#trabalhos .sinapse-mascote-dourado',
+  '.sinapse-ram-mascote',
+  '.sinapse-ram-holograma',
+  '.sinapse-mascote-perguntas',
+  '.sinapse-aceno',
+] as const
+
+type LeituraDaPagina = {
+  viva: boolean
+  texto: string
+  h1: number
+  whatsapp: number
+  menu: number
+  alturas: number[]
+  lugares: string[]
+}
+
+/** O que a falha de um script não pode mudar: texto, links, a altura de cada seção e o lugar de cada camada. */
+async function lerPagina(page: Page): Promise<LeituraDaPagina> {
+  const { visivel, h1 } = await textoDoMain(page)
+  const resto = await page.evaluate(
+    ({ href, seletores }) => {
+      const contar = (seletor: string) => document.querySelectorAll(seletor).length
+      return {
+        lugares: seletores.map((seletor) => {
           const camada = document.querySelector<HTMLElement>(seletor)
           return camada ? `${seletor} ${camada.offsetWidth}×${camada.offsetHeight}` : `${seletor} ausente`
         }),
@@ -2488,7 +2519,7 @@ test.describe('Fase 3: Hero re-decodificável, Dendê 32-bit pousado e Marquee c
     const palavrasHero = page.locator('.sinapse-palavra-btn')
     await expect(palavrasHero).toHaveCount(3)
     for (const [idx, esperada] of ['Lucas', 'Elias', 'Dickmann'].entries()) {
-      await expect(palavrasHero.nth(idx)).toHaveAccessibleName(new RegExp(`^${esperada}.*decodificação`, 'i'))
+      await expect(palavrasHero.nth(idx)).toHaveAccessibleName(new RegExp(`^${esperada}.*efeito das letras`, 'i'))
     }
     const primeiraPalavra = palavrasHero.first()
     await primeiraPalavra.click()
@@ -2526,7 +2557,7 @@ test.describe('Fase 4: pintura contínua 12×12, Restaurar, telemetria viva, Ope
 
     // Rede neural permanece acima dos 3 cartões, com texto de apoio direto, legenda e botão de bagunçar (D-04 Opção B).
     const apoioServicos = page.locator('#servicos .sinapse-servicos-apoio')
-    await expect(apoioServicos).toContainText('Escolha o que o seu negócio precisa hoje')
+    await expect(apoioServicos).toContainText('Um site novo, um sistema para a rotina ou a melhora do que você já tem')
     await expect(apoioServicos).not.toContainText(/rede decide|Dendê liga/i)
     await expect(page.locator('#servicos .sinapse-rede-legenda')).toContainText('Demonstração interativa')
     await expect(page.locator('#servicos .sinapse-rede-acao')).toHaveText('Bagunçar')
@@ -2832,7 +2863,7 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
     // 1. Perguntas: filtros progressivos + ponte #contato ao abrir perguntas de "Começar" e "Atendimento".
     const perguntas = page.locator('#perguntas')
     await perguntas.scrollIntoViewIfNeeded()
-    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(7)
+    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(9)
 
     const filtroComecar = perguntas.locator('.sinapse-perguntas-filtro[data-categoria="comecar"]')
     await filtroComecar.click()
@@ -2851,12 +2882,12 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
     const perguntaPreco = perguntas.locator('.sinapse-pergunta', { hasText: 'Quanto custa?' })
     await perguntaPreco.locator('summary').click()
     await expect(perguntaPreco).toHaveAttribute('open', '')
-    await expect(perguntaPreco).toContainText('proposta individual detalhando o escopo e as condições')
+    await expect(perguntaPreco).toContainText('proposta individual, com o que vai ser feito e em que condições')
     await expect(perguntaPreco).not.toContainText(/R\$|NFS-e|nota fiscal|dias úteis/i)
 
     // Filtro "Atendimento" traz localidade e expectativa pós-clique com horário confirmado (Pendência 7).
     await perguntas.locator('.sinapse-perguntas-filtro[data-categoria="atendimento"]').click()
-    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(2)
+    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(3)
     const perguntaPosClique = perguntas.locator('.sinapse-pergunta', {
       hasText: 'Como funciona depois que eu chamo no WhatsApp?',
     })
@@ -2866,10 +2897,10 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
     await expect(perguntaPosClique.locator('a.sinapse-pergunta-ponte')).toHaveAttribute('href', '#contato')
 
     await perguntas.locator('.sinapse-perguntas-filtro[data-categoria="tecnico"]').click()
-    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(3)
+    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(4)
 
     await perguntas.locator('.sinapse-perguntas-filtro[data-categoria="todas"]').click()
-    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(7)
+    await expect(perguntas.locator('.sinapse-pergunta')).toHaveCount(9)
 
     // 2. Contato: título contínuo (D-09 Opção A) e Montador em 2 toques.
     const contato = page.locator('#contato')
@@ -2953,10 +2984,10 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
     const chipPresencial = contato.locator('.sinapse-montador-chip[data-grupo="formato"][data-valor="presencial"]')
     await expect(chipPresencial).toContainText('Blumenau, Indaial e Timbó')
     const horarioContato = contato.locator('[data-testid="contato-horario"]')
-    await expect(horarioContato).toHaveText(`Atendimento direto com Lucas pelo WhatsApp, de ${HORARIO_ATENDIMENTO}.`)
+    await expect(horarioContato).toHaveText(`Respondo de ${HORARIO_ATENDIMENTO}.`)
     await expect(horarioContato).not.toContainText('segure o botão')
 
-    // Clicar em "Sistema ou painel sob medida" pré-seleciona `sistema` no Montador e atualiza `whatsapp-final`.
+    // Clicar no cartão `sistema` pré-seleciona o assunto no Montador e atualiza `whatsapp-final`.
     const cartaoSistema = page.locator('.sinapse-servico[data-servico="sistema"]')
     await cartaoSistema.scrollIntoViewIfNeeded()
     await cartaoSistema.click()
@@ -2970,7 +3001,7 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
     await expect(previa).toHaveText(msgSistema)
     await expect(ctaFinal).toHaveAttribute('href', linkWhatsApp(msgSistema))
 
-    // Clicar em "Manutenção e evolução de site que já existe" atualiza para `manutencao`.
+    // Clicar no cartão `manutencao` troca o assunto.
     const cartaoManutencao = page.locator('.sinapse-servico[data-servico="manutencao"]')
     await cartaoManutencao.scrollIntoViewIfNeeded()
     await cartaoManutencao.click()
