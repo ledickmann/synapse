@@ -6,7 +6,7 @@ import type { Ponto } from '../bracos'
 import type { CorDende } from '../cores'
 import type { Obra } from '../ObraDende'
 import type { OpcoesCorpo, Pincel } from '../pincel'
-import { assinarPonteiro, calcularOlhar } from '../ponteiro'
+import { assinarPonteiro, calcularOlhar, esquecerCentro } from '../ponteiro'
 import { notificarReacaoDende, type EcoRedeDende, type IdDende } from '../rede'
 import type { LugarDaTela } from '../tela-da-obra'
 import { ADIANTADO_MS } from '../trajetos'
@@ -40,7 +40,8 @@ export type Oficio<T extends string> = {
   }) => void
   readonly descansar?: (dele: Pincel, tMs: number, corpo: OpcoesCorpo) => void
   readonly vemDeLonge?: boolean
-  readonly aoMudarDeTela?: (visivel: boolean, agoraMs: number) => void
+  /** `true` recomeça a obra do zero, mesmo que a última ainda esteja no meio. */
+  readonly aoMudarDeTela?: (visivel: boolean) => boolean
   readonly encerrar?: () => void
 }
 
@@ -72,8 +73,9 @@ export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento:
     if (!medida) return
     const { tela, botao: lugar } = medida
     const [left, top] = [px(tela.x + x * tela.k + lugar.dx), px(tela.y + y * tela.k + lugar.dy)]
-    if (botao.style.left !== left) botao.style.left = left
-    if (botao.style.top !== top) botao.style.top = top
+    if (botao.style.left === left && botao.style.top === top) return
+    Object.assign(botao.style, { left, top })
+    esquecerCentro(botao)
   }
 
   return {
@@ -112,8 +114,8 @@ export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento:
     },
     aoMudarDeTela(visivel, agoraMs) {
       naTela = visivel
-      oficio.aoMudarDeTela?.(visivel, agoraMs)
-      if (visivel) turnos.entrar(agoraMs)
+      const doZero = oficio.aoMudarDeTela?.(visivel) ?? false
+      if (visivel) turnos.entrar(agoraMs, doZero)
     },
     aoReagir(reacao) {
       const agoraMs = performance.now()

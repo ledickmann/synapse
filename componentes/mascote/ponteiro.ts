@@ -84,6 +84,9 @@ export function assinarPonteiro(): () => void {
   }
 }
 
+/** `el` mudou de lugar sozinho: o centro dele é medido de novo na próxima vez. */
+export const esquecerCentro = (el: HTMLElement) => cacheCentros.delete(el)
+
 /** Retorna a última posição conhecida do ponteiro e o timestamp da atividade mais recente. */
 export function lerPonteiro(): EstadoPonteiro {
   return {

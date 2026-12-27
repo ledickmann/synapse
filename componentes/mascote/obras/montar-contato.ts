@@ -45,7 +45,9 @@ export const montarContato: MontarObra = (raiz, botao, movimento) => {
       voltaMs: VOLTA_DO_PLUGUE_MS,
       medir() {
         const canto = lugarNoLayout(raiz)
-        const alvo = raiz.closest('section')?.querySelector<HTMLElement>('.sinapse-botao-grande')
+        const secao = raiz.closest('section')
+        const alvo = secao?.querySelector<HTMLElement>('.sinapse-botao-grande')
+        const formulario = secao?.querySelector<HTMLElement>('.sinapse-montador')
         if (!alvo) return null
         const { x, y } = lugarNoLayout(alvo)
         medida = medirPlugue(
@@ -57,10 +59,14 @@ export const montarContato: MontarObra = (raiz, botao, movimento) => {
         const { tela } = medida
         const { k } = tela
         if (balao) {
-          // No celular, o vão entre o formulário e o botão; no computador, ao lado dele.
+          // No celular, no meio do vão entre o formulário e o botão; no computador, ao lado dele.
           const [corpoX, corpoY] = corpoDoCreme(medida, { tipo: 'descanso', ms: 0, volta: 0 })
+          const fimDoFormulario = formulario ? lugarNoLayout(formulario).y + formulario.offsetHeight : y
           balao.style.left = k === 2 ? `${tela.x + (corpoX + 34) * k}px` : ''
-          balao.style.top = `${tela.y + (k === 2 ? corpoY * k : corpoY - 33)}px`
+          balao.style.top =
+            k === 2
+              ? `${tela.y + corpoY * k}px`
+              : `${Math.round((fimDoFormulario + y - balao.offsetHeight) / 2 - canto.y)}px`
         }
         const [w, h] = [Math.max(TOQUE_MINIMO, 26 * k), Math.max(TOQUE_MINIMO, 28 * k)]
         return { tela, botao: { dx: (26 * k - w) / 2, dy: (28 * k - h) / 2, w, h } }
@@ -80,6 +86,10 @@ export const montarContato: MontarObra = (raiz, botao, movimento) => {
         desenharPlugue(p, medida, momento)
         desenharCreme(dele, momento, livre)
         desenharEncaixe(p, medida, momento)
+      },
+      aoMudarDeTela(visivel) {
+        if (!visivel && balao) balao.dataset.visivel = 'false'
+        return false
       },
     },
     movimento,

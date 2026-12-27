@@ -177,7 +177,7 @@ function Pergunta({
 
 /**
  * Seção de perguntas frequentes (`#perguntas`): coluna centralizada no desktop (`>= 1024 px`),
- * Dendê 32-bit em escala inteira (`40x40`/`80x80`) reagindo à categoria e às respostas abertas,
+ * Dendê azul num balancim, que vai até a pergunta tocada,
  * filtros progressivos com ícones pixel art `20x20` (`2x`), acordeões `<details>` sem frestas
  * vazando o fundo e PixelFX `varredura`/`feixe`.
  */

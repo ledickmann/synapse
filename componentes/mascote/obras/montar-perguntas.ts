@@ -1,5 +1,6 @@
 // Liga a obra de Perguntas à página: as perguntas à mostra e o "+" de cada uma.
 import { lugarNoLayout } from '../../mundo/medidas'
+import { apertar } from '../acoes-montar'
 import type { MontarObra } from '../DendeDaSecao'
 import { lerAcao } from '../lei'
 import {
@@ -67,7 +68,8 @@ export const montarPerguntas: MontarObra = (raiz, botao, movimento) => {
         if (nasceu) viagem = { de: medida.teto + 6, desdeMs: Number.POSITIVE_INFINITY, duraMs: DESCIDA_MS }
         const { k } = medida.tela
         const [w, h] = [Math.max(TOQUE_MINIMO, 26 * k), Math.max(TOQUE_MINIMO, 28 * k)]
-        return { tela: medida.tela, botao: { dx: (26 * k - w) / 2, dy: (28 * k - h) / 2, w, h } }
+        // O que passa do corpo vai para a margem: à direita está o "+" da pergunta.
+        return { tela: medida.tela, botao: { dx: 26 * k - w, dy: (28 * k - h) / 2, w, h } }
       },
       corpo({ tipo, volta, ms }, agoraMs) {
         if (!medida) return [0, 0]
@@ -84,6 +86,7 @@ export const montarPerguntas: MontarObra = (raiz, botao, movimento) => {
         irPara(tipo === 'pergunta' ? indice : -1, agoraMs, VIAGEM_MS)
         return 'girar'
       },
+      descansar: movimento ? undefined : (dele) => apertar(dele, 0, { semPeca: true, semSombra: true }),
       desenhar({ p, dele, momento, livre }) {
         if (!medida) return
         desenharBalancim(p, medida, y)

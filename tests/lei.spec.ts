@@ -7,7 +7,7 @@ import { focoDaEscrita } from '../componentes/memoria/foco.ts'
 import { campoDe, type CampoMemoria } from '../componentes/memoria/mapa.ts'
 import { criarMemoria } from '../componentes/memoria/memoria.ts'
 import { deBytes, gravarAcao, type EstadoDaPagina } from '../componentes/memoria/pagina.ts'
-import { CELULAR, DESKTOP, esperarEntrada, ligar } from './comum.ts'
+import { CELULAR, DESKTOP, esperarEntrada, esperarRevelar, ligar } from './comum.ts'
 import { lerPlaca } from './placa.ts'
 
 const TIPOS = Object.keys(LEI) as TipoAcao[]
@@ -352,16 +352,21 @@ for (const [tela, opcoes] of [
       test.slow()
       await page.goto('/')
       await esperarEntrada(page)
+      // Abrir e filtrar mudam a altura da página por alguns quadros: um clique no meio disso cairia ao lado.
+      const tocar = async (seletor: string) => {
+        await esperarRevelar(page)
+        await page.locator(seletor).click()
+      }
       // Aberta ainda no calmo: ao ligar, a memória lê a página como ela está.
-      await page.locator('[data-acao="pergunta:8"]').click()
+      await tocar('[data-acao="pergunta:8"]')
       await ligar(page)
-      await page.locator('[data-acao="pergunta:1"]').click()
-      await page.locator('[data-acao="detalhes:0"]').click()
-      await page.locator('[data-acao="detalhes:2"]').click()
-      await page.locator('[data-acao="filtro-trabalhos:sistema"]').click()
-      await page.locator('.sinapse-montador-chip[data-acao="assunto:sistema"]').click()
-      await page.locator('.sinapse-montador-chip[data-acao="formato:distancia"]').click()
-      await page.locator('[data-acao="bastidores"]').click()
+      await tocar('[data-acao="pergunta:1"]')
+      await tocar('[data-acao="detalhes:0"]')
+      await tocar('[data-acao="detalhes:2"]')
+      await tocar('[data-acao="filtro-trabalhos:sistema"]')
+      await tocar('.sinapse-montador-chip[data-acao="assunto:sistema"]')
+      await tocar('.sinapse-montador-chip[data-acao="formato:distancia"]')
+      await tocar('[data-acao="bastidores"]')
       // As etiquetas técnicas empurram a página, e o ponteiro parado acabaria sobre a linha direta.
       await page.mouse.move(2, 400)
       await expect(page.locator('.sinapse-ram-endereco')).toHaveAttribute('data-endereco', '0x4004')
@@ -474,10 +479,13 @@ test('X10: rolar no meio de um voo não o tira do lugar da página', async ({ pa
   await ligar(page)
   await page.mouse.click(1200, 640)
   const voo = page.locator('.sinapse-voo:not([hidden])')
-  const antes = await voo.boundingBox()
-  await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }))
-  const depois = await voo.boundingBox()
-  expect((antes?.y ?? 0) - (depois?.y ?? 0)).toBeCloseTo(120, 0)
+  // Na mesma tarefa: de um pedido ao outro, a marreta já teria andado.
+  const subiu = await voo.first().evaluate((el) => {
+    const antes = el.getBoundingClientRect().top
+    scrollTo({ top: 120, behavior: 'instant' })
+    return antes - el.getBoundingClientRect().top
+  })
+  expect(subiu).toBeCloseTo(120, 0)
   await expect(voo).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'X1').toBeLessThanOrEqual(0)
 })
@@ -518,7 +526,7 @@ test('X10: mudar de seção ao rolar faz o Dendê do menu lançar um bloco no it
       secao,
     )
   for (const secao of ['trabalhos', 'quem', 'perguntas']) {
-    expect(await demora(secao), secao).toBeLessThanOrEqual(700)
+    expect(await demora(secao), secao).toBeLessThanOrEqual(630)
     await page.waitForTimeout(1500)
   }
   expect(await lerMarca(page, 'reacoes')).toBe(1)

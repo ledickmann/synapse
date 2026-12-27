@@ -43,10 +43,13 @@ export function PerguntasDende({ movimento, filtro }: { readonly movimento: bool
 export function MemoriaDende({
   movimento,
   placa,
+  mudou,
   aoTocar,
 }: {
   readonly movimento: boolean
   readonly placa: Placa
+  /** Muda quando as coordenadas, ao lado dele, mudam de largura. */
+  readonly mudou: number
   readonly aoTocar: () => void
 }) {
   const [montar] = useState(() => montarMemoria(placa))
@@ -58,6 +61,7 @@ export function MemoriaDende({
       montar={montar}
       className="sinapse-ram-mascote"
       classeDoBotao="sinapse-ram-mascote-btn"
+      mudou={mudou}
       aoTocar={aoTocar}
     >
       <span className="sinapse-ram-balao" data-visivel="false" aria-hidden="true" />

@@ -285,8 +285,8 @@ function CartaoTrabalho({
 }
 
 /**
- * Seção de trabalhos publicados (`TRABALHOS_REAIS`): título com Dendê dourado 32-bit reativo à
- * categoria ativa, filtros progressivos (`Todos`, `Site`, `Sistema`, `Loja`), cartões em `<article>`
+ * Seção de trabalhos publicados (`TRABALHOS_REAIS`): título, o Dendê dourado que prega um dos
+ * quadros, filtros progressivos (`Todos`, `Site`, `Sistema`, `Loja`), cartões em `<article>`
  * com link principal `https:` no `<h3>` estendido via CSS, prévia `<img>` fora do `<a>` com `alt`
  * descritivo e `decoding="async"`, Fenda de Prisma 32-bit, acordeão nativo `<details>` para `Detalhes`
  * (indexável e funcional sem JS, preservando X2 e X3) e link secundário `Ver código`.

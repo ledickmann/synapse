@@ -288,7 +288,7 @@ export const CONTATO_CARGA_DICA = `Respondo de ${DIAS_ATENDIMENTO}, ${HORAS_ATEN
 export const CONTATO_DENDE_ROTULO = 'Dendê creme, que liga o cabo no botão: toque para ele reagir'
 export const CONTATO_DENDE_FALAS: readonly string[] = ['chama aí', 'mensagem pronta', 'vamos conversar']
 export const CONTATO_XRAY_TEXTO =
-  'Contato: montador em 2 toques com link dinâmico wa.me, Farol WhatsApp e Dendê acenando 32-bit'
+  'Contato: montador em 2 toques com link dinâmico wa.me, Farol WhatsApp e Dendê que encaixa o cabo no botão'
 export const RODAPE_TOPO = 'Voltar ao topo'
 export const RODAPE_REVER_ABERTURA = 'Rever abertura'
 

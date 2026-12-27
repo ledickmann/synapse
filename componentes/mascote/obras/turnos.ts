@@ -31,9 +31,9 @@ export function criarTurnos<T extends string>(tarefas: Readonly<Record<T, Tarefa
   }
 
   return {
-    /** A seção entrou na tela: a obra começa, a não ser que ele já esteja ocupado. */
-    entrar(agoraMs: number) {
-      if (vez.tipo === 'descanso' || agoraMs >= fimDa(vez)) vez = { tipo: 'obra', desdeMs: agoraMs, seq: 0 }
+    /** A seção entrou na tela: a obra começa, a não ser que ele já esteja ocupado. `doZero` começa de qualquer jeito. */
+    entrar(agoraMs: number, doZero = false) {
+      if (doZero || vez.tipo === 'descanso' || agoraMs >= fimDa(vez)) vez = { tipo: 'obra', desdeMs: agoraMs, seq: 0 }
     },
     /** `seq` é o número da reação, para quem marca o golpe por conta própria. */
     pedir(tipo: T | GestoComum, agoraMs: number, seq = 0) {

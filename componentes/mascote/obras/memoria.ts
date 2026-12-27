@@ -2,10 +2,10 @@
 // sem página.
 import { BITS, erguerByte, lugarDoBit } from '../acoes-enviar'
 import { apertar, encaixar, PONTA_DA_SOLDA, soldar } from '../acoes-montar'
-import { COMEMORACAO_MS, comemorar, desenharAndando } from '../acoes-vida'
+import { COMEMORACAO_MS, comemorar, desenharAndando, desenharParado } from '../acoes-vida'
 import type { Ponto } from '../bracos'
 import { entre } from '../compasso'
-import type { Pincel } from '../pincel'
+import type { OpcoesCorpo, Pincel } from '../pincel'
 import type { LugarDaTela } from '../tela-da-obra'
 import type { Momento, Tarefa } from './turnos'
 
@@ -80,7 +80,8 @@ export function medirMemoria(
   }
 }
 
-const noLimite = ([x0, x1]: MedidaDaMemoria['limites'], x: number) => Math.min(x1, Math.max(x0, x))
+/** A coluna mais perto de `x` em que o corpo e o botão dele cabem ao lado das coordenadas. */
+export const noLimite = ([x0, x1]: MedidaDaMemoria['limites'], x: number) => Math.min(x1, Math.max(x0, x))
 
 /** Coluna do corpo para soldar um chip, com a ponta do ferro sobre ele, e para erguer os bits dele. */
 export const colunaPara = (medida: MedidaDaMemoria, chip: number, faz: 'soldar' | 'erguer'): number => {
@@ -205,6 +206,13 @@ export type CenaDaMemoria = {
   readonly coordenadas: readonly number[]
   /** Para que lado ele anda agora, ou zero se está parado. */
   readonly andando: -1 | 0 | 1
+}
+
+/** Parado, com o ferro de solda na mão. */
+export function descansarComOFerro(dele: Pincel, tMs: number, corpo: OpcoesCorpo): void {
+  desenharParado(dele, tMs, { ...corpo, semBracoD: true })
+  dele.ferramenta('ferro', [29, 17], 10)
+  dele.braco([29, 17])
 }
 
 /** `dele` tem a origem no corpo. */

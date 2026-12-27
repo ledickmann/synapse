@@ -29,7 +29,7 @@ export function noMeioDaTroca(antes: number, depois: number, pousados: number): 
 /** Acompanha uma memória enquanto alguém assina. `comeco` é o que ela mostra ao chegar. */
 export function criarPlaca(memoria: Memoria, comeco: Foco | null = null) {
   const ouvintes = new Set<() => void>()
-  let antesDaAssinatura: Pick<EstadoDaPlaca, 'foco' | 'escolhido'> | null = null
+  let antesDaAssinatura: Pick<EstadoDaPlaca, 'foco' | 'escolhido' | 'pousados'> | null = null
 
   const mostrar = (foco: Foco, escolhido: number | null, pousados: number | null = null): EstadoDaPlaca => {
     const janela = janelaDe(foco.endereco)
@@ -86,10 +86,12 @@ export function criarPlaca(memoria: Memoria, comeco: Foco | null = null) {
       antesDaAssinatura = null
       mudar(COORDENADAS, null)
     },
-    /** O Dendê vai soldar a última escrita: até os bits pousarem, a placa mostra o byte de antes. */
-    receber() {
+    /** O Dendê vai soldar a última escrita: até os bits pousarem, a placa mostra o byte de antes. Diz se há o que soldar. */
+    receber(): boolean {
       const { foco, escolhido } = estado
-      if (foco.modo === 'escrita' && foco.antes !== undefined) mudar(foco, escolhido, 0)
+      if (foco.modo !== 'escrita' || foco.antes === undefined) return false
+      mudar(foco, escolhido, 0)
+      return true
     },
     /** Quantos bits já pousaram. Com os oito, a escrita aparece inteira. */
     pousar(quantos: number) {
@@ -102,7 +104,7 @@ export function criarPlaca(memoria: Memoria, comeco: Foco | null = null) {
         antesDaAssinatura ??= estado
         mudar(ASSINATURA, null)
       } else if (antesDaAssinatura) {
-        mudar(antesDaAssinatura.foco, antesDaAssinatura.escolhido)
+        mudar(antesDaAssinatura.foco, antesDaAssinatura.escolhido, antesDaAssinatura.pousados)
         antesDaAssinatura = null
       }
     },

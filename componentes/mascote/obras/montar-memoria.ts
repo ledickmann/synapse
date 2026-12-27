@@ -10,9 +10,11 @@ import type { MontarObra } from '../DendeDaSecao'
 import {
   CAMINHADA_MS,
   colunaPara,
+  descansarComOFerro,
   desenharRosa,
   LARGURA_DO_PLUGUE,
   medirMemoria,
+  noLimite,
   pousadosNaVolta,
   TAREFAS_DA_MEMORIA,
   VOLTA_DA_MEMORIA_MS,
@@ -102,6 +104,9 @@ export const montarMemoria =
       if (balao.dataset.fala !== fala) balao.dataset.fala = fala
     }
 
+    // Parado, ninguém redesenha: o balão acompanha a placa por conta própria (X4).
+    const largarPlaca = movimento ? () => {} : placa.assinar(falar)
+
     const obra = criarObraDaSecao(
       {
         id: 'leitor',
@@ -112,11 +117,14 @@ export const montarMemoria =
         voltaMs: VOLTA_DA_MEMORIA_MS,
         medir() {
           const lido = lerPente(pente)
-          const nasceu = medida === null
+          const telaAntes = JSON.stringify(medida?.tela)
           medida = lido && medirMemoria(lido, window.innerWidth)
           if (!medida) return null
-          if (nasceu) {
+          if (JSON.stringify(medida.tela) === telaAntes) ir(noLimite(medida.limites, destino), performance.now())
+          else {
+            // As colunas mudaram: a dele, contada nas de antes, não vale mais.
             destino = colunaPara(medida, emDestaque().chip, naEscrita() ? 'soldar' : 'erguer')
+            viagem = { de: destino, desdeMs: 0, duraMs: 1 }
             x = destino
           }
           const { k } = medida.tela
@@ -172,10 +180,15 @@ export const montarMemoria =
         },
         aoMudarDeTela(visivel) {
           naTela = visivel
-          if (visivel && movimento && placa.estado().foco !== visto) placa.receber()
-          else placa.pousar(8)
+          if (visivel && movimento && placa.estado().foco !== visto) return placa.receber()
+          placa.pousar(8)
+          return false
         },
-        encerrar: () => placa.pousar(8),
+        descansar: descansarComOFerro,
+        encerrar() {
+          largarPlaca()
+          placa.pousar(8)
+        },
       },
       movimento,
     )

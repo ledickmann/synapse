@@ -1,5 +1,6 @@
 // Liga a obra do menu à página: o vão do cabeçalho e o quadradinho de cada item.
 import { lugarNoLayout } from '../../mundo/medidas'
+import { carregar } from '../acoes-enviar'
 import type { Ponto } from '../bracos'
 import type { MontarObra } from '../DendeDaSecao'
 import { lerAcao } from '../lei'
@@ -76,6 +77,7 @@ export const montarMenu: MontarObra = (raiz, botao, movimento) => {
         entrega = indice
         return 'enviar'
       },
+      descansar: movimento ? undefined : (dele) => carregar(dele, 0, {}),
       desenhar({ p, dele, momento, livre }) {
         if (!medida) return
         const item = itens.get(momento.tipo === 'enviar' && entrega !== null ? entrega : secaoAtual())

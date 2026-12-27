@@ -27,6 +27,7 @@ export const montarTrabalhos: MontarObra = (raiz, botao, movimento) => {
   let quadro: HTMLElement | null = null
   let pose = RETO
   let antes = RETO
+  let naTela = false
 
   const girar = (graus: number) => {
     if (!quadro) return
@@ -91,14 +92,16 @@ export const montarTrabalhos: MontarObra = (raiz, botao, movimento) => {
       desenhar({ p, dele, momento, livre }) {
         if (!medida) return
         const agora = posar(momento)
-        girar(agora.graus)
+        // Quando a página muda de altura, ele é desenhado mesmo fora da tela, e o pé do quadro pode estar à vista.
+        girar(naTela ? agora.graus : 0)
         desenharPregos(p, medida, agora)
         if (momento.tipo === 'obra' || momento.tipo === 'pregar') desenharDourado(dele, momento, medida, agora)
         else livre()
       },
-      // O pé do quadro ainda pode estar à vista quando o relógio dele para.
       aoMudarDeTela(visivel) {
+        naTela = visivel
         if (!visivel) girar(0)
+        return false
       },
       encerrar: () => girar(0),
     },

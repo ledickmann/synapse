@@ -31,7 +31,7 @@ export function DendeDaSecao({
   readonly montar: MontarObra
   readonly className: string
   readonly classeDoBotao: string
-  readonly mudou?: string
+  readonly mudou?: string | number
   readonly alegre?: boolean
   readonly aoTocar?: () => void
   readonly children?: ReactNode

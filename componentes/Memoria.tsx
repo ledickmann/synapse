@@ -116,7 +116,6 @@ export function Memoria({
     <Pente
       modo={foco.modo}
       endereco={escrever(estado)}
-      recebendo={pousados !== null}
       visor={<VisorRam bytes={bytes} janela={janela} foco={foco} pousados={pousados} />}
       chips={Array.from({ length: CHIPS }, (_, chip) => (
         <ChipRam
@@ -130,7 +129,7 @@ export function Memoria({
         />
       ))}
     >
-      <MemoriaDende movimento={movimento} placa={placa} aoTocar={lerProximo} />
+      <MemoriaDende movimento={movimento} placa={placa} mudou={leiturasDoLugar} aoTocar={lerProximo} />
     </Pente>
   )
 }

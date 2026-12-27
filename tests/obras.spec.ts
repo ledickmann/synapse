@@ -24,6 +24,7 @@ import { FONTE_GRANDE, FONTE_PEQUENA } from '../componentes/memoria/digitos.ts'
 import { criarMemoria } from '../componentes/memoria/memoria.ts'
 import { focoDaEscrita } from '../componentes/memoria/foco.ts'
 import { criarPlaca, legendaDo, noMeioDaTroca } from '../componentes/memoria/placa.ts'
+import { SOBRE_DENDE_FALA_ESCRITA, SOBRE_DENDE_FALA_LEITURA } from '../lib/texto.ts'
 import { CELULAR, DESKTOP, esperarEntrada, esperarRevelar, ligar } from './comum.ts'
 import { lerPlaca } from './placa.ts'
 
@@ -87,6 +88,20 @@ test('X13: o valor só muda quando pousa o bit trocado, e a legenda diz "receben
   placa.pousar(3)
   expect(legendaDo(placa.estado()), 'uma leitura não volta a receber').toContain('chip 2 guarda')
   expect([pousadosNaVolta(0), pousadosNaVolta(VOLTA_DA_MEMORIA_MS)]).toEqual([0, 8])
+})
+
+test('X13: ler a assinatura no meio da queda não termina a escrita antes da hora', () => {
+  const memoria = criarMemoria()
+  const placa = criarPlaca(memoria, focoDaEscrita([memoria.trocarBit(0x4015, 0x40)]))
+  placa.receber()
+  placa.pousar(1)
+  placa.lerAssinatura(true)
+  placa.pousar(2)
+  expect(legendaDo(placa.estado())).toBe('chip 0 guarda 44')
+  placa.lerAssinatura(false)
+  expect([placa.estado().bytes[5], legendaDo(placa.estado())]).toEqual([0x01, 'chip 5 recebendo'])
+  placa.pousar(8)
+  expect(legendaDo(placa.estado())).toBe('chip 5 recebeu 41')
 })
 
 test('X11: em toda largura de vão, o dourado do menu anda sem encostar na marca nem no primeiro item', () => {
@@ -163,6 +178,9 @@ const esperarGolpe = (page: Page) =>
     })
     .toBe(true)
 
+/** 600 ms, com a folga de 5% do X10 para um engasgo da máquina. */
+const PRAZO_DO_GOLPE_MS = 630
+
 type Caixa = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
 
 /** Pixels pintados do canvas de uma obra que caem dentro das letras de `textos`. */
@@ -194,6 +212,49 @@ async function pintadosSobreTexto(page: Page, canvas: string, textos: string): P
       })
     },
     [canvas, textos] as const,
+  )
+}
+
+const caixaDe = (page: Page, seletor: string): Promise<Caixa> =>
+  page
+    .locator(seletor)
+    .first()
+    .evaluate((el) => {
+      const { left, top, right, bottom } = el.getBoundingClientRect()
+      return { x0: left, y0: top, x1: right, y1: bottom }
+    })
+
+const encostam = (a: Caixa, b: Caixa) => a.x0 < b.x1 - 1 && a.x1 > b.x0 + 1 && a.y0 < b.y1 - 1 && a.y1 > b.y0 + 1
+
+/** O balão do creme cabe na tela e não encosta em nada do Contato. */
+async function conferirBalaoDoCreme(page: Page): Promise<void> {
+  await page.locator('.sinapse-aceno-balao').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const fala = await caixaDe(page, '.sinapse-aceno-balao')
+  expect(fala.x1).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0)
+  for (const peca of ['.sinapse-montador', '#contato .sinapse-botao-grande', '.sinapse-aceno-btn'])
+    expect(encostam(fala, await caixaDe(page, peca)), `balão sobre ${peca}`).toBe(false)
+}
+
+/** O que a legenda da placa diz a partir de agora, até a escrita pousar, e por quanto tempo cada frase fica. */
+async function seguirLegenda(
+  page: Page,
+  ate: string,
+): Promise<readonly { readonly diz: string; readonly ms: number }[]> {
+  return page.locator('.sinapse-ram-legenda').evaluate(
+    (el, fim) =>
+      new Promise<{ diz: string; ms: number }[]>((pronto) => {
+        const frases: { diz: string; desde: number }[] = []
+        const comeco = performance.now()
+        const olhar = (agora: number) => {
+          const diz = el.getAttribute('data-legenda') ?? ''
+          if (frases.at(-1)?.diz !== diz) frases.push({ diz, desde: agora })
+          const pousou = diz.startsWith(fim) && frases.some((frase) => frase.diz.endsWith('recebendo'))
+          if (!pousou && agora - comeco < 8000) requestAnimationFrame(olhar)
+          else pronto(frases.map((f, i) => ({ diz: f.diz, ms: (frases[i + 1]?.desde ?? agora) - f.desde })))
+        }
+        requestAnimationFrame(olhar)
+      }),
+    ate,
   )
 }
 
@@ -264,18 +325,29 @@ for (const [tela, opcoes] of [
         await rolarAte(page, `.sinapse-pergunta:nth-of-type(${i + 1})`, 320)
         await expect(page.locator('.sinapse-balancim-btn')).toBeAttached()
         const { reacoes } = await reacoesEGolpe(page)
-        const comecoMs = Date.now()
+        await page.evaluate(() => {
+          const raiz = document.querySelector<HTMLElement>('.sinapse-invol')
+          raiz?.addEventListener('click', () => performance.mark('toque'), { capture: true, once: true })
+          const olhar = new MutationObserver(() => {
+            if (raiz?.dataset.golpe !== raiz?.dataset.reacoes) return
+            performance.measure('golpe', 'toque')
+            olhar.disconnect()
+          })
+          if (raiz) olhar.observe(raiz, { attributeFilter: ['data-golpe'] })
+        })
         await titulo.click()
         await expect(titulo.locator('xpath=..')).toHaveAttribute('open', '')
         await expect.poll(async () => (await reacoesEGolpe(page)).golpe, { intervals: [30] }).toBeGreaterThan(reacoes)
-        expect(Date.now() - comecoMs, `golpe na pergunta ${i}`).toBeLessThan(1500)
+        const prazo = await page.evaluate(() => performance.getEntriesByName('golpe').at(-1)?.duration ?? Infinity)
+        expect(prazo, `golpe na pergunta ${i}`).toBeLessThanOrEqual(PRAZO_DO_GOLPE_MS)
         const erro = await titulo.evaluate((el, [alvoX, alvoY]) => {
           const mais = el.querySelector('.sinapse-pergunta-mais')?.getBoundingClientRect()
           const botao = document.querySelector('.sinapse-balancim-btn')?.getBoundingClientRect()
           const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-balancim canvas')
           if (!mais || !botao || !canvas) return 99
           const k = canvas.getBoundingClientRect().width / canvas.width
-          const x = botao.left + botao.width / 2 + (alvoX - 13) * k
+          // O botão acaba onde o corpo acaba.
+          const x = botao.right + (alvoX - 26) * k
           const y = botao.top + botao.height / 2 + (alvoY - 14) * k
           return Math.max(Math.abs(x - (mais.left + mais.right) / 2), Math.abs(y - (mais.top + mais.bottom) / 2))
         }, ALVO_DO_APERTO)
@@ -287,6 +359,92 @@ for (const [tela, opcoes] of [
             '.sinapse-pergunta summary, .sinapse-pergunta p, .sinapse-perguntas-filtro, #perguntas h2',
           ),
         ).toEqual([])
+      }
+    })
+
+    test(`X11 ${tela}: com o alto do quadro fora da tela, abrir os detalhes não o entorta`, async ({ page }) => {
+      await abrir(page)
+      await rolarAte(page, '.sinapse-trabalhos-filtros', 130)
+      const giros = () =>
+        page.locator('.sinapse-trabalho').evaluateAll((els) => els.map((el) => getComputedStyle(el).rotate))
+      await expect.poll(async () => (await giros()).some((giro) => giro !== 'none')).toBe(true)
+      const detalhes = page.locator('.sinapse-trabalho summary').first()
+      await rolarAte(page, '.sinapse-trabalho summary', 90)
+      await detalhes.click()
+      await expect(detalhes.locator('xpath=..')).toHaveAttribute('open', '')
+      for (let i = 0; i < 10; i++) {
+        await page.waitForTimeout(100)
+        expect(await giros(), `${i + 1}00 ms depois`).toEqual(['none', 'none', 'none'])
+      }
+    })
+
+    test(`X13 ${tela}: a cada chegada à placa, os bits do que mudou caem de novo, do começo ao fim`, async ({
+      page,
+    }) => {
+      await abrir(page)
+      const ida = async (filtro: string) => {
+        await rolarAte(page, '.sinapse-trabalhos-filtros', 130)
+        await page.locator(`.sinapse-trabalhos-filtro[data-categoria="${filtro}"]`).click()
+      }
+      for (const [filtro, valor] of [
+        ['sistema', '20'],
+        ['site', '10'],
+      ] as const) {
+        await ida(filtro)
+        const legenda = seguirLegenda(page, `chip 5 recebeu ${valor}`)
+        await rolarAte(page, '.sinapse-ram', 300)
+        const frases = await legenda
+        const caindo = frases.filter(({ diz }) => diz === 'chip 5 recebendo')
+        expect(caindo.length, JSON.stringify(frases)).toBe(1)
+        expect(caindo[0]?.ms ?? 0, 'tempo da queda').toBeGreaterThan(1200)
+        expect(frases.at(-1)?.diz).toBe(`chip 5 recebeu ${valor}`)
+      }
+    })
+
+    test(`X10 ${tela}: tocar em qualquer parte do azul de Perguntas chega nele, e o "+" continua da pergunta`, async ({
+      page,
+    }) => {
+      await abrir(page)
+      await rolarAte(page, '.sinapse-pergunta', 320)
+      await page.locator('.sinapse-pergunta summary').nth(1).click()
+      await esperarGolpe(page)
+      const donos = await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-balancim canvas')
+        const botao = document.querySelector('.sinapse-balancim-btn')?.getBoundingClientRect()
+        const mais = document.querySelectorAll('.sinapse-pergunta-mais')[1]?.getBoundingClientRect()
+        if (!canvas || !botao || !mais) return []
+        const k = canvas.getBoundingClientRect().width / canvas.width
+        const y = botao.bottom - 14 * k
+        const dono = (x: number) => document.elementFromPoint(x, y)?.closest('[data-acao]')?.getAttribute('data-acao')
+        const direita = botao.right
+        return [
+          dono(direita - 24 * k),
+          dono(direita - 13 * k),
+          dono(direita - 2 * k),
+          dono((mais.left + mais.right) / 2),
+        ]
+      })
+      expect(donos).toEqual(['dende:perguntas', 'dende:perguntas', 'dende:perguntas', 'pergunta:1'])
+    })
+
+    test(`X11 ${tela}: o botão do rosa não cobre o das coordenadas, nem quando elas mudam de tamanho`, async ({
+      page,
+    }) => {
+      await abrir(page)
+      await rolarAte(page, '.sinapse-ram', 300)
+      const coordenadas = page.locator('button.sinapse-coordenadas')
+      for (const passo of ['decimal', 'bastidores', 'graus', 'bastidores']) {
+        await rolarAte(page, '.sinapse-ram', 200)
+        if (passo === 'bastidores') await page.locator('[data-acao="bastidores"]').click()
+        else await coordenadas.click()
+        await esperarGolpe(page)
+        // Tempo de ele andar até o chip.
+        await page.waitForTimeout(700)
+        const [rosa, quadro] = [
+          await caixaDe(page, '.sinapse-ram-mascote-btn'),
+          await caixaDe(page, '.sinapse-coordenadas'),
+        ]
+        expect(encostam(rosa, quadro), `depois de ${passo}: ${JSON.stringify([rosa, quadro])}`).toBe(false)
       }
     })
 
@@ -302,23 +460,10 @@ for (const [tela, opcoes] of [
         await esperarGolpe(page)
         const balao = page.locator('.sinapse-aceno-balao')
         await expect(balao).toHaveAttribute('data-visivel', 'true')
-        const caixas = await page.evaluate(() =>
-          ['.sinapse-aceno-balao', '.sinapse-montador', '#contato .sinapse-botao-grande', '.sinapse-aceno-btn'].map(
-            (seletor): Caixa => {
-              const caixa = document.querySelector(seletor)?.getBoundingClientRect() ?? new DOMRect()
-              return { x0: caixa.left, y0: caixa.top, x1: caixa.right, y1: caixa.bottom }
-            },
-          ),
-        )
-        const [fala, ...pecas] = caixas
-        if (!fala) throw new Error('sem balão')
-        expect(fala.x1).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0)
-        for (const [i, peca] of pecas.entries()) {
-          const longe =
-            fala.x0 >= peca.x1 - 1 || fala.x1 <= peca.x0 + 1 || fala.y0 >= peca.y1 - 1 || fala.y1 <= peca.y0 + 1
-          expect(longe, `balão sobre a peça ${i}`).toBe(true)
-        }
+        await conferirBalaoDoCreme(page)
       }
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+      await expect(page.locator('.sinapse-aceno-balao'), 'fora da tela').toHaveAttribute('data-visivel', 'false')
     })
   })
 }
@@ -397,6 +542,7 @@ for (const [largura, altura] of [
       await rolarAte(page, '.sinapse-contato-cta', altura * 0.6)
       await page.locator('.sinapse-aceno-btn').click()
       await expect(page.locator('.sinapse-aceno-balao')).toHaveAttribute('data-visivel', 'true')
+      await conferirBalaoDoCreme(page)
       const folga = await page.evaluate(() => {
         const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-aceno canvas')
         const botao = document.querySelector('#contato .sinapse-botao-grande')?.getBoundingClientRect()
@@ -491,6 +637,111 @@ for (const largura of [1024, 1280, 1920]) {
         .toBe(true)
       await expect(itens.nth(2)).toHaveAttribute('aria-current', 'location')
       expect((await lerPlaca(page))[5], 'secao na memória').toBe(3)
+    })
+  })
+}
+
+test.describe('As obras quando a tela muda', () => {
+  const longeDasCoordenadas = async (page: Page, quando: string) => {
+    const [rosa, quadro, pente] = [
+      await caixaDe(page, '.sinapse-ram-mascote-btn'),
+      await caixaDe(page, '.sinapse-coordenadas'),
+      await caixaDe(page, '.sinapse-ram'),
+    ]
+    expect(encostam(rosa, quadro), `${quando}: rosa sobre as coordenadas`).toBe(false)
+    expect(rosa.x0, `${quando}: à esquerda do pente`).toBeGreaterThanOrEqual(pente.x0 - 1)
+    expect(rosa.x1, `${quando}: à direita do pente`).toBeLessThanOrEqual(pente.x1 + 1)
+  }
+
+  test('X11: com menos movimento, girar o aparelho leva o rosa junto com o pente', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [antes, depois] of [
+      [
+        [844, 390],
+        [390, 844],
+      ],
+      [
+        [1024, 768],
+        [700, 900],
+      ],
+    ] as const) {
+      await page.setViewportSize({ width: antes[0], height: antes[1] })
+      await abrir(page)
+      await page.setViewportSize({ width: depois[0], height: depois[1] })
+      await rolarAte(page, '.sinapse-ram', 200)
+      await longeDasCoordenadas(page, `${antes[0]} para ${depois[0]}`)
+    }
+  })
+
+  test('X11: estreitar a janela com o rosa parado no último chip não o deixa fora do pente', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await abrir(page)
+    await rolarAte(page, '.sinapse-ram', 300)
+    await page.locator('.sinapse-ram-chip').nth(7).click()
+    await esperarGolpe(page)
+    await page.waitForTimeout(3200)
+    await page.setViewportSize({ width: 1010, height: 900 })
+    await expect
+      .poll(async () => (await caixaDe(page, '.sinapse-ram-mascote-btn')).x1 - (await caixaDe(page, '.sinapse-ram')).x1)
+      .toBeLessThanOrEqual(1)
+    await rolarAte(page, '.sinapse-ram', 300)
+    await longeDasCoordenadas(page, '1440 para 1010')
+  })
+})
+
+for (const [tela, opcoes] of [
+  ['390×844', CELULAR],
+  ['1440×900', DESKTOP],
+] as const) {
+  test.describe(`Com menos movimento (${tela})`, () => {
+    test.use({ ...opcoes, contextOptions: { reducedMotion: 'reduce' } })
+
+    test(`X4 ${tela}: o balão do rosa diz o mesmo que a placa`, async ({ page }) => {
+      await abrir(page)
+      await rolarAte(page, '.sinapse-trabalhos-filtros', 130)
+      await page.locator('.sinapse-trabalhos-filtro[data-categoria="sistema"]').click()
+      await rolarAte(page, '.sinapse-ram', 300)
+      const rosa = page.locator('.sinapse-ram-mascote-btn')
+      const balao = page.locator('.sinapse-ram-balao')
+      await rosa.focus()
+      await expect(balao).toHaveAttribute('data-fala', SOBRE_DENDE_FALA_ESCRITA)
+      await rosa.click()
+      await expect(page.locator('.sinapse-ram')).toHaveAttribute('data-modo', 'leitura')
+      await expect(balao).toHaveAttribute('data-fala', SOBRE_DENDE_FALA_LEITURA)
+    })
+
+    test(`X4 ${tela}: parados, o azul de Perguntas e o rosa também têm a ferramenta na mão`, async ({ page }) => {
+      await abrir(page)
+      for (const [secao, canvas, botao] of [
+        ['.sinapse-pergunta', '.sinapse-balancim canvas', '.sinapse-balancim-btn'],
+        ['.sinapse-ram', '.sinapse-ram-mascote canvas', '.sinapse-ram-mascote-btn'],
+      ] as const) {
+        await rolarAte(page, secao, 320)
+        const pintados = await page.evaluate(
+          ([doCanvas, doBotao]) => {
+            const alvo = document.querySelector<HTMLCanvasElement>(doCanvas)
+            const caixa = document.querySelector(doBotao)?.getBoundingClientRect()
+            const ctx = alvo?.getContext('2d')
+            if (!alvo || !caixa || !ctx) return 0
+            const { left, top, width } = alvo.getBoundingClientRect()
+            const k = width / alvo.width
+            // O botão do azul acaba onde o corpo acaba, e o do rosa tem o corpo no meio, com os pés na borda de baixo.
+            const doAzul = doBotao.includes('balancim')
+            const direita = doAzul ? caixa.right : (caixa.left + caixa.right) / 2 + 13 * k
+            const pes = doAzul ? (caixa.top + caixa.bottom) / 2 + 14 * k : caixa.bottom
+            const { data } = ctx.getImageData(
+              Math.round((direita - left) / k) + 2,
+              Math.round((pes - top) / k) - 24,
+              10,
+              20,
+            )
+            return Array.from({ length: data.length / 4 }, (_, i) => data[i * 4 + 3]).filter((alfa) => alfa === 255)
+              .length
+          },
+          [canvas, botao] as const,
+        )
+        expect(pintados, `células da ferramenta em ${secao}`).toBeGreaterThan(10)
+      }
     })
   })
 }
