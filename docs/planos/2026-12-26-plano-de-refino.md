@@ -72,6 +72,8 @@ O cartão passa a usar a composição nova (computador e celular). Nada mais no 
 
 ## 1.2 O Dendê no comando (frente 5)
 
+Substituída por [O site é o mundo dos Dendês](2026-12-27-mundo-dos-dendes.md).
+
 **A ideia.** Ele mora na doca, em tamanho 2× (52×56 px; hoje são 26×28, e por isso some). Clicou em algo, ele salta até o ponto, faz um gesto com o corpo, e é o gesto que dispara o que acontece na rede. Fica ali em pose de regência até a rede dar a resposta, perto de 1,4 s, e volta para a doca com um salto de até 300 ms, sem gesto. Um clique novo interrompe a regência ou a volta.
 
 **Prazo: 450 ms, no máximo, entre o clique e o efeito.** Hoje são cerca de 1070 ms. O clique responde na hora de outro jeito: a tecla afunda e ele se agacha para sair.
@@ -412,6 +414,8 @@ Cada PR vai para `develop`, por squash. A frente seguinte só começa com a ante
 **Prova.** _Teste:_ G23 novo, X1, X3, G4, G13, G22 e G29. _Só o Lucas:_ cada texto e cada ⚠. _Só no preview:_ a prévia no WhatsApp, que guarda a imagem antiga por um tempo.
 
 ## 2.9 Frente 5 — Dendê no comando
+
+Substituída por [O site é o mundo dos Dendês](2026-12-27-mundo-dos-dendes.md).
 
 ### Como funciona hoje
 
