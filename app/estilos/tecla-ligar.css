@@ -139,7 +139,7 @@
 
 /* ---------- Capa: sobe e desce dentro do poço ---------- */
 
-/* Corta a capa no fundo do poço, um pixel de arte acima da borda da placa, e deixa espaço em cima para o salto. */
+/* Corta a capa no fundo do poço, um pixel de arte acima da borda da placa, e deixa espaço em cima para o contorno. */
 .sinapse-tecla-janela {
   position: absolute;
   inset: -12px 0 6px;
@@ -195,6 +195,20 @@
 
 /* ---------- Estados ---------- */
 
+/* Desligada, fica para cima, com a luzinha apagada; ligada, fica apertada, com ela acesa. */
+.sinapse-tecla[aria-pressed="false"] {
+  --tecla-luz: var(--color-sinapse-linha);
+  --tecla-nucleo: var(--color-sinapse-fundo-alto);
+}
+
+.sinapse-tecla[aria-pressed="true"] {
+  --tecla-borda: var(--color-sinapse-ceu);
+  --tecla-face: color-mix(in srgb, var(--color-sinapse-ceu) 45%, var(--color-sinapse-fundo-alto));
+  --tecla-quina: var(--color-sinapse-linha);
+  --tecla-canto: var(--color-sinapse-linha);
+  --tecla-brilho: var(--color-sinapse-ceu);
+}
+
 .sinapse-tecla[data-ativo="true"] {
   --tecla-face: color-mix(in srgb, var(--color-sinapse-azul) 20%, var(--color-sinapse-ceu));
   --tecla-brilho: var(--color-sinapse-estrela);
@@ -202,43 +216,34 @@
   --tecla-borda: var(--color-sinapse-ceu);
 }
 
-.sinapse-tecla[data-ativo="true"] .sinapse-tecla-capa {
-  transform: translateY(-2px);
+.sinapse-tecla[aria-pressed="true"][data-ativo="true"] {
+  --tecla-borda: var(--color-sinapse-azul);
+  --tecla-face: color-mix(in srgb, var(--color-sinapse-ceu) 75%, var(--color-sinapse-fundo-alto));
+  --tecla-quina: var(--color-sinapse-ceu);
+  --tecla-brilho: var(--color-sinapse-azul);
 }
 
 .sinapse-tecla[data-apertada="true"],
-.sinapse-tecla[aria-pressed="false"] {
+.sinapse-tecla[aria-pressed="true"] {
   --tecla-sombra: var(--tecla-poco);
+  --tecla-base: var(--tecla-contorno);
 }
 
-.sinapse-tecla[data-apertada="true"] .sinapse-tecla-capa,
 .sinapse-tecla[aria-pressed="false"] .sinapse-tecla-capa {
-  transform: translateY(8px);
   transition: none;
 }
 
-.sinapse-tecla[aria-pressed="false"][data-apertada="true"] .sinapse-tecla-capa {
+.sinapse-tecla[data-apertada="true"] .sinapse-tecla-capa,
+.sinapse-tecla[aria-pressed="true"] .sinapse-tecla-capa {
+  transform: translateY(8px);
+}
+
+.sinapse-tecla[aria-pressed="true"][data-ativo="true"] .sinapse-tecla-capa {
+  transform: translateY(6px);
+}
+
+.sinapse-tecla[aria-pressed="true"][data-apertada="true"] .sinapse-tecla-capa {
   transform: translateY(10px);
-}
-
-.sinapse-tecla[aria-pressed="false"] {
-  --tecla-borda: var(--color-sinapse-ceu);
-  --tecla-base: var(--tecla-contorno);
-  --tecla-face: var(--color-sinapse-fundo-alto);
-  --tecla-quina: var(--color-sinapse-fundo-alto);
-  --tecla-canto: var(--color-sinapse-fundo-alto);
-  --tecla-brilho: var(--color-sinapse-linha);
-  --tecla-luz: var(--color-sinapse-fundo-baixo);
-  --tecla-nucleo: var(--color-sinapse-fundo-baixo);
-}
-
-.sinapse-tecla[aria-pressed="false"][data-ativo="true"],
-.sinapse-tecla[aria-pressed="false"][data-apertada="true"] {
-  --tecla-borda: var(--color-sinapse-azul);
-  --tecla-face: var(--color-sinapse-linha);
-  --tecla-quina: var(--color-sinapse-linha);
-  --tecla-canto: var(--color-sinapse-linha);
-  --tecla-brilho: var(--color-sinapse-ceu);
 }
 
 /* Fora do movimento, a luz ficaria parada num canto da borda. */
@@ -250,41 +255,38 @@
   transform: translateX(0);
 }
 
-/* ---------- Ao ligar: salto, ícone e faísca até a faixa ---------- */
+/* ---------- Ao ligar: a tecla afunda, o ícone troca e a faísca desce até a faixa ---------- */
 
 .sinapse-tecla-lugar[data-retomando="true"] .sinapse-tecla-capa {
-  animation: sinapse-tecla-salto 400ms steps(1, end);
+  animation: sinapse-tecla-afunda 400ms steps(1, end);
 }
 
 .sinapse-tecla-lugar[data-retomando="true"] .sinapse-pausa-metamorfose-tira {
   animation: sinapse-tecla-icone 400ms steps(1, end);
 }
 
-@keyframes sinapse-tecla-salto {
+@keyframes sinapse-tecla-afunda {
   0% {
+    transform: translateY(2px);
+  }
+  8% {
+    transform: translateY(6px);
+  }
+  16% {
+    transform: translateY(10px);
+  }
+  40% {
+    transform: translateY(6px);
+  }
+  58% {
     transform: translateY(8px);
   }
-  10% {
-    transform: translateY(2px);
-  }
-  20% {
-    transform: translateY(-4px);
-  }
-  32% {
-    transform: translateY(-6px);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-  62% {
-    transform: translateY(0);
-  }
   72% {
-    transform: translateY(2px);
+    transform: translateY(10px);
   }
   86%,
   100% {
-    transform: translateY(0);
+    transform: translateY(8px);
   }
 }
 

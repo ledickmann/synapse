@@ -118,7 +118,11 @@ test.describe('X12 play', () => {
         page
           .locator('.sinapse-pausa-metamorfose-tira')
           .evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41 / 16)
+      /** Quanto a capa desceu no poço, em pixels: 0 é a tecla para cima. */
+      const descida = () =>
+        page.locator('.sinapse-tecla-capa').evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)
       expect(await quadroDoIcone(), 'desenho de play com a tecla solta').toBeCloseTo(0)
+      expect(await descida(), 'desligada, a tecla fica para cima').toBe(0)
       await expect(tecla(page)).toHaveAccessibleName('Ligar animações')
 
       await page.evaluate(() => {
@@ -164,6 +168,9 @@ test.describe('X12 play', () => {
       expect(tempos.modo - tempos.acao, 'da ação ao modo ligado (ms)').toBeLessThanOrEqual(100)
       expect(tempos.canvas - tempos.acao, 'da ação ao primeiro canvas pintado (ms)').toBeLessThanOrEqual(1200)
       await expect.poll(quadroDoIcone, 'desenho de pausa com a tecla ligada').toBeCloseTo(-4)
+      await page.mouse.move(0, 0)
+      await tecla(page).evaluate((el) => el.blur())
+      await expect.poll(descida, 'ligada, a tecla fica apertada').toBe(8)
     })
   }
 

@@ -1462,7 +1462,7 @@ test.describe('X4 tecla de ligar: lugar, congelamento e "menos movimento"', () =
 
       const emRepouso = await altura()
       await dedo('touchStart')
-      await expect.poll(altura, 'afundada com o dedo em cima').toBe(emRepouso + 2)
+      await expect.poll(altura, 'afundada com o dedo em cima').toBe(emRepouso + 8)
       await expect(tecla, 'encostar ainda não liga').toHaveAttribute('aria-pressed', 'false')
       await dedo('touchCancel')
       await expect.poll(altura, 'de volta quando o gesto vira rolagem').toBe(emRepouso)
@@ -1470,11 +1470,11 @@ test.describe('X4 tecla de ligar: lugar, congelamento e "menos movimento"', () =
       await tecla.tap()
       await expect(tecla).toHaveAttribute('aria-pressed', 'true')
       await expect(page.locator('[data-retomando="true"]')).toHaveCount(0)
-      await expect.poll(altura, 'ligada, ela sobe').toBe(emRepouso - 8)
+      await expect.poll(altura, 'ligada, ela fica apertada').toBe(emRepouso + 8)
       await dedo('touchStart')
-      await expect.poll(altura, 'ligada, ela ainda responde ao dedo').toBe(emRepouso)
+      await expect.poll(altura, 'ligada, ela ainda responde ao dedo').toBe(emRepouso + 10)
       await dedo('touchCancel')
-      await expect.poll(altura).toBe(emRepouso - 8)
+      await expect.poll(altura).toBe(emRepouso + 8)
     })
   })
 
