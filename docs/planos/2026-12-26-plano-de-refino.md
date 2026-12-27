@@ -579,3 +579,16 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 - **A chave "Bastidores técnicos" ocupa só a largura do rótulo.** Esticada na faixa inteira, competiria com o link.
 - **Saiu também o que só a cópia usava por baixo:** o ramo de 4 quadros e o laço `one-shot` de `componentes/pixel/estados.ts`, e quatro letras da fonte dos selos.
 - **O X7 mede também 320, 412 e 455 px**, com um teste por largura.
+
+**Frente 2, tecla de pausa (2026-12-26)**
+
+- **O Lucas escolheu a A, Tecla ponto final.** Ela é `componentes/TeclaPausa.tsx`, com o desenho em `app/estilos/tecla-pausa.css`.
+- **A crítica mudou seis detalhes da maquete.** A tecla ganhou um contorno escuro, porque o céu tem pixels das mesmas cores. Pausada com o mouse em cima, a borda acende em azul, e o dourado fica só no ícone e no foco. O ponto de luz corre mais rápido atrás da capa e dá a volta em 6,1 s, e não em 7,6. A faísca se abre em duas ao bater na faixa, no lugar de um clarão em degradê. O triângulo e o cadeado foram redesenhados.
+- **A tecla afunda pelo `pointerdown`, e não por `:active`.** No toque, o Chromium atrasa o `:active`, e num toque rápido ele só liga quando o dedo solta.
+- **A tecla se apoia na linha de base real do nome, e não numa medida em `em`.** A fonte do nome tem uma métrica no Windows e outra nos demais sistemas: com medida fixa, a tecla desceria de 1 a 2 px no celular.
+- **O balão vira de lado a partir de 640 px.** Alinhado à direita, cobria o último N do nome, que é da mesma cor.
+- **A faixa cobre qualquer monitor por largura mínima, sem mais uma cópia das palavras.** Sem o botão, sobraria um vazio no fim da volta acima de 2041 px; antes, isso já acontecia acima de uns 2280.
+- **Pausar no ato pegou também o que estava fora da tela.** As seções ainda não vistas faziam a entrada de 420 ms depois do clique.
+- **Retomar não refaz a entrada do nome.** Ela recomeçava do zero e apagaria a tecla no meio do salto. A decodificação em 0 e 1 continua.
+- **Saíram `SPRITE_PAUSA` e `SPRITE_REPRODUZIR`.** Os dois ícones são as pontas da tira de 5 quadros da volta.
+- **Com "menos movimento", a tecla declara `aria-disabled`**, além do `aria-pressed` que o plano manda manter. A explicação vai também na descrição acessível.
