@@ -40,15 +40,21 @@ export function Pente({
   visor,
   chips,
   endereco,
+  recebendo = false,
+  children,
 }: {
   readonly modo: ModoRam
   readonly visor: ReactNode
   readonly chips: ReactNode
   readonly endereco: EnderecoEscrito
+  /** Uma escrita ainda está pousando no chip. */
+  readonly recebendo?: boolean
+  readonly children?: ReactNode
 }) {
   const { hex, binario, linha, batida, chip, legenda } = endereco
   return (
-    <div className="sinapse-ram" data-modo={modo}>
+    <div className="sinapse-ram" data-modo={modo} data-recebendo={recebendo ? '' : undefined}>
+      {children}
       <div className="sinapse-ram-slot">
         <span className="sinapse-ram-trava" aria-hidden="true" />
         <div className="sinapse-ram-pente">

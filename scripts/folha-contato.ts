@@ -14,7 +14,6 @@ registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
 const { montarFolhasDeAcoes } = await import('./folha-acoes.ts')
-const { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } = await import('../componentes/mascote/cenas.ts')
 const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
 const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../componentes/pixel/estados.ts')
 const { CONTRATOS_PASSAGENS_LOTE4, desenharPassagemLote4 } = await import('../componentes/pixel/passagens.ts')
@@ -323,22 +322,7 @@ for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'estados-retorno.png'), montarFolha5Colunas(itensEstados, paleta))
 
-// 7. Folha das cenas vencedoras do Dendê no Lote 3 (D-01..D-04 em antecipação, pico, pausa e queda).
-const pontosDende = [0.1, 0.35, 0.56, 0.8] as const
-const itensCenasDende: ItemFolha[] = []
-for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
-  for (const p of pontosDende) {
-    const q = criarQuadro(contrato.largura, contrato.altura)
-    limparQuadro(q, paleta.fundoBaixo, 0)
-    desenharCenaDendeLote3(contrato.id, q, 0, 0, p, paleta)
-    const rgba = new Uint8ClampedArray(q.col.length)
-    descarregarQuadro(q, rgba)
-    itensCenasDende.push({ w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo })
-  }
-}
-writeFileSync(path.join(PASTA_SAIDA, 'dende-cenas.png'), montarFolha5Colunas(itensCenasDende, paleta))
-
-// 8. Folha das passagens entre seções do Lote 4 (P-01..P-03 em antecipação, pico, pausa e queda).
+// 7. Folha das passagens entre seções do Lote 4 (P-01..P-03 em antecipação, pico, pausa e queda).
 const pontosPassagem = [0.1, 0.36, 0.56, 0.8] as const
 const itensPassagens: ItemFolha[] = []
 for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
@@ -353,7 +337,7 @@ for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'passagens-secoes.png'), montarFolha5Colunas(itensPassagens, paleta))
 
-// 9. Folha da Fenda de Prisma 32-bit refatorada (Lâmina Facetada R-02=A em azul, dourado e pêssego).
+// 8. Folha da Fenda de Prisma 32-bit refatorada (Lâmina Facetada R-02=A em azul, dourado e pêssego).
 const amostrasFenda = [
   { cor: 'azul' as const, progressoX: 0.25, progressoY: 0.48, intensidade: 0.85, tempoMs: 120 },
   { cor: 'azul' as const, progressoX: 0.55, progressoY: 0.44, intensidade: 1, tempoMs: 360 },
@@ -370,7 +354,7 @@ const itensFenda: ItemFolha[] = amostrasFenda.map((estado) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'fenda-prisma.png'), montarFolha5Colunas(itensFenda, paleta))
 
-// 10. As 24 ações, em duas folhas, para pôr ao lado das da maquete.
+// 9. As 24 ações, em duas folhas, para pôr ao lado das da maquete.
 montarFolhasDeAcoes(paleta).forEach((folha, i) => {
   const escala = 3
   const tela = criarTela(folha.w * escala, folha.h * escala, folha.fundo)

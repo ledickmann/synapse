@@ -292,7 +292,9 @@ for (const [width, height] of LARGURAS) {
       await page.addStyleTag({
         content: `.sinapse-balao { opacity: ${larga ? 1 : 0} !important }`,
       })
-      for (const secao of larga ? ['topo', 'trabalhos', 'perguntas', 'contato'] : ['topo']) {
+      // Em 1024 px, o balancim ocupa a margem de Perguntas inteira, e o voador passa por trás da lista.
+      const comVao = ['topo', 'trabalhos', ...(width >= 1200 ? ['perguntas'] : []), 'contato']
+      for (const secao of larga ? comVao : ['topo']) {
         await rolarAte(page, `#${secao}`, secao === 'topo' ? 0 : 40)
         await expect(voador, `zona de voo em ${secao}`).toHaveAttribute('data-zona', /^[-\d]+(,\d+){4}$/)
         await esperarRevelar(page)
@@ -326,8 +328,10 @@ for (const [width, height] of LARGURAS) {
       await rolarAte(page, '#contato .sinapse-botao-grande', height * 0.6)
       await esperarBotaoParar(page)
       const { textos, molduras } = await pecasDaTela(page, '#contato')
-      // Pela margem do celular, o cabo também não passa por trás do formulário.
-      const caixas = larga ? [] : molduras.filter(({ nome }) => !/^(sinapse-botao|canvas) /.test(nome))
+      // Pela margem do celular, o cabo também não passa por trás do formulário. O creme segura a ponta dele.
+      const caixas = larga
+        ? []
+        : molduras.filter(({ nome }) => !/^(sinapse-botao|canvas|sinapse-dende-btn) /.test(nome))
       const cabo = await medirCabo(page, [...textos, ...caixas])
       expect(cabo).not.toBeNull()
       expect(cabo?.meioDoCabo, 'o cabo encosta na borda do botão').not.toBeNull()

@@ -418,39 +418,11 @@
   --trilha-via-h: 15px;
 }
 
-.sinapse-ram-mascote {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  flex-shrink: 0;
-  margin-right: 4px;
-  margin-bottom: -6px;
-}
-
-.sinapse-ram-mascote-btn {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sinapse-ram-mascote-btn .sinapse-mascote {
-  width: 48px;
-  height: 48px;
-  display: block;
-  image-rendering: pixelated;
-}
-
+/* Acima do rosa, que trabalha em pé sobre o pente. */
 .sinapse-ram-balao {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 34px);
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 700;
@@ -1089,14 +1061,8 @@
     padding: 24px;
   }
 
-  .sinapse-ram-mascote-btn {
-    width: 96px;
-    height: 96px;
-  }
-
-  .sinapse-ram-mascote-btn .sinapse-mascote {
-    width: 96px;
-    height: 96px;
+  .sinapse-ram-balao {
+    bottom: calc(100% + 62px);
   }
 
   .sinapse-ram-visor {

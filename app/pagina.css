@@ -485,28 +485,6 @@ main#conteudo-principal:focus {
   overflow: visible;
 }
 
-.sinapse-passeio-btn {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  margin-top: -22px;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sinapse-passeio-btn .sinapse-mascote {
-  width: 40px;
-  height: 40px;
-  display: block;
-  image-rendering: pixelated;
-}
-
 .sinapse-dende-dica {
   position: absolute;
   left: 0;
@@ -723,6 +701,18 @@ main#conteudo-principal:focus {
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
+}
+
+/* O Dendê de uma seção: a obra diz onde ficam o canvas e o botão. As duas ficam por cima das peças da página. */
+.sinapse-oficio {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sinapse-oficio .sinapse-obra,
+.sinapse-oficio .sinapse-dende-btn {
+  z-index: 2;
 }
 
 /* O canto que a obra marca é o de baixo, à esquerda. */
@@ -1269,7 +1259,13 @@ main#conteudo-principal:focus {
   transition-delay: 160ms;
 }
 
-.sinapse-secao[data-visto="true"] .sinapse-conteudo > :nth-child(4) {
+.sinapse-secao[data-visto="true"] .sinapse-conteudo > :nth-child(n + 4) {
+  transition-delay: 240ms;
+}
+
+/* O Dendê da seção só clareia: subindo por conta própria, ele chegaria fora da peça em que trabalha. */
+.sinapse-secao .sinapse-conteudo > .sinapse-oficio {
+  transform: none;
   transition-delay: 240ms;
 }
 
@@ -1281,38 +1277,6 @@ main#conteudo-principal:focus {
   font-size: clamp(24px, 8.2vw, 130px);
   width: fit-content;
   max-width: 100%;
-  padding-right: 48px;
-}
-
-.sinapse-trabalhos-mascote {
-  position: absolute;
-  right: 0;
-  top: -16px;
-  width: 40px;
-  height: 40px;
-}
-
-.sinapse-trabalhos-mascote .sinapse-mascote {
-  width: 40px;
-  height: 40px;
-  display: block;
-}
-
-@media (min-width: 1024px) {
-  .sinapse-trabalhos-titulo {
-    padding-right: 92px;
-  }
-
-  .sinapse-trabalhos-mascote {
-    top: -40px;
-    width: 80px;
-    height: 80px;
-  }
-
-  .sinapse-trabalhos-mascote .sinapse-mascote {
-    width: 80px;
-    height: 80px;
-  }
 }
 
 .sinapse-trabalhos-filtros {
@@ -1734,12 +1698,24 @@ main#conteudo-principal:focus {
   color: var(--color-sinapse-fundo-baixo);
 }
 
+/* No celular, o botão do balancim passa da margem: fica atrás da lista, que recebe o toque dela inteira. */
 .sinapse-perguntas-lista {
+  position: relative;
+  z-index: 1;
   margin-top: 22px;
   display: grid;
   gap: 2px;
   background: var(--color-sinapse-fundo);
   border: 1px solid var(--color-sinapse-linha);
+}
+
+/* Dois seletores a mais que o da obra, para valer sobre ele. */
+.sinapse-oficio .sinapse-balancim-btn.sinapse-dende-btn {
+  z-index: 0;
+}
+
+.sinapse-oficio .sinapse-balancim-btn.sinapse-dende-btn:focus-visible {
+  z-index: 3;
 }
 
 .sinapse-pergunta {
@@ -1884,16 +1860,6 @@ main#conteudo-principal:focus {
   z-index: 1;
 }
 
-.sinapse-contato-topo {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px 18px;
-  width: fit-content;
-  max-width: 100%;
-}
-
 .sinapse-contato-titulo {
   position: relative;
   display: block;
@@ -1902,46 +1868,19 @@ main#conteudo-principal:focus {
   max-width: 100%;
 }
 
-.sinapse-aceno {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  margin-bottom: 4px;
-}
-
-.sinapse-aceno-btn {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sinapse-aceno-btn .sinapse-mascote {
-  width: 48px;
-  height: 48px;
-  display: block;
-  image-rendering: pixelated;
-}
-
+/* No celular ele fala no vão entre o formulário e o botão; daí para cima, ao lado dele, onde a obra marca. */
 .sinapse-aceno-balao {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 4px);
-  padding: 4px 8px;
+  padding: 1px 6px;
   font-family: var(--fonte-sinapse-texto), sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-sinapse-fundo-baixo);
   background: var(--color-sinapse-whatsapp);
-  border: 2px solid var(--color-sinapse-fundo-baixo);
-  box-shadow: 3px 3px 0 var(--color-sinapse-marrom);
+  border: 1px solid var(--color-sinapse-fundo-baixo);
   opacity: 0;
   transform: translateY(4px);
   pointer-events: none;
@@ -2044,6 +1983,7 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-contato-cta {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2058,24 +1998,12 @@ main#conteudo-principal:focus {
 }
 
 @media (min-width: 768px) {
-  .sinapse-aceno-btn {
-    width: 96px;
-    height: 96px;
-  }
-
-  .sinapse-aceno-btn .sinapse-mascote {
-    width: 96px;
-    height: 96px;
-  }
-
   .sinapse-aceno-balao {
-    left: 50%;
     right: auto;
-    transform: translate(-50%, 4px);
-  }
-
-  .sinapse-aceno-balao[data-visivel="true"] {
-    transform: translate(-50%, 0);
+    padding: 4px 8px;
+    font-size: 12px;
+    border-width: 2px;
+    box-shadow: 3px 3px 0 var(--color-sinapse-marrom);
   }
 
   .sinapse-montador {

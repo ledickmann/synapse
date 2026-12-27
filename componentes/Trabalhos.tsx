@@ -33,26 +33,7 @@ import { comReserva } from './tardio'
 
 const FendaPrisma = dynamic(() => comReserva(baixarSecoes().then((m) => m.FendaPrisma)), { ssr: false })
 
-function TrabalhosDendeReservado() {
-  return (
-    <canvas
-      className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-dourado"
-      width={40}
-      height={40}
-      data-mascote=""
-      aria-hidden="true"
-    />
-  )
-}
-
-const TrabalhosDende = dynamic(
-  () =>
-    comReserva(
-      baixarSecoes().then((m) => m.TrabalhosDende),
-      TrabalhosDendeReservado,
-    ),
-  { ssr: false, loading: TrabalhosDendeReservado },
-)
+const TrabalhosDende = dynamic(() => comReserva(baixarSecoes().then((m) => m.TrabalhosDende)), { ssr: false })
 
 const SIZES_TRABALHO = '(max-width: 767px) calc(100vw - 68px), (max-width: 1199px) 46vw, 380px'
 
@@ -144,14 +125,12 @@ function CartaoTrabalho({
   hrefPrincipal,
   hrefCodigo,
   movimento,
-  aoMudarCategoriaAtiva,
 }: {
   readonly arte: EstadoArte
   readonly trabalho: Trabalho
   readonly hrefPrincipal: string
   readonly hrefCodigo: string | null
   readonly movimento: boolean
-  readonly aoMudarCategoriaAtiva: (categoria: CategoriaTrabalho | null) => void
 }) {
   const { ativo: principalAtivo, props: principalProps } = useAtivo()
   const { ativo: detalhesHover, props: detalhesProps } = useAtivo()
@@ -160,17 +139,8 @@ function CartaoTrabalho({
   const extraRef = useRef<HTMLDivElement>(null)
   const rafFeixeRef = useRef(0)
 
-  const ativoNoCartao = principalAtivo || detalhesHover || codigoAtivo
   const cor = COR_CATEGORIA[trabalho.categoria]
   const indice = TRABALHOS_REAIS.indexOf(trabalho)
-
-  useEffect(() => {
-    if (ativoNoCartao) {
-      aoMudarCategoriaAtiva(trabalho.categoria)
-      return () => aoMudarCategoriaAtiva(null)
-    }
-    return undefined
-  }, [ativoNoCartao, trabalho.categoria, aoMudarCategoriaAtiva])
 
   useEffect(() => {
     return () => {
@@ -332,7 +302,6 @@ export function Trabalhos({
 }) {
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [filtro, setFiltro] = useState<'todos' | CategoriaTrabalho>('todos')
-  const [categoriaAtiva, setCategoriaAtiva] = useState<CategoriaTrabalho | null>(null)
 
   const trabalhosValidos = TRABALHOS_REAIS.flatMap((t) => {
     const hrefPrincipal = urlExternaSegura(t.link)
@@ -360,11 +329,6 @@ export function Trabalhos({
           data-solto=""
         >
           {TRABALHOS_TITULO}
-          <span className="sinapse-trabalhos-mascote" data-arte="" aria-hidden="true">
-            <Camada arte={arte} reserva={<TrabalhosDendeReservado />}>
-              <TrabalhosDende movimento={movimento} categoriaAtiva={categoriaAtiva} />
-            </Camada>
-          </span>
           <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
         </h2>
         <p className="sinapse-servicos-apoio">{TRABALHOS_APOIO}</p>
@@ -381,6 +345,9 @@ export function Trabalhos({
             />
           ))}
         </div>
+        <Camada arte={arte}>
+          <TrabalhosDende movimento={movimento} filtro={filtro} />
+        </Camada>
         <div className="sinapse-trabalhos-lista" data-filtro={filtro}>
           {trabalhosVisiveis.map(({ trabalho, hrefPrincipal, hrefCodigo }) => (
             <CartaoTrabalho
@@ -390,7 +357,6 @@ export function Trabalhos({
               hrefPrincipal={hrefPrincipal}
               hrefCodigo={hrefCodigo}
               movimento={movimento}
-              aoMudarCategoriaAtiva={setCategoriaAtiva}
             />
           ))}
         </div>

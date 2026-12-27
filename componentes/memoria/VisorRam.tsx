@@ -37,6 +37,7 @@ function desenhar(
   bytes: readonly number[],
   janela: number,
   foco: Foco,
+  pousados: number | null,
 ): void {
   const { largura, altura } = fonte
   const vao = altura
@@ -44,12 +45,19 @@ function desenhar(
   const cor = foco.modo === 'escrita' ? paleta.rosa : paleta.azul
   const alto = Math.floor((h - altura * 2 - vao) / 2)
   ctx.clearRect(0, 0, w, h)
+  // Como numa RAM: a escrita abre a linha inteira e só depois escolhe a coluna.
+  const abrindo = pousados === 0
+  if (abrindo) {
+    const batida = Math.floor((foco.endereco - janela) / CHIPS)
+    ctx.fillStyle = paraCss(misturarRgb(paleta.fundo, cor, 0.28))
+    ctx.fillRect(0, alto + batida * (altura + vao) - margem, w, altura + margem * 2)
+  }
   bytes.forEach((byte, i) => {
     const batida = Math.floor(i / CHIPS)
     const x = Math.round((centros[i % CHIPS] ?? 0) - (largura * 2 + 1) / 2)
     const y = alto + batida * (altura + vao)
     const endereco = janela + i
-    const emFoco = endereco >= foco.endereco && endereco < foco.endereco + foco.bytes
+    const emFoco = !abrindo && endereco >= foco.endereco && endereco < foco.endereco + foco.bytes
     if (emFoco) {
       ctx.fillStyle = paraCss(misturarRgb(paleta.fundo, cor, 0.55))
       ctx.fillRect(x - margem, y - margem, largura * 2 + 1 + margem * 2, altura + margem * 2)
@@ -66,19 +74,21 @@ export function VisorRam({
   bytes,
   janela,
   foco,
+  pousados,
 }: {
   readonly bytes: readonly number[]
   readonly janela: number
   readonly foco: Foco
+  readonly pousados: number | null
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const atual = useRef({ bytes, janela, foco })
+  const atual = useRef({ bytes, janela, foco, pousados })
   const redesenhar = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    atual.current = { bytes, janela, foco }
+    atual.current = { bytes, janela, foco, pousados }
     redesenhar.current?.()
-  }, [bytes, janela, foco])
+  }, [bytes, janela, foco, pousados])
 
   useEffect(() => {
     const canvas = ref.current
@@ -88,8 +98,8 @@ export function VisorRam({
     let medida: Medida | null = null
     const pintar = () => {
       if (!medida) return
-      const { bytes: valores, janela: inicio, foco: destaque } = atual.current
-      desenhar(ctx, paleta, medida, valores, inicio, destaque)
+      const { bytes: valores, janela: inicio, foco: destaque, pousados: chegaram } = atual.current
+      desenhar(ctx, paleta, medida, valores, inicio, destaque, chegaram)
     }
     const olhar = new ResizeObserver(() => {
       medida = medir(canvas)

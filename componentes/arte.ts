@@ -1,7 +1,7 @@
 // A arte da primeira tela num script só: separadas, o Turbopack repetiria em cada camada o que elas dividem, como o
 // desenho do Dendê e a lei.
 export { TopoDende } from './mascote/TopoDende'
-export { PasseioDende } from './mascote/PasseioDende'
+export { MenuDende } from './mascote/MenuDende'
 export { Voos } from './mascote/Voos'
 export { Mundo } from './Mundo'
 export { CamadaFx } from './pixel/CamadaFx'

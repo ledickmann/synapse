@@ -27,7 +27,6 @@ import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
 import { LinhaDireta } from './LinhaDireta'
-import type { PedidoDaPlaca } from './Memoria'
 import type { ModoRam } from './memoria/foco'
 import { MemoriaReservada } from './memoria/Pente'
 import { Monograma } from './Monograma'
@@ -36,23 +35,6 @@ import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 import { comReserva } from './tardio'
-
-function LeitorReservado() {
-  return (
-    <span className="sinapse-ram-mascote" aria-hidden="true">
-      <span className="sinapse-ram-mascote-btn" />
-    </span>
-  )
-}
-
-const LeitorDende = dynamic(
-  () =>
-    comReserva(
-      baixarSecoes().then((m) => m.LeitorDende),
-      LeitorReservado,
-    ),
-  { ssr: false, loading: LeitorReservado },
-)
 
 const Memoria = dynamic(
   () =>
@@ -115,17 +97,17 @@ export function Sobre({
   const [decimal, setDecimal] = useState(false)
   const [modoRam, setModoRam] = useState<ModoRam>('leitura')
   const [pulso, setPulso] = useState<PulsoPlaca>('nenhum')
-  const [pedido, setPedido] = useState<PedidoDaPlaca | null>(null)
+  const [leiturasDoLugar, setLeiturasDoLugar] = useState(0)
   const timerPulso = useRef(0)
   const calmo = arte === 'fora'
   const [estavaCalmo, setEstavaCalmo] = useState(calmo)
 
-  // A memória nasce sem pedidos guardados; sem isso, ligar repetiria o último toque nas coordenadas ou no Dendê leitor.
+  // A memória nasce sem pedidos guardados; sem isso, ligar repetiria o último toque nas coordenadas.
   if (calmo !== estavaCalmo) {
     setEstavaCalmo(calmo)
     setModoRam('leitura')
     setPulso('nenhum')
-    setPedido(null)
+    setLeiturasDoLugar(0)
   }
 
   const pulsarTrilhas = useCallback(
@@ -140,15 +122,12 @@ export function Sobre({
 
   useEffect(() => () => window.clearTimeout(timerPulso.current), [])
 
-  const pedir = useCallback((tipo: PedidoDaPlaca['tipo']) => {
-    setPedido((antes) => ({ id: (antes?.id ?? 0) + 1, tipo }))
-  }, [])
   const aoLer = useCallback(() => pulsarTrilhas('leitura'), [pulsarTrilhas])
 
   const aoClicarCoordenadas = (evento: MouseEvent<HTMLButtonElement>) => {
     setDecimal((anterior) => !anterior)
     pulsarTrilhas('leitura')
-    pedir('coordenadas')
+    setLeiturasDoLugar((n) => n + 1)
     if (movimento) {
       const rect = evento.currentTarget.getBoundingClientRect()
       const x = evento.clientX > 0 ? evento.clientX : rect.left + rect.width / 2
@@ -156,11 +135,6 @@ export function Sobre({
       if (x > 0 && y > 0) emitirFx({ tipo: 'pcb', x, y, cor: 'azul' })
     }
   }
-
-  const aoAcionarLeitor = useCallback(() => {
-    pedir('proximo')
-    aoLer()
-  }, [pedir, aoLer])
 
   const aoClicarDip = (evento: MouseEvent<HTMLButtonElement>) => {
     aoAlternarRaioX?.()
@@ -288,17 +262,13 @@ export function Sobre({
               </button>
               <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" data-arte="" aria-hidden="true" />
             </div>
-
-            <Camada arte={arte} reserva={<LeitorReservado />}>
-              <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
-            </Camada>
           </div>
 
           <Camada arte={arte} reserva={<MemoriaReservada />}>
             <Memoria
               movimento={movimento}
               lendoAssinatura={linhaDireta.ativo}
-              pedido={pedido}
+              leiturasDoLugar={leiturasDoLugar}
               aoMudarModo={setModoRam}
               aoLer={aoLer}
             />

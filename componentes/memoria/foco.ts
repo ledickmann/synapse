@@ -5,7 +5,13 @@ import type { Escrita } from './memoria'
 export type ModoRam = 'leitura' | 'escrita'
 
 /** Trecho em destaque: um byte ou, nas coordenadas, uma batida inteira. */
-export type Foco = { readonly endereco: number; readonly bytes: number; readonly modo: ModoRam }
+export type Foco = {
+  readonly endereco: number
+  readonly bytes: number
+  readonly modo: ModoRam
+  /** Numa escrita, o que o byte guardava até ela. */
+  readonly antes?: number
+}
 
 /** Mudam junto com outro byte, ou só por rolar a página: não tiram o destaque dele. */
 const CONSEQUENCIAS: ReadonlySet<CampoMemoria> = new Set([
@@ -34,7 +40,7 @@ export function focoDaEscrita(escritas: readonly Escrita[]): Foco | null {
       return !CONSEQUENCIAS.has(campo) && !(campo === 'estado' && mascara === BIT_LIGADO)
     })
     .at(-1)
-  return dela ? { endereco: dela.endereco, bytes: 1, modo: 'escrita' } : null
+  return dela ? { endereco: dela.endereco, bytes: 1, modo: 'escrita', antes: dela.antes } : null
 }
 
 /** Próxima leitura de um chip: as duas batidas da janela à mostra e, depois, a primeira da janela seguinte. */

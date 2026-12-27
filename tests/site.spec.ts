@@ -1196,12 +1196,12 @@ test.describe('X4 movimento reduzido: página estática e completa (1440)', () =
   }) => {
     await abrir(page, 'ligado')
     await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
-    // D-05 Opção A: o Dendê do cabeçalho permanece renderizado em quadro estático 1:1 (sem trocar pixels).
+    // D-05 Opção A: o Dendê do cabeçalho permanece em quadro estático, sem trocar pixels.
     const mascoteCabecalho = page.locator('.sinapse-cabecalho .sinapse-mascote')
     await expect(mascoteCabecalho).toHaveAttribute('data-mascote', '')
     const lerQuadroMascote = () =>
       mascoteCabecalho.evaluate((el) => {
-        const caixa = el.getBoundingClientRect()
+        const caixa = document.querySelector('.sinapse-passeio-btn')?.getBoundingClientRect() ?? new DOMRect()
         let pixelsVisiveis = 0
         let assinatura = ''
         if (el instanceof HTMLCanvasElement) {
@@ -1220,7 +1220,7 @@ test.describe('X4 movimento reduzido: página estática e completa (1440)', () =
     expect(dadosMascoteAntes.largura, 'largura do Dendê do cabeçalho (px)').toBeGreaterThanOrEqual(36)
     expect(
       Math.abs(dadosMascoteAntes.largura - dadosMascoteAntes.altura),
-      'razão quadrada 1:1 do Dendê do cabeçalho',
+      'o lugar do Dendê do cabeçalho é quadrado',
     ).toBeLessThanOrEqual(0.5)
     expect(dadosMascoteAntes.pixelsVisiveis, 'pixels renderizados no canvas do Dendê do cabeçalho').toBeGreaterThan(20)
     await page.waitForTimeout(1500)
@@ -2187,18 +2187,15 @@ test('X8: em tela estreita, o balão do Dendê do topo cabe entre o cabeçalho e
   expect(fora, 'telas em que o balão encosta no cabeçalho ou no nome').toEqual([])
 })
 
-// Camadas com reserva no próprio lugar. As três que faltam não reservam espaço: fundo, efeitos e Fenda.
+// Camadas com reserva no próprio lugar. As que faltam ficam por cima ou por baixo da página, sem ocupar espaço: o fundo, os
+// efeitos, a Fenda e os Dendês de Trabalhos, da memória, de Perguntas e do Contato.
 const LUGARES_DAS_CAMADAS = [
   '.sinapse-pouso',
   '.sinapse-rede',
   '.sinapse-operador',
   '.sinapse-trilhos-jaco-caixa',
-  '#trabalhos .sinapse-mascote-dourado',
-  '.sinapse-ram-mascote',
   '.sinapse-ram',
   '.sinapse-ram-visor',
-  '.sinapse-mascote-perguntas',
-  '.sinapse-aceno',
   '.sinapse-passeio',
 ] as const
 
@@ -2252,6 +2249,8 @@ async function descerPagina(page: Page): Promise<void> {
 async function focarTrabalho(page: Page): Promise<void> {
   await page.locator('.sinapse-trabalhos-filtro').last().focus()
   await page.keyboard.press('Tab')
+  // Com o script dele, o dourado vem antes do primeiro trabalho.
+  if ((await page.locator('.sinapse-dende-btn:focus').count()) > 0) await page.keyboard.press('Tab')
 }
 
 /** Abre a página inteira e devolve os scripts que ela pede sem estarem no HTML. O nome deles muda a cada build. */
@@ -2820,7 +2819,7 @@ test.describe('Fase 6: Quem faz PCB, visor da memória, Dendê Leitor e DIP Raio
     // Dendê Leitor Rosa 32-bit ampliado com canvas data-mascote e mini-balão via attr().
     const leitorBtn = secao.locator('.sinapse-ram-mascote-btn')
     await expect(leitorBtn).toBeVisible()
-    await expect(leitorBtn.locator('canvas.sinapse-mascote')).toHaveAttribute('data-mascote', '')
+    await expect(secao.locator('.sinapse-ram-mascote canvas.sinapse-mascote')).toHaveAttribute('data-mascote', '')
     const dimensoesLeitor = await leitorBtn.evaluate((el) => ({
       largura: el instanceof HTMLElement ? el.offsetWidth : 0,
       altura: el instanceof HTMLElement ? el.offsetHeight : 0,

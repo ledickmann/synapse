@@ -1,8 +1,5 @@
 // A arte das seções abaixo da primeira tela, num script só.
-export { AcenoDende } from './mascote/AcenoDende'
-export { LeitorDende } from './mascote/LeitorDende'
-export { PerguntasDende } from './mascote/PerguntasDende'
-export { TrabalhosDende } from './mascote/TrabalhosDende'
+export { ContatoDende, PerguntasDende, TrabalhosDende } from './mascote/DendesDasSecoes'
 export { RedeDende } from './mascote/RedeDende'
 export { Memoria } from './Memoria'
 export { LinhaDaConta, PainelConta } from './memoria/PainelConta'

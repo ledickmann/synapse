@@ -28,26 +28,7 @@ import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 import { comReserva } from './tardio'
 
-function PerguntasDendeReservado() {
-  return (
-    <canvas
-      className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-perguntas"
-      width={40}
-      height={40}
-      data-mascote=""
-      aria-hidden="true"
-    />
-  )
-}
-
-const PerguntasDende = dynamic(
-  () =>
-    comReserva(
-      baixarSecoes().then((m) => m.PerguntasDende),
-      PerguntasDendeReservado,
-    ),
-  { ssr: false, loading: PerguntasDendeReservado },
-)
+const PerguntasDende = dynamic(() => comReserva(baixarSecoes().then((m) => m.PerguntasDende)), { ssr: false })
 
 type FiltroPergunta = 'todas' | CategoriaPergunta
 
@@ -111,12 +92,10 @@ function Pergunta({
   item,
   indice,
   movimento,
-  aoMudarAberta,
 }: {
   readonly item: ItemPergunta
   readonly indice: number
   readonly movimento: boolean
-  readonly aoMudarAberta: (aberta: boolean) => void
 }) {
   const { ativo, props } = useAtivo()
   const ponte = useAtivo()
@@ -136,7 +115,6 @@ function Pergunta({
   const aoAlternar = (e: ToggleEvent<HTMLDetailsElement>) => {
     const abertoAgora = e.currentTarget.open
     setAberta(abertoAgora)
-    aoMudarAberta(abertoAgora)
     if (rafFeixeRef.current !== 0) {
       cancelAnimationFrame(rafFeixeRef.current)
       rafFeixeRef.current = 0
@@ -215,14 +193,12 @@ export function Perguntas({
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [filtro, setFiltro] = useState<FiltroPergunta>('todas')
   const [cicloFiltro, setCicloFiltro] = useState(0)
-  const [abertas, setAbertas] = useState(0)
   const listaRef = useRef<HTMLDivElement>(null)
 
   const escolherFiltro = useCallback(
     (proximo: FiltroPergunta) => {
       setFiltro(proximo)
       setCicloFiltro((c) => c + 1)
-      setAbertas(0)
       if (!movimento) return
       const r = listaRef.current?.getBoundingClientRect()
       if (r && r.width > 0 && r.height > 0) {
@@ -236,10 +212,6 @@ export function Perguntas({
     [movimento],
   )
 
-  const aoMudarAberta = useCallback((aberta: boolean) => {
-    setAbertas((n) => Math.max(0, n + (aberta ? 1 : -1)))
-  }, [])
-
   const perguntasVisiveis = filtro === 'todas' ? PERGUNTAS : PERGUNTAS.filter((p) => p.categoria === filtro)
 
   return (
@@ -251,16 +223,9 @@ export function Perguntas({
       data-visto={visto ? 'true' : 'false'}
     >
       <div className="sinapse-conteudo sinapse-conteudo-estreito sinapse-perguntas-conteudo">
-        <div className="sinapse-perguntas-topo">
-          <h2 id="sinapse-perguntas-titulo" className="sinapse-h2" data-solto="">
-            {PERGUNTAS_TITULO}
-          </h2>
-          <span className="sinapse-perguntas-mascote" data-arte="" aria-hidden="true">
-            <Camada arte={arte} reserva={<PerguntasDendeReservado />}>
-              <PerguntasDende movimento={movimento} filtro={filtro} abertas={abertas} />
-            </Camada>
-          </span>
-        </div>
+        <h2 id="sinapse-perguntas-titulo" className="sinapse-h2" data-solto="">
+          {PERGUNTAS_TITULO}
+        </h2>
         {raioX && <p className="sinapse-xray-chip">{PERGUNTAS_XRAY_TEXTO}</p>}
         <div className="sinapse-perguntas-filtros" role="group" aria-label={PERGUNTAS_FILTRO_ROTULO}>
           {PERGUNTAS_FILTROS.map((opcao) => (
@@ -274,6 +239,9 @@ export function Perguntas({
             />
           ))}
         </div>
+        <Camada arte={arte}>
+          <PerguntasDende movimento={movimento} filtro={`${filtro} ${cicloFiltro}`} />
+        </Camada>
         <div
           ref={listaRef}
           className="sinapse-perguntas-lista"
@@ -286,7 +254,6 @@ export function Perguntas({
               item={p}
               indice={i}
               movimento={movimento}
-              aoMudarAberta={aoMudarAberta}
             />
           ))}
         </div>

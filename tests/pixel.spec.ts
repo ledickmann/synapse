@@ -11,7 +11,6 @@ import {
   type OpcoesDende,
   type PoseExtraDende,
 } from '../componentes/mascote/dende.ts'
-import { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } from '../componentes/mascote/cenas.ts'
 import { limparRedeDende, notificarReacaoDende, registrarDendeVisivel } from '../componentes/mascote/rede.ts'
 import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
 import {
@@ -985,73 +984,7 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () =
   })
 })
 
-test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
-  test('contratos D-01..D-04 têm dimensões inteiras, 0 vazamento em col, determinismo, fechamento de laço e toleram degeneradas', () => {
-    const margem = 8
-    for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
-      const { id, largura, altura, loop, fps, fasesMs } = contrato
-      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
-      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
-      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
-      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
-
-      // Sem vazamento fora da caixa lógica em `col` ao longo de p em 0..1 (passos de 0,1).
-      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
-      let vazamento: string | null = null
-      for (let k = 0; k <= 10 && vazamento === null; k++) {
-        const p = k / 10
-        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
-        desenharCenaDendeLote3(id, qMaior, margem, margem, p, PALETA_TESTE)
-        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
-          const foraY = y < margem || y >= margem + altura
-          for (let x = 0; x < qMaior.w; x++) {
-            const foraX = x < margem || x >= margem + largura
-            if (!foraX && !foraY) continue
-            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
-            if (a !== 0) {
-              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p} a=${a}`
-              break
-            }
-          }
-        }
-      }
-      expect(vazamento, `${id} sem vazamento col`).toBeNull()
-
-      // Fechamento de laço (ciclico: p=0 == p=1; one-shot: p=1 == p=1.1) e determinismo.
-      const q0 = criarQuadro(largura, altura)
-      const q1 = criarQuadro(largura, altura)
-      const q1b = criarQuadro(largura, altura)
-      const qPicoA = criarQuadro(largura, altura)
-      const qPicoB = criarQuadro(largura, altura)
-      limparQuadro(q0, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qPicoA, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qPicoB, PALETA_TESTE.fundoBaixo, 0)
-      desenharCenaDendeLote3(id, q0, 0, 0, 0, PALETA_TESTE)
-      desenharCenaDendeLote3(id, q1, 0, 0, 1, PALETA_TESTE)
-      desenharCenaDendeLote3(id, q1b, 0, 0, 1.1, PALETA_TESTE)
-      desenharCenaDendeLote3(id, qPicoA, 0, 0, 0.38, PALETA_TESTE)
-      desenharCenaDendeLote3(id, qPicoB, 0, 0, 0.38, PALETA_TESTE)
-
-      expect(qPicoA.col, `${id} determinismo col`).toEqual(qPicoB.col)
-      expect(qPicoA.lit, `${id} determinismo lit`).toEqual(qPicoB.lit)
-      expect(contarPixelsVisiveis(qPicoA.col), `${id} pixels visíveis no pico`).toBeGreaterThan(180)
-      if (loop === 'ciclico') {
-        expect(q0.col, `${id} cíclico fecha col`).toEqual(q1.col)
-        expect(q0.lit, `${id} cíclico fecha lit`).toEqual(q1.lit)
-      } else {
-        expect(q1.col, `${id} one-shot assenta col`).toEqual(q1b.col)
-        expect(q1.lit, `${id} one-shot assenta lit`).toEqual(q1b.lit)
-      }
-
-      // Entradas degeneradas não lançam erro.
-      const qDeg = criarQuadro(largura, altura)
-      desenharCenaDendeLote3(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE)
-      desenharCenaDendeLote3(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
-    }
-  })
-
+test.describe('Dendês da página', () => {
   test('Rede de Dendês (D-01=A) aciona apenas o próximo mascote visível mais próximo e limpa no StrictMode', () => {
     limparRedeDende()
     const recebidos: Array<{ readonly alvo: string; readonly dx: number; readonly dy: number }> = []
@@ -1084,7 +1017,7 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
     expect(notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 700)).toBeNull()
   })
 
-  test('X4: mascotes do Lote 3 congelam com hash de pixels idêntico com menos movimento e somem ao desligar', async ({
+  test('X4: mascotes congelam com hash de pixels idêntico com menos movimento e somem ao desligar', async ({
     browser,
   }) => {
     const lerHashesMascotes = () =>

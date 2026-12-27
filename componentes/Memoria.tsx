@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { useAtivo } from './ativo'
+import { MemoriaDende } from './mascote/DendesDasSecoes'
 import type { Foco, ModoRam } from './memoria/foco'
 import { CHIPS, decodificar, emHex } from './memoria/mapa'
 import { CelulasDoChip, Pente } from './memoria/Pente'
@@ -9,9 +10,6 @@ import { criarPlaca, legendaDo, type EstadoDaPlaca } from './memoria/placa'
 import { memoriaDaVisita, ultimaEscrita } from './memoria/visita'
 import { VisorRam } from './memoria/VisorRam'
 import { emitirFx } from './pixel/fx'
-
-/** Leitura pedida por outra peça da placa. `id` cresce a cada pedido, para o mesmo contar de novo. */
-export type PedidoDaPlaca = { readonly id: number; readonly tipo: 'coordenadas' | 'proximo' }
 
 function ChipRam({
   chip,
@@ -66,36 +64,36 @@ function escrever(estado: EstadoDaPlaca) {
 /**
  * Pente de memória com os 64 bytes desta visita (X13): o visor mostra 16 por vez, em duas batidas, e cada chip guarda
  * os dois dele. Tocar num chip lê a primeira batida, depois a segunda e, no terceiro toque, passa à janela seguinte.
- * Tudo é desenho em nós `aria-hidden` (X3), e nada se mexe sozinho.
+ * Tudo é desenho em nós `aria-hidden` (X3). Só o que a pessoa mudou se mexe: o rosa solda os bits dele no chip.
  */
 export function Memoria({
   movimento,
   lendoAssinatura,
-  pedido,
+  leiturasDoLugar,
   aoMudarModo,
   aoLer,
 }: {
   readonly movimento: boolean
   readonly lendoAssinatura: boolean
-  readonly pedido: PedidoDaPlaca | null
+  /** Quantas vezes as coordenadas foram tocadas. */
+  readonly leiturasDoLugar: number
   readonly aoMudarModo: (modo: ModoRam) => void
   readonly aoLer: () => void
 }) {
   const [placa] = useState(() => criarPlaca(memoriaDaVisita, ultimaEscrita()))
   const estado = useSyncExternalStore(placa.assinar, placa.estado, placa.estado)
-  const ultimoPedido = useRef(0)
-  const { bytes, janela, foco, escolhido } = estado
+  const ultimaLeitura = useRef(0)
+  const { bytes, janela, foco, escolhido, pousados } = estado
 
   useEffect(() => aoMudarModo(foco.modo), [foco.modo, aoMudarModo])
 
   useEffect(() => placa.lerAssinatura(lendoAssinatura), [placa, lendoAssinatura])
 
   useEffect(() => {
-    if (!pedido || pedido.id === ultimoPedido.current) return
-    ultimoPedido.current = pedido.id
-    if (pedido.tipo === 'coordenadas') placa.lerCoordenadas()
-    else placa.lerProximo()
-  }, [pedido, placa])
+    if (leiturasDoLugar === ultimaLeitura.current) return
+    ultimaLeitura.current = leiturasDoLugar
+    placa.lerCoordenadas()
+  }, [leiturasDoLugar, placa])
 
   const aoTocar = useCallback(
     (chip: number, evento: MouseEvent<HTMLButtonElement>) => {
@@ -109,11 +107,17 @@ export function Memoria({
     [placa, aoLer, movimento],
   )
 
+  const lerProximo = useCallback(() => {
+    placa.lerProximo()
+    aoLer()
+  }, [placa, aoLer])
+
   return (
     <Pente
       modo={foco.modo}
       endereco={escrever(estado)}
-      visor={<VisorRam bytes={bytes} janela={janela} foco={foco} />}
+      recebendo={pousados !== null}
+      visor={<VisorRam bytes={bytes} janela={janela} foco={foco} pousados={pousados} />}
       chips={Array.from({ length: CHIPS }, (_, chip) => (
         <ChipRam
           key={chip}
@@ -125,6 +129,8 @@ export function Memoria({
           aoTocar={aoTocar}
         />
       ))}
-    />
+    >
+      <MemoriaDende movimento={movimento} placa={placa} aoTocar={lerProximo} />
+    </Pente>
   )
 }

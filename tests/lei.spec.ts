@@ -152,9 +152,9 @@ const LUGARES = {
   pouso: '.sinapse-pouso-btn',
   passeio: '.sinapse-passeio-btn',
   operador: '.sinapse-operador-canvas',
-  trabalhos: '.sinapse-trabalhos-mascote canvas',
+  trabalhos: '.sinapse-trabalhos-mascote-btn',
   leitor: '.sinapse-ram-mascote-btn',
-  perguntas: '.sinapse-perguntas-mascote canvas',
+  perguntas: '.sinapse-balancim-btn',
   aceno: '.sinapse-aceno-btn',
 } as const
 
@@ -199,17 +199,25 @@ async function abrirVigiada(page: Page): Promise<void> {
 const lerMarca = (page: Page, marca: string) =>
   page.locator('.sinapse-invol').evaluate((raiz, nome) => Number(raiz.dataset[nome] ?? 0), marca)
 
-const naTela = (page: Page) =>
+/** Quem está à vista. `folga` conta também quem está a esses pixels da borda da janela. */
+const naTela = (page: Page, folga = 0) =>
   page.evaluate(
-    (lugares) =>
+    ([lugares, sobra]) =>
       Object.entries(lugares).flatMap(([id, seletor]) => {
         const caixa = document.querySelector(seletor)?.getBoundingClientRect()
         if (!caixa || caixa.width === 0) return []
         const [x, y] = [(caixa.left + caixa.right) / 2, (caixa.top + caixa.bottom) / 2]
-        return x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight ? [{ id, x, y }] : []
+        const dentro = x >= -sobra && x <= innerWidth + sobra && y >= -sobra && y <= innerHeight + sobra
+        return dentro ? [{ id, x, y }] : []
       }),
-    LUGARES,
+    [LUGARES, folga] as const,
   )
+
+const balancimAVista = (page: Page) =>
+  page.locator('.sinapse-balancim canvas').evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect()
+    return bottom > 0 && top < innerHeight
+  })
 
 /** Aciona e devolve a reação: quem, o quê, onde e quanto demorou. */
 async function reagirA(page: Page, acionar: () => Promise<void>) {
@@ -285,9 +293,13 @@ for (const [tela, opcoes] of [
         await centralizar(alvo)
         await alvo.focus()
         // Antes de acionar: a resposta que se abre empurra a página, e com ela quem estava à vista.
-        const presentes = (await naTela(page)).map(({ id }) => id)
+        const presentes = await naTela(page)
+        const aceitos: string[] = (await naTela(page, 12)).map(({ id }) => id)
+        if (presentes.length === 0) aceitos.push('voador')
+        // O balancim percorre a lista inteira: ele atende mesmo partindo de fora da tela.
+        if (/pergunta/.test(texto) && (await balancimAVista(page))) aceitos.splice(0, Infinity, 'perguntas')
         const { quem, ato, comecouMs, golpeMs } = await reagirA(page, () => page.keyboard.press('Enter'))
-        expect(presentes.length > 0 ? presentes : ['voador'], texto).toContain(quem)
+        expect(aceitos, texto).toContain(quem)
         expect(ato, `${texto}, por ${quem}`).toBe(atoDe(acao(texto), quem as Parameters<typeof atoDe>[1]))
         const prazo = quem === 'leitor' ? 1200 : 600
         if (comecouMs > 100 || golpeMs > prazo) atrasos.push(`${texto}: ${comecouMs | 0} e ${golpeMs | 0} ms`)
@@ -477,18 +489,38 @@ test('X10: mudar de seção ao rolar faz o Dendê do menu lançar um bloco no it
   await page.goto('/')
   await ligar(page)
   await expect.poll(() => lerMarca(page, 'golpe')).toBe(1)
-  await page.evaluate(() => {
-    Object.assign(window, { __voos: [] as string[] })
-    const voos = (window as unknown as { __voos: string[] }).__voos
-    for (const tela of document.querySelectorAll('.sinapse-voo')) {
-      new MutationObserver(() => {
-        if (!tela.hasAttribute('hidden')) voos.push(tela.getAttribute('data-quem') ?? '')
-      }).observe(tela, { attributes: true, attributeFilter: ['hidden'] })
-    }
-    document.querySelector('#trabalhos')?.scrollIntoView({ behavior: 'instant' })
-  })
-  await expect(page.locator('.sinapse-nav-link[aria-current="location"]')).toHaveText('Trabalhos')
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __voos: string[] }).__voos)).toEqual(['passeio'])
+  /** Rola até a seção e mede quanto o bloco demora para acender o item dela, a contar de o menu mudar. */
+  const demora = (secao: string) =>
+    page.evaluate(
+      (id) =>
+        new Promise<number>((pronto) => {
+          const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-passeio-obra canvas')
+          const item = document.querySelector(`.sinapse-nav-link[href="#${id}"]`)
+          const quadradinho = item?.querySelector('.sinapse-nav-neuronio')?.getBoundingClientRect()
+          const ctx = canvas?.getContext('2d')
+          if (!canvas || !quadradinho || !ctx) return pronto(Infinity)
+          const { left, top } = canvas.getBoundingClientRect()
+          const [x, y] = [
+            quadradinho.left + quadradinho.width / 2 - left,
+            quadradinho.top + quadradinho.height / 2 - top,
+          ]
+          let mudouMs = 0
+          const olhar = (agora: number) => {
+            if (mudouMs === 0 && item?.hasAttribute('aria-current')) mudouMs = agora
+            const { data } = ctx.getImageData(Math.round(x) - 1, Math.round(y) - 1, 3, 3)
+            if (mudouMs > 0 && data.some((valor, i) => i % 4 === 3 && valor > 0)) return pronto(agora - mudouMs)
+            if (mudouMs > 0 && agora - mudouMs > 3000) return pronto(Infinity)
+            requestAnimationFrame(olhar)
+          }
+          requestAnimationFrame(olhar)
+          document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
+        }),
+      secao,
+    )
+  for (const secao of ['trabalhos', 'quem', 'perguntas']) {
+    expect(await demora(secao), secao).toBeLessThanOrEqual(700)
+    await page.waitForTimeout(1500)
+  }
   expect(await lerMarca(page, 'reacoes')).toBe(1)
 })
 

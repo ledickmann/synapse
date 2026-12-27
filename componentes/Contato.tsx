@@ -34,22 +34,7 @@ import { dividirTrechoAlterado } from './pixel/trecho'
 import { useRevelar } from './revelar'
 import { comReserva } from './tardio'
 
-function AcenoReservado() {
-  return (
-    <span className="sinapse-aceno" aria-hidden="true">
-      <span className="sinapse-aceno-btn" />
-    </span>
-  )
-}
-
-const AcenoDende = dynamic(
-  () =>
-    comReserva(
-      baixarSecoes().then((m) => m.AcenoDende),
-      AcenoReservado,
-    ),
-  { ssr: false, loading: AcenoReservado },
-)
+const ContatoDende = dynamic(() => comReserva(baixarSecoes().then((m) => m.ContatoDende)), { ssr: false })
 
 function LinkRodape({ href, rotulo }: { readonly href: string; readonly rotulo: string }) {
   const { ativo, props } = useAtivo()
@@ -185,22 +170,18 @@ export function Contato({
   movimento,
   raioX = false,
   assunto: assuntoControlado,
-  pulsoAssuntoExterno = 0,
   aoMudarAssunto,
 }: {
   readonly arte: EstadoArte
   readonly movimento: boolean
   readonly raioX?: boolean
   readonly assunto?: AssuntoWhatsApp
-  readonly pulsoAssuntoExterno?: number
   readonly aoMudarAssunto?: (assunto: AssuntoWhatsApp) => void
 }) {
   const [ref, visto] = useRevelar<HTMLElement>(movimento)
   const [assuntoLocal, setAssuntoLocal] = useState<AssuntoWhatsApp>('site')
   const [formato, setFormato] = useState<FormatoWhatsApp>('qualquer')
   const [botaoAtivo, setBotaoAtivo] = useState(false)
-  const [pulsoLocal, setPulsoLocal] = useState(0)
-  const [direcaoChip, setDirecaoChip] = useState<-1 | 0 | 1>(0)
   const [digitacao, setDigitacao] = useState<{
     readonly prefixo: string
     readonly alterado: string
@@ -210,7 +191,6 @@ export function Contato({
   const timerDigRef = useRef(0)
 
   const assunto = assuntoControlado ?? assuntoLocal
-  const pulsoDende = pulsoLocal + pulsoAssuntoExterno
   const mensagem = montarMensagemWhatsApp(assunto, formato)
   const hrefWhatsApp = linkWhatsApp(mensagem)
 
@@ -260,24 +240,15 @@ export function Contato({
 
   const escolherAssunto = (proximo: AssuntoWhatsApp) => {
     const proximaMsg = montarMensagemWhatsApp(proximo, formato)
-    const dir: -1 | 0 | 1 = proximo === 'site' ? -1 : proximo === 'sistema' ? 0 : 1
-    setDirecaoChip(dir)
-    if (aoMudarAssunto) {
-      aoMudarAssunto(proximo)
-    } else {
-      setAssuntoLocal(proximo)
-      setPulsoLocal((n) => n + 1)
-    }
+    if (aoMudarAssunto) aoMudarAssunto(proximo)
+    else setAssuntoLocal(proximo)
     iniciarRedigitacao(mensagem, proximaMsg)
     pulsarPrevia()
   }
 
   const escolherFormato = (proximo: FormatoWhatsApp) => {
     const proximaMsg = montarMensagemWhatsApp(assunto, proximo)
-    const dir: -1 | 0 | 1 = proximo === 'qualquer' ? -1 : proximo === 'presencial' ? 0 : 1
-    setDirecaoChip(dir)
     setFormato(proximo)
-    setPulsoLocal((n) => n + 1)
     iniciarRedigitacao(mensagem, proximaMsg)
     pulsarPrevia()
   }
@@ -294,24 +265,14 @@ export function Contato({
     >
       <span className="sinapse-crista-brasas" data-arte="" aria-hidden="true" />
       <div className="sinapse-conteudo">
-        <div className="sinapse-contato-topo">
-          <h2
-            id="sinapse-contato-titulo"
-            className="sinapse-titulo-gigante sinapse-contato-titulo sinapse-titulo-trilha"
-            data-solto=""
-          >
-            {CONTATO_TITULO}
-            <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
-          </h2>
-          <Camada arte={arte} reserva={<AcenoReservado />}>
-            <AcenoDende
-              movimento={movimento}
-              botaoAtivo={botaoAtivo}
-              pulsoExterno={pulsoDende}
-              direcaoChip={direcaoChip}
-            />
-          </Camada>
-        </div>
+        <h2
+          id="sinapse-contato-titulo"
+          className="sinapse-titulo-gigante sinapse-contato-titulo sinapse-titulo-trilha"
+          data-solto=""
+        >
+          {CONTATO_TITULO}
+          <span className="sinapse-titulo-pcb" data-arte="" aria-hidden="true" />
+        </h2>
 
         <p className="sinapse-contato-texto" data-solto="">
           {CONTATO_TEXTO}
@@ -390,6 +351,9 @@ export function Contato({
           <p className="sinapse-contato-dica" data-solto="" data-testid="contato-horario">
             {CONTATO_CARGA_DICA}
           </p>
+          <Camada arte={arte}>
+            <ContatoDende movimento={movimento} botaoAtivo={botaoAtivo} />
+          </Camada>
         </div>
       </div>
     </section>

@@ -95,7 +95,6 @@ export function Pagina({
   const [secoesVistas, setSecoesVistas] = useState<Readonly<Record<string, boolean>>>({})
   const [servicoExterno, setServicoExterno] = useState<PedidoServicoExterno | null>(null)
   const [assuntoContato, setAssuntoContato] = useState<AssuntoWhatsApp>('site')
-  const [pulsoContato, setPulsoContato] = useState(0)
   const seqServicoRef = useRef(0)
 
   const aoMudarSecao = useCallback((id: string) => {
@@ -116,11 +115,6 @@ export function Pagina({
     },
     [ligado],
   )
-
-  const escolherAssuntoContato = useCallback((assunto: AssuntoWhatsApp) => {
-    setAssuntoContato(assunto)
-    setPulsoContato((n) => n + 1)
-  }, [])
 
   return (
     <div
@@ -170,7 +164,7 @@ export function Pagina({
           raioX={raioX}
           aoLigar={() => ligar('servicos')}
           servicoExterno={servicoExterno}
-          aoEscolherContato={escolherAssuntoContato}
+          aoEscolherContato={setAssuntoContato}
           blocoProcesso={blocoProcesso}
         />
         <DitherDivider variante="ceu" passagem={Boolean(secoesVistas.trabalhos)} />
@@ -184,8 +178,7 @@ export function Pagina({
           movimento={movimento}
           raioX={raioX}
           assunto={assuntoContato}
-          pulsoAssuntoExterno={pulsoContato}
-          aoMudarAssunto={escolherAssuntoContato}
+          aoMudarAssunto={setAssuntoContato}
         />
       </main>
       <Rodape

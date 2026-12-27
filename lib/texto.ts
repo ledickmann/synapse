@@ -103,7 +103,7 @@ export const SOBRE_ROTAS = {
 export const SOBRE_TRAJETORIA_TITULO = 'De onde vem a experiência'
 export const SOBRE_LINKEDIN_ROTULO = 'Ver perfil no LinkedIn'
 export const AVISO_NOVA_ABA = '(abre em nova aba)'
-export const SOBRE_DENDE_ROTULO = 'Acionar Dendê leitor nos chips da RAM'
+export const SOBRE_DENDE_ROTULO = 'Dendê rosa, que grava na memória: toque para ele ler o próximo byte'
 export const SOBRE_DENDE_FALA_LEITURA = 'lendo a memória'
 export const SOBRE_DENDE_FALA_ESCRITA = 'gravando na memória'
 /** Placa de Quem faz: o telefone nunca entra aqui, só no `href` do link (X7). */
@@ -154,6 +154,8 @@ export const SERVICOS_PROCESSO_SUBTITULO = 'Quatro etapas, todas direto comigo p
 export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa: a rede neural reconhece cada serviço pelo desenho.'
 export const REDE_BOTAO_RUIDO = 'Bagunçar'
 export const REDE_BOTAO_RESTAURAR = 'Restaurar'
+export const TRABALHOS_DENDE_ROTULO = 'Dendê dourado, que prega os quadros: toque para ele reagir'
+export const PERGUNTAS_DENDE_ROTULO = 'Dendê azul no balancim, que abre as perguntas: toque para ele reagir'
 export const REDE_DENDE_ROTULO = 'Dendê azul, que põe os blocos na rede: toque para ele reagir'
 export const REDE_CONTA = {
   titulo: 'memória',
@@ -283,7 +285,7 @@ export const CONTATO_MONTADOR_ASSUNTO = 'Escolha o assunto (opcional):'
 export const CONTATO_MONTADOR_FORMATO = 'Como prefere conversar:'
 export const CONTATO_MONTADOR_PREVIA_ROTULO = 'Sua mensagem sai pronta:'
 export const CONTATO_CARGA_DICA = `Respondo de ${DIAS_ATENDIMENTO}, ${HORAS_ATENDIMENTO.split(' e ').map(semQuebra).join(' e ')}.`
-export const CONTATO_DENDE_ROTULO = 'Dendê acenando no contato: toque para reagir'
+export const CONTATO_DENDE_ROTULO = 'Dendê creme, que liga o cabo no botão: toque para ele reagir'
 export const CONTATO_DENDE_FALAS: readonly string[] = ['chama aí', 'mensagem pronta', 'vamos conversar']
 export const CONTATO_XRAY_TEXTO =
   'Contato: montador em 2 toques com link dinâmico wa.me, Farol WhatsApp e Dendê acenando 32-bit'

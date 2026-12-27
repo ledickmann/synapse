@@ -108,24 +108,25 @@ export function lugarDoBit(i: number, abertura = 1): Ponto {
   return [13 + Math.cos(angulo) * longe * 1.2, 10 + Math.sin(angulo) * longe]
 }
 
-/** Os 8 bits de `byte` saindo da cabeça, com a origem no canto do corpo. */
-export function desenharBits(p: Pincel, tMs: number, byte: number, cor: Rgb): void {
+/** Os 8 bits de `byte` saindo da cabeça, com a origem no canto do corpo. `desvio` leva o leque aberto para o lado. */
+export function desenharBits(p: Pincel, tMs: number, byte: number, cor: Rgb, desvio = 0): void {
   for (let i = 0; i < 8; i++) {
     const abertura = (tMs - i * BITS.cadenciaMs) / BITS.vooMs
     if (abertura <= 0) continue
-    const [x, y] = lugarDoBit(i, abertura)
+    const [noLeque, y] = lugarDoBit(i, abertura)
+    const x = noLeque + desvio * Math.min(1, abertura)
     const aceso = ((byte >> (7 - i)) & 1) === 1
     if (aceso) p.halo(x, y, 4, 0.4, cor)
     p.bloco(x, y, 5, cor, aceso, Math.min(1, abertura * 1.4))
   }
 }
 
-/** `byte` é o que ele ergue. */
-export function erguerByte(p: Pincel, tMs: number, byte: number, opcoes: OpcoesAto = {}): void {
+/** `byte` é o que ele ergue; `desvio`, o de `desenharBits`. */
+export function erguerByte(p: Pincel, tMs: number, byte: number, opcoes: OpcoesAto = {}, desvio = 0): void {
   const cor = opcoes.cor ?? p.paleta.azul
   p.halo(13, 12, 24, 0.3, cor)
   p.corpo({ estado: 'firing', pose: 'espreguicar', expr: 'focus', spark: 1, ...chao(opcoes) })
-  desenharBits(p, tMs, byte, cor)
+  desenharBits(p, tMs, byte, cor, desvio)
 }
 
 export const erguer: DesenharAto = (p, tMs, opcoes) => erguerByte(p, tMs % 2400, 65, opcoes)
