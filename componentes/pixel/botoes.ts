@@ -40,13 +40,13 @@ export const CONTRATO_B02_TECLA_SMD: ContratoAnimacaoBotao = {
   loop: 'one-shot',
 }
 
-/** Contrato da metamorfose de retorno do botão Pausar/Retomar (B-03=A, `8x8` lógico). */
+/** Contrato do ícone da tecla de pausa na volta ao movimento (B-03=A, `8x8` lógico), sobre a face da tecla. */
 export const CONTRATO_B03_METAMORFOSE: ContratoAnimacaoBotao = {
   id: 'B-03',
   sprite: SPRITE_PAUSA_RETOMAR,
-  fundo: 'fundoBaixo',
+  fundo: 'ceu',
   fasesMs: { subida: 110, pico: 80, pausa: 80, queda: 130 },
-  coresPermitidas: ['texto', 'dourado', 'estrela'],
+  coresPermitidas: ['texto', 'dourado'],
   loop: 'one-shot',
 }
 

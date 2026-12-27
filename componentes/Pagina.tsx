@@ -15,6 +15,7 @@ import { DitherDivider } from './pixel/DitherDivider'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
 import { comReserva } from './tardio'
+import type { OrigemPausa } from './TeclaPausa'
 import { Trabalhos } from './Trabalhos'
 
 // Camadas canvas puramente visuais, carregadas depois da hidratação: ficam fora do JS inicial (G10) e nem são baixadas
@@ -36,7 +37,7 @@ function assinarMovimento(aoMudar: () => void): () => void {
 
 /**
  * Invólucro da página, dono de `data-motion` ("normal" ou "reduzido"), `data-pronto`
- * (true depois da hidratação) e dos estados compartilhados (`raioX`, `aberturaSeq`, `servicoExterno`).
+ * (true depois da hidratação) e dos estados compartilhados (`pausa`, `raioX`, `aberturaSeq`, `servicoExterno`).
  * O HTML do servidor já traz o texto inteiro, os divisores Bayer 4x4 e os blocos estáticos (X3, X4, G10).
  */
 export function Pagina({
@@ -51,7 +52,8 @@ export function Pagina({
   const [pronto, setPronto] = useState(false)
   const reduzido = useSyncExternalStore(assinarMovimento, prefereMovimentoReduzido, () => false)
   const [pausadoManual, setPausadoManual] = useState(false)
-  const animacoesPausadas = reduzido || pausadoManual
+  const pausa: OrigemPausa = reduzido ? 'aparelho' : pausadoManual ? 'pessoa' : null
+  const animacoesPausadas = pausa !== null
   const movimento = pronto && !animacoesPausadas
 
   useEffect(() => {
@@ -83,8 +85,8 @@ export function Pagina({
   }, [])
 
   const alternarAnimacoes = useCallback(() => {
-    if (!reduzido) setPausadoManual((atual) => !atual)
-  }, [reduzido])
+    setPausadoManual((atual) => !atual)
+  }, [])
 
   const selecionarServicoExterno = useCallback((servico: Servico) => {
     setServicoExterno({ id: ++seqServicoRef.current, servico })
@@ -116,7 +118,7 @@ export function Pagina({
         <Hero
           movimento={movimento}
           raioX={raioX}
-          animacoesPausadas={animacoesPausadas}
+          pausa={pausa}
           aoSelecionarServico={selecionarServicoExterno}
           aoAlternarAnimacoes={alternarAnimacoes}
         />

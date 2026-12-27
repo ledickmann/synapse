@@ -39,8 +39,8 @@ export const HERO_DENDE_FALAS: readonly string[] = ['oi', 'clique em LUCAS', 'ch
 
 export const HERO_DENDE_ROTULO = 'Dendê pousado no nome: toque para reagir'
 export const HERO_PALAVRA_ACAO = 'ativar efeito visual de decodificação'
-export const HERO_PAUSAR_CURTO = 'Pausar'
-export const HERO_PAUSAR_COMPLEMENTO = ' animações'
+export const HERO_PAUSAR = 'Pausar animações'
+export const HERO_PAUSA_APARELHO = 'Seu aparelho pede menos movimento'
 export const HERO_XRAY_TEXTO = 'Hero: decodificação binária sob demanda, brasas PixelFX e Dendê 32-bit'
 
 export const H1 = `Faço o site do seu negócio em ${MUNICIPIO}.`

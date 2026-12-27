@@ -1,0 +1,484 @@
+/* Tecla de pausa, o ponto final do nome no hero (WCAG 2.2.2 / X4).
+   Arte de 22×22 em U = 2 px, feita de caixas e sombras duras, que o navegador encaixa no pixel da tela mesmo quando
+   o nome termina em fração de pixel. */
+
+/* Uma linha de texto igual à do nome, colada no pé dela: as duas têm a mesma linha de base em qualquer sistema. */
+.sinapse-tecla-lugar {
+  position: absolute;
+  /* O limite segura a tecla na tela quando a pessoa aumenta o espaço entre as letras (WCAG 1.4.12). */
+  left: min(calc(100% + 24px), calc(100vw - 2 * var(--gutter) - 44px));
+  bottom: 0;
+  width: 44px;
+}
+
+/* Caixa vazia: assenta na linha de base, e a tecla se apoia nela. */
+.sinapse-tecla-prumo {
+  position: relative;
+  display: inline-block;
+}
+
+.sinapse-tecla {
+  --tecla-borda: color-mix(in srgb, var(--color-sinapse-linha) 60%, var(--color-sinapse-fundo-alto));
+  --tecla-poco: var(--color-sinapse-fundo-baixo);
+  --tecla-base: var(--color-sinapse-fundo);
+  --tecla-sombra: var(--color-sinapse-fundo);
+  --tecla-contorno: var(--color-sinapse-fundo-baixo);
+  --tecla-face: var(--color-sinapse-ceu);
+  --tecla-brilho: var(--color-sinapse-azul);
+  --tecla-quina: color-mix(in srgb, var(--color-sinapse-azul) 45%, var(--color-sinapse-ceu));
+  --tecla-canto: var(--color-sinapse-linha);
+  --tecla-luz: var(--color-sinapse-azul);
+  --tecla-nucleo: var(--color-sinapse-estrela);
+  --tecla-volta: 6130ms;
+
+  position: absolute;
+  left: 0;
+  /* O pé da placa fica na base das letras; só a base da tecla passa dela. */
+  bottom: -2px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--color-sinapse-texto);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sinapse-tecla span,
+.sinapse-tecla i {
+  display: block;
+}
+
+/* ---------- Placa e poço ---------- */
+
+.sinapse-tecla-placa {
+  position: absolute;
+  inset: 6px 2px 2px;
+  background: var(--tecla-borda);
+  /* O contorno escuro separa a tecla dos pixels do céu, que têm as mesmas cores dela. */
+  box-shadow:
+    0 2px 0 var(--tecla-base),
+    -4px 0 0 var(--tecla-contorno),
+    4px 0 0 var(--tecla-contorno),
+    0 -2px 0 var(--tecla-contorno),
+    0 4px 0 var(--tecla-contorno);
+}
+
+.sinapse-tecla-placa::before {
+  content: "";
+  position: absolute;
+  inset: 2px -2px;
+  background: var(--tecla-borda);
+}
+
+.sinapse-tecla-placa::after {
+  content: "";
+  position: absolute;
+  inset: 2px 0;
+  background: linear-gradient(var(--tecla-sombra), var(--tecla-sombra)) right bottom / 2px 24px no-repeat
+    var(--tecla-poco);
+}
+
+/* ---------- Ponto de luz: anda de pixel em pixel pela borda e passa por trás da capa ---------- */
+
+.sinapse-tecla-luz {
+  position: absolute;
+  left: 0;
+  top: 6px;
+}
+
+.sinapse-tecla-luz i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: var(--color-sinapse-azul);
+  animation: sinapse-tecla-volta-na-borda var(--tecla-volta) infinite;
+}
+
+.sinapse-tecla-luz i:nth-child(1) {
+  background: var(--color-sinapse-estrela);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-sinapse-azul) 45%, transparent);
+}
+
+/* O rastro vem um e dois passos atrás; o atraso é negativo para ele já nascer no lugar. */
+.sinapse-tecla-luz i:nth-child(2) {
+  animation-delay: calc(100ms - var(--tecla-volta));
+}
+
+.sinapse-tecla-luz i:nth-child(3) {
+  opacity: 0.6;
+  animation-delay: calc(200ms - var(--tecla-volta));
+}
+
+/* Em cima, atrás da capa, o passo é de 30 ms: a 100 ms, a luz sumiria por quase dois segundos. */
+@keyframes sinapse-tecla-volta-na-borda {
+  0% {
+    transform: translate(0, 0);
+    animation-timing-function: steps(21, end);
+  }
+  10.28% {
+    transform: translate(42px, 0);
+    animation-timing-function: steps(17, end);
+  }
+  38.01% {
+    transform: translate(42px, 34px);
+    animation-timing-function: steps(21, end);
+  }
+  72.27% {
+    transform: translate(0, 34px);
+    animation-timing-function: steps(17, end);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* ---------- Capa: sobe e desce dentro do poço ---------- */
+
+/* Corta a capa no fundo do poço, um pixel de arte acima da borda da placa, e deixa espaço em cima para o salto. */
+.sinapse-tecla-janela {
+  position: absolute;
+  inset: -12px 0 6px;
+  overflow: hidden;
+}
+
+.sinapse-tecla-capa {
+  position: absolute;
+  left: 4px;
+  top: 16px;
+  width: 36px;
+  height: 26px;
+  background:
+    linear-gradient(var(--tecla-nucleo), var(--tecla-nucleo)) 28px 2px / 2px 2px no-repeat,
+    linear-gradient(var(--tecla-luz), var(--tecla-luz)) 28px 2px / 4px 4px no-repeat,
+    var(--tecla-face);
+  box-shadow:
+    inset 0 -2px 0 var(--tecla-quina),
+    inset 2px 0 0 var(--tecla-quina),
+    inset -2px 0 0 var(--tecla-canto),
+    0 12px 0 var(--color-sinapse-linha);
+  transition: transform 100ms steps(2, end);
+}
+
+.sinapse-tecla-capa::before {
+  content: "";
+  position: absolute;
+  inset: -2px 2px auto;
+  height: 2px;
+  background: var(--tecla-brilho);
+  box-shadow: 0 -2px 0 var(--tecla-contorno);
+}
+
+.sinapse-tecla-capa::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: 2px;
+  height: 12px;
+  background: var(--color-sinapse-fundo-alto);
+}
+
+.sinapse-tecla-capa .sinapse-tecla-icone,
+.sinapse-tecla-cadeado {
+  position: absolute;
+  left: 10px;
+  top: 4px;
+}
+
+.sinapse-tecla-cadeado {
+  display: none;
+}
+
+.sinapse-tecla-icone .sinapse-pausa-metamorfose-tira {
+  transform: translateX(-64px);
+}
+
+/* ---------- Estados ---------- */
+
+.sinapse-tecla[data-ativo="true"] {
+  --tecla-face: color-mix(in srgb, var(--color-sinapse-azul) 20%, var(--color-sinapse-ceu));
+  --tecla-brilho: var(--color-sinapse-estrela);
+  --tecla-quina: var(--color-sinapse-azul);
+  --tecla-borda: var(--color-sinapse-ceu);
+}
+
+.sinapse-tecla[data-ativo="true"] .sinapse-tecla-capa {
+  transform: translateY(-2px);
+}
+
+.sinapse-tecla[data-apertada="true"],
+.sinapse-tecla[aria-pressed="true"] {
+  --tecla-sombra: var(--tecla-poco);
+}
+
+.sinapse-tecla[data-apertada="true"] .sinapse-tecla-capa,
+.sinapse-tecla[aria-pressed="true"] .sinapse-tecla-capa {
+  transform: translateY(8px);
+  transition: none;
+}
+
+.sinapse-tecla[aria-pressed="true"][data-apertada="true"] .sinapse-tecla-capa {
+  transform: translateY(10px);
+}
+
+.sinapse-tecla[aria-pressed="true"] {
+  --tecla-borda: var(--color-sinapse-ceu);
+  --tecla-base: var(--tecla-contorno);
+  --tecla-face: var(--color-sinapse-fundo-alto);
+  --tecla-quina: var(--color-sinapse-fundo-alto);
+  --tecla-canto: var(--color-sinapse-fundo-alto);
+  --tecla-brilho: var(--color-sinapse-linha);
+  --tecla-luz: var(--color-sinapse-fundo-baixo);
+  --tecla-nucleo: var(--color-sinapse-fundo-baixo);
+}
+
+.sinapse-tecla[aria-pressed="true"][data-ativo="true"],
+.sinapse-tecla[aria-pressed="true"][data-apertada="true"] {
+  --tecla-borda: var(--color-sinapse-azul);
+  --tecla-face: var(--color-sinapse-linha);
+  --tecla-quina: var(--color-sinapse-linha);
+  --tecla-canto: var(--color-sinapse-linha);
+  --tecla-brilho: var(--color-sinapse-ceu);
+}
+
+.sinapse-tecla[aria-pressed="true"] .sinapse-tecla-luz {
+  display: none;
+}
+
+.sinapse-tecla[aria-pressed="true"] .sinapse-pausa-metamorfose-tira {
+  transform: translateX(0);
+}
+
+/* ---------- Volta ao movimento: salto, ícone e faísca até a faixa ---------- */
+
+.sinapse-tecla-lugar[data-retomando="true"] .sinapse-tecla-capa {
+  animation: sinapse-tecla-salto 400ms steps(1, end);
+}
+
+.sinapse-tecla-lugar[data-retomando="true"] .sinapse-pausa-metamorfose-tira {
+  animation: sinapse-tecla-icone 400ms steps(1, end);
+}
+
+@keyframes sinapse-tecla-salto {
+  0% {
+    transform: translateY(8px);
+  }
+  10% {
+    transform: translateY(2px);
+  }
+  20% {
+    transform: translateY(-4px);
+  }
+  32% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+  62% {
+    transform: translateY(0);
+  }
+  72% {
+    transform: translateY(2px);
+  }
+  86%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sinapse-tecla-icone {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-16px);
+  }
+  40% {
+    transform: translateX(-32px);
+  }
+  60% {
+    transform: translateX(-48px);
+  }
+  80%,
+  100% {
+    transform: translateX(-64px);
+  }
+}
+
+.sinapse-tecla-faisca {
+  position: absolute;
+  left: 20px;
+  top: 100%;
+  width: 4px;
+  height: var(--vao-faixa);
+  pointer-events: none;
+}
+
+.sinapse-tecla-faisca i,
+.sinapse-tecla-faisca b {
+  position: absolute;
+  visibility: hidden;
+}
+
+.sinapse-tecla-faisca i {
+  width: 4px;
+  height: 4px;
+  background: var(--color-sinapse-estrela);
+  box-shadow:
+    0 -4px 0 var(--color-sinapse-dourado),
+    0 -8px 0 var(--color-sinapse-acento);
+}
+
+/* No impacto, a faísca se abre em duas, que correm pela borda da faixa para os dois lados e encolhem até sumir. */
+.sinapse-tecla-faisca b {
+  left: 2px;
+  top: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-sinapse-dourado) calc(100% - 4px), var(--color-sinapse-estrela) 0);
+}
+
+.sinapse-tecla-faisca b:last-child {
+  scale: -1 1;
+  transform-origin: 0 0;
+}
+
+.sinapse-tecla-lugar[data-retomando="true"] .sinapse-tecla-faisca i {
+  animation: sinapse-tecla-faisca-desce 160ms steps(6, end) 100ms;
+}
+
+.sinapse-tecla-lugar[data-retomando="true"] .sinapse-tecla-faisca b {
+  animation: sinapse-tecla-faisca-espalha 150ms steps(1, end) 250ms;
+}
+
+@keyframes sinapse-tecla-faisca-desce {
+  from {
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+    transform: translateY(calc(var(--vao-faixa) - 2px));
+  }
+}
+
+@keyframes sinapse-tecla-faisca-espalha {
+  0% {
+    visibility: visible;
+    width: 12px;
+    transform: translateX(0);
+  }
+  20% {
+    width: 12px;
+    transform: translateX(12px);
+  }
+  40% {
+    width: 8px;
+    transform: translateX(24px);
+  }
+  60% {
+    width: 8px;
+    transform: translateX(34px);
+  }
+  80%,
+  100% {
+    visibility: visible;
+    width: 4px;
+    transform: translateX(44px);
+  }
+}
+
+/* ---------- "Menos movimento" no aparelho: rente à placa, com cadeado e explicação ---------- */
+
+/* Pela media query, e não por atributo: antes da hidratação, o HTML ainda não sabe o que o aparelho pede. */
+@media (prefers-reduced-motion: reduce) {
+  .sinapse-tecla,
+  .sinapse-tecla[data-ativo="true"],
+  .sinapse-tecla[aria-pressed="true"][data-ativo] {
+    --tecla-borda: var(--color-sinapse-linha);
+    --tecla-poco: var(--color-sinapse-fundo);
+    --tecla-sombra: var(--color-sinapse-fundo);
+    --tecla-base: transparent;
+    --tecla-face: var(--color-sinapse-fundo);
+    --tecla-quina: var(--color-sinapse-fundo);
+    --tecla-canto: var(--color-sinapse-fundo);
+    --tecla-brilho: var(--color-sinapse-fundo);
+    --tecla-luz: var(--color-sinapse-fundo);
+    --tecla-nucleo: var(--color-sinapse-fundo);
+
+    color: var(--color-sinapse-poeira);
+    cursor: help;
+  }
+
+  .sinapse-tecla[aria-pressed][data-ativo="true"] {
+    --tecla-borda: var(--color-sinapse-ceu);
+
+    color: var(--color-sinapse-texto-suave);
+  }
+
+  .sinapse-tecla[aria-pressed][data-ativo] .sinapse-tecla-capa {
+    transform: translateY(8px);
+  }
+
+  .sinapse-tecla .sinapse-tecla-luz,
+  .sinapse-tecla .sinapse-tecla-icone {
+    display: none;
+  }
+
+  .sinapse-tecla-cadeado {
+    display: block;
+  }
+}
+
+.sinapse-tecla-balao {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 148px;
+  padding: 6px 9px;
+  font:
+    700 13px/1.3 var(--fonte-sinapse-texto),
+    sans-serif;
+  text-transform: none;
+  text-align: left;
+  color: var(--color-sinapse-fundo-baixo);
+  background: var(--color-sinapse-texto);
+  pointer-events: none;
+}
+
+.sinapse-tecla-balao[data-visivel="false"] {
+  visibility: hidden;
+}
+
+.sinapse-tecla-balao::before {
+  content: attr(aria-label);
+}
+
+.sinapse-tecla-balao::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 100%;
+  width: 8px;
+  height: 4px;
+  background:
+    linear-gradient(var(--color-sinapse-texto), var(--color-sinapse-texto)) 0 0 / 8px 2px no-repeat,
+    linear-gradient(var(--color-sinapse-texto), var(--color-sinapse-texto)) 2px 2px / 4px 2px no-repeat;
+}
+
+/* Daqui para cima, a letra alcança o balão: alinhado à direita, ele cobriria o fim do nome. */
+@media (min-width: 640px) {
+  .sinapse-tecla-balao {
+    right: auto;
+    left: 0;
+  }
+
+  .sinapse-tecla-balao::after {
+    right: auto;
+    left: 18px;
+  }
+}

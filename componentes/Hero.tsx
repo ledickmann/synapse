@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic'
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -16,21 +15,17 @@ import {
   APOIO,
   H1,
   HERO_PALAVRA_ACAO,
-  HERO_PAUSAR_COMPLEMENTO,
-  HERO_PAUSAR_CURTO,
   HERO_XRAY_TEXTO,
   NOME_GIGANTE,
   PAPEIS_ATALHOS,
   type AtalhoPapel,
 } from '@/lib/texto'
-import { SPRITE_PAUSA, SPRITE_PAUSA_RETOMAR, SPRITE_REPRODUZIR } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Decodificar } from './Decodificar'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { PixelSprite } from './pixel/PixelSprite'
-import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { comReserva } from './tardio'
+import { TeclaPausa, type OrigemPausa } from './TeclaPausa'
 
 function PousoReservado() {
   return (
@@ -63,7 +58,7 @@ const COOLDOWN_REDECOD_MS = 450
 export type PropsHero = {
   readonly movimento: boolean
   readonly raioX: boolean
-  readonly animacoesPausadas: boolean
+  readonly pausa: OrigemPausa
   readonly aoSelecionarServico: (servico: Servico) => void
   readonly aoAlternarAnimacoes: () => void
 }
@@ -176,82 +171,16 @@ function LinkPapel({
   )
 }
 
-function BotaoPausarAnimacoes({ pausado, aoAlternar }: { readonly pausado: boolean; readonly aoAlternar: () => void }) {
-  const { ativo, props } = useAtivo()
-  const [retomando, setRetomando] = useState(false)
-  const timerRetomarRef = useRef(0)
-
-  useEffect(() => {
-    return () => {
-      window.clearTimeout(timerRetomarRef.current)
-    }
-  }, [])
-
-  const aoClicar = () => {
-    window.clearTimeout(timerRetomarRef.current)
-    if (pausado) {
-      // Somente o retorno ("retomar") roda a metamorfose one-shot (B-03=A); pausar congela no ato (X4).
-      setRetomando(true)
-      timerRetomarRef.current = window.setTimeout(() => setRetomando(false), 460)
-    } else {
-      setRetomando(false)
-    }
-    aoAlternar()
-  }
-
-  const encerrarMetamorfose = () => {
-    window.clearTimeout(timerRetomarRef.current)
-    setRetomando(false)
-  }
-
-  return (
-    <button
-      type="button"
-      className="sinapse-marquee-pausa"
-      data-testid="pausar-animacoes"
-      aria-pressed={pausado}
-      data-efeito=""
-      data-ativo={ativo ? 'true' : 'false'}
-      data-retomando={retomando && !pausado ? 'true' : undefined}
-      onClick={aoClicar}
-      {...props}
-    >
-      {retomando && !pausado ? (
-        <PixelSpriteAnimado
-          sprite={SPRITE_PAUSA_RETOMAR}
-          escala={2}
-          className="sinapse-marquee-pausa-icone sinapse-pausa-metamorfose"
-          classeTira="sinapse-pausa-metamorfose-tira"
-          aoTerminarAnimacao={encerrarMetamorfose}
-        />
-      ) : (
-        <PixelSprite
-          sprite={pausado ? SPRITE_REPRODUZIR : SPRITE_PAUSA}
-          escala={2}
-          className="sinapse-marquee-pausa-icone"
-        />
-      )}
-      <span>{HERO_PAUSAR_CURTO}</span>
-      <span className="sinapse-marquee-pausa-ext">{HERO_PAUSAR_COMPLEMENTO}</span>
-    </button>
-  )
-}
-
 /**
- * Marquee full-width clicável com botão integrado "Pausar animações" à direita (WCAG 2.2.2):
- * uma única cópia contém links interativos (paridade X2 e X3), posicionada dentro da janela
- * visível; as cópias espelho ficam em `aria-hidden="true"` com exatamente as mesmas palavras.
+ * Faixa de ponta a ponta com atalhos: só uma cópia tem links (X2 e X3); as outras repetem as mesmas palavras em
+ * `aria-hidden`. No computador, uma delas vem antes, para os links não saírem da janela no fim da volta.
  */
 function Marquee({
   movimento,
-  animacoesPausadas,
   aoSelecionarServico,
-  aoAlternarAnimacoes,
 }: {
   readonly movimento: boolean
-  readonly animacoesPausadas: boolean
   readonly aoSelecionarServico: (servico: Servico) => void
-  readonly aoAlternarAnimacoes: () => void
 }) {
   const faixaEspelho = PAPEIS_ATALHOS.map((item, i) => (
     <span key={item.rotulo} className="sinapse-papel" style={{ '--i': i } as CSSProperties}>
@@ -286,17 +215,16 @@ function Marquee({
           </div>
         </div>
       </div>
-      <BotaoPausarAnimacoes pausado={animacoesPausadas} aoAlternar={aoAlternarAnimacoes} />
     </div>
   )
 }
 
 /**
  * Primeira dobra do site (`#topo`): nome gigante com re-decodificação sob demanda + brasas PixelFX,
- * Dendê 32-bit pousado (eye-tracking, `happy`, `sleepy` e balão via `attr(data-fala)`), marquee full-width
- * clicável com controle de pausa (WCAG 2.2.2), `h1` principal e CTA de WhatsApp (X1, X2, X3, G23).
+ * Dendê 32-bit pousado (eye-tracking, `happy`, `sleepy` e balão via `attr(data-fala)`), tecla de pausa
+ * no fim do nome (WCAG 2.2.2), faixa de atalhos, `h1` principal e CTA de WhatsApp (X1, X2, X3, G23).
  */
-export function Hero({ movimento, raioX, animacoesPausadas, aoSelecionarServico, aoAlternarAnimacoes }: PropsHero) {
+export function Hero({ movimento, raioX, pausa, aoSelecionarServico, aoAlternarAnimacoes }: PropsHero) {
   const [whatsappAtivo, setWhatsappAtivo] = useState(false)
   const [pulsoDende, setPulsoDende] = useState(0)
 
@@ -311,15 +239,11 @@ export function Hero({ movimento, raioX, animacoesPausadas, aoSelecionarServico,
           <span key={palavra} className="sinapse-nome-linha" style={{ '--i': i } as CSSProperties}>
             <PalavraGigante palavra={palavra} indice={i} movimento={movimento} aoDisparar={pulsarDende} />
             {i === 0 && <PousoDende movimento={movimento} heroAtivo={whatsappAtivo} pulsoExterno={pulsoDende} />}
+            {i === NOME_GIGANTE.length - 1 && <TeclaPausa pausa={pausa} aoAlternar={aoAlternarAnimacoes} />}
           </span>
         ))}
       </p>
-      <Marquee
-        movimento={movimento}
-        animacoesPausadas={animacoesPausadas}
-        aoSelecionarServico={aoSelecionarServico}
-        aoAlternarAnimacoes={aoAlternarAnimacoes}
-      />
+      <Marquee movimento={movimento} aoSelecionarServico={aoSelecionarServico} />
       <div className="sinapse-hero-texto">
         <h1 id="sinapse-h1">{H1}</h1>
         <p className="sinapse-apoio">{APOIO}</p>

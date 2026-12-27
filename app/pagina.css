@@ -1,6 +1,6 @@
 /* Sinapse: base, carregamento, cabeçalho, hero, seções, trabalhos, perguntas, contato e rodapé.
    As cores vêm só dos tokens em app/tokens.css (G26).
-   Estilos de mascote, rede neural/serviços e Quem faz vivem em app/estilos/*.css. */
+   Estilos de mascote, rede neural/serviços, Quem faz e tecla de pausa vivem em app/estilos/*.css. */
 
 /* O fundo no html: é ele que aparece na rolagem elástica do Safari, acima e abaixo da página.
    --gutter e --topo vivem aqui para o scroll-padding-top resolver na rolagem raiz (WCAG 2.4.11 / G12). */
@@ -658,6 +658,7 @@ main#conteudo-principal:focus {
 /* ---------- Hero ---------- */
 
 .sinapse-hero {
+  --vao-faixa: 26px;
   padding: calc(var(--topo) + clamp(44px, 5.4vw, 88px)) var(--gutter) 56px;
 }
 
@@ -801,11 +802,7 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-marquee {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  margin: 26px calc(-1 * var(--gutter)) 0;
-  padding-right: 8px;
+  margin: var(--vao-faixa) calc(-1 * var(--gutter)) 0;
   border-top: 2px solid var(--color-sinapse-linha);
   border-bottom: 2px solid var(--color-sinapse-linha);
   background: var(--color-sinapse-fundo-baixo);
@@ -813,93 +810,13 @@ main#conteudo-principal:focus {
 
 .sinapse-marquee-janela {
   overflow: hidden;
-  min-width: 0;
   mask-image: linear-gradient(
     90deg,
     transparent,
-    var(--color-sinapse-fundo-baixo) 10px,
+    var(--color-sinapse-fundo-baixo) 22px,
     var(--color-sinapse-fundo-baixo) calc(100% - 22px),
     transparent
   );
-}
-
-.sinapse-marquee-pausa {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--color-sinapse-texto);
-  background: var(--color-sinapse-fundo);
-  border: 0;
-  border-left: 2px solid var(--color-sinapse-ceu);
-  border-right: 2px solid var(--color-sinapse-ceu);
-  cursor: pointer;
-  transition:
-    background-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel),
-    color var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
-}
-
-.sinapse-marquee-pausa-icone {
-  flex: 0 0 auto;
-  display: block;
-}
-
-/* Em telas estreitas (< 640 px), " animações" fica só para leitores de tela, preservando nome acessível e X3. */
-.sinapse-marquee-pausa-ext {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.sinapse-marquee-pausa[data-ativo="true"] {
-  color: var(--color-sinapse-dourado);
-  background: var(--color-sinapse-fundo-alto);
-  border-color: var(--color-sinapse-dourado);
-}
-
-.sinapse-marquee-pausa[aria-pressed="true"] {
-  color: var(--color-sinapse-fundo-baixo);
-  background: var(--color-sinapse-dourado);
-  border-color: var(--color-sinapse-dourado);
-}
-
-.sinapse-marquee-pausa[aria-pressed="true"][data-ativo="true"] {
-  color: var(--color-sinapse-fundo-baixo);
-  background: var(--color-sinapse-estrela);
-  border-color: var(--color-sinapse-estrela);
-}
-
-@media (min-width: 640px) {
-  .sinapse-marquee {
-    padding-right: var(--gutter);
-  }
-
-  .sinapse-marquee-pausa {
-    padding: 0 14px;
-    font-size: 14px;
-  }
-
-  .sinapse-marquee-pausa-ext {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
-  }
 }
 
 .sinapse-marquee-trilho {
@@ -913,9 +830,12 @@ main#conteudo-principal:focus {
   animation-play-state: paused;
 }
 
+/* Sem a largura mínima, as três cópias que sobram no fim da volta não cobririam um monitor largo. */
 .sinapse-marquee-copia {
   display: flex;
   align-items: center;
+  justify-content: space-around;
+  min-width: calc(100vw / 3 + 1px);
   min-height: 44px;
   font-size: 18px;
   font-weight: 500;
@@ -1038,16 +958,13 @@ main#conteudo-principal:focus {
 
 @media (min-width: 1024px) {
   .sinapse-hero {
+    --vao-faixa: clamp(16px, 2vh, 22px);
     padding-top: calc(var(--topo) + clamp(42px, 5vh, 56px));
     padding-bottom: 72px;
   }
 
   .sinapse-nome {
     font-size: clamp(60px, min(10vw, 10vh), 136px);
-  }
-
-  .sinapse-marquee {
-    margin-top: clamp(16px, 2vh, 22px);
   }
 
   .sinapse-hero-texto {
@@ -1312,12 +1229,9 @@ main#conteudo-principal:focus {
   }
 
   .sinapse-hero {
+    --vao-faixa: 16px;
     padding-top: calc(var(--topo) + 40px);
     padding-bottom: 40px;
-  }
-
-  .sinapse-marquee {
-    margin-top: 16px;
   }
 
   .sinapse-hero-texto {
@@ -2387,6 +2301,10 @@ main#conteudo-principal:focus {
   .sinapse-wa-vesiculas i,
   .sinapse-led-smd-tira,
   .sinapse-pausa-metamorfose-tira,
+  .sinapse-tecla-capa,
+  .sinapse-tecla-luz i,
+  .sinapse-tecla-faisca i,
+  .sinapse-tecla-faisca b,
   .sinapse-nav-neuronio-tira,
   .sinapse-rodape-topo-tira,
   .sinapse-rodape-replay-tira,
@@ -2447,7 +2365,6 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-marquee-trilho,
 .sinapse-invol[data-motion="reduzido"] .sinapse-trabalho-extra,
 .sinapse-invol[data-motion="reduzido"] .sinapse-boot-texto::after,
-.sinapse-invol[data-motion="reduzido"] .sinapse-nome-linha,
 .sinapse-invol[data-motion="reduzido"] .sinapse-pergunta-corpo,
 .sinapse-invol[data-motion="reduzido"] .sinapse-servico-pratica-lista,
 .sinapse-invol[data-motion="reduzido"] .sinapse-wa-antena-tira,
@@ -2455,6 +2372,10 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-wa-vesiculas i,
 .sinapse-invol[data-motion="reduzido"] .sinapse-led-smd-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-pausa-metamorfose-tira,
+.sinapse-invol[data-motion="reduzido"] .sinapse-tecla-capa,
+.sinapse-invol[data-motion="reduzido"] .sinapse-tecla-luz i,
+.sinapse-invol[data-motion="reduzido"] .sinapse-tecla-faisca i,
+.sinapse-invol[data-motion="reduzido"] .sinapse-tecla-faisca b,
 .sinapse-invol[data-motion="reduzido"] .sinapse-nav-neuronio-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rodape-topo-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rodape-replay-tira,
@@ -2474,6 +2395,12 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-titulo-pcb {
   animation: none !important;
   transition: none !important;
+}
+
+/* Termina a entrada em vez de tirá-la: com `animation: none`, ela recomeçaria ao retomar e apagaria a tecla de pausa. */
+.sinapse-invol[data-motion="reduzido"] .sinapse-nome-linha {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
 }
 
 .sinapse-invol[data-motion="reduzido"] .sinapse-dither-pulso,
@@ -2511,4 +2438,5 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-secao .sinapse-conteudo > * {
   opacity: 1;
   transform: none;
+  transition: none;
 }

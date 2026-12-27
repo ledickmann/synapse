@@ -79,31 +79,6 @@
   }
 }
 
-/* ---------- B-03=A: Metamorfose one-shot no retorno de Pausar animações ---------- */
-
-.sinapse-marquee-pausa[data-retomando="true"] .sinapse-pausa-metamorfose-tira {
-  animation: sinapse-pausa-retomar-passos 400ms steps(1, end) forwards;
-}
-
-@keyframes sinapse-pausa-retomar-passos {
-  0% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-16px);
-  }
-  42% {
-    transform: translateX(-32px);
-  }
-  66% {
-    transform: translateX(-48px);
-  }
-  86%,
-  100% {
-    transform: translateX(-64px);
-  }
-}
-
 /* ---------- B-04=A: Mini-neurônio, fio sináptico, losango de replay e faísca de topo ---------- */
 
 .sinapse-nav-neuronio {
