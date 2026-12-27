@@ -47,6 +47,9 @@ export type OpcoesDende = {
   readonly flip?: boolean
   readonly rim?: number
   readonly groundShadow?: boolean
+  /** Sem o braço de repouso desse lado, para `bracos.ts` pôr outro no lugar. */
+  readonly semBracoD?: boolean
+  readonly semBracoE?: boolean
 }
 
 type TipoCelula = 'copa' | 'pescoco' | 'corpo' | 'membro'
@@ -492,7 +495,7 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
         }
       } else if (c <= 2) {
         // Dendrito basal esquerdo afilado (substituído no espreguiçar).
-        if (pose === 'espreguicar') continue
+        if (pose === 'espreguicar' || opcoes.semBracoE) continue
         const dx = crouch === 1 ? -1 : 0
         const dy = crouch === -1 ? -1 : 0
         if (r === 12) {
@@ -506,7 +509,7 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
           adicionar(x0 + dx, y0 + 1 + dy, 'membro')
         }
       } else if (c >= 10) {
-        if (wave !== 0 || pose === 'espreguicar' || pose === 'polir') continue
+        if (wave !== 0 || pose === 'espreguicar' || pose === 'polir' || opcoes.semBracoD) continue
         const dx = crouch === 1 ? 1 : 0
         const dy = crouch === -1 ? -1 : 0
         if (r === 12) {

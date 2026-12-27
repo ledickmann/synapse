@@ -13,6 +13,7 @@ const PASTA_SAIDA = path.join(RAIZ, 'verificacao', 'folhas-contato')
 registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
+const { montarFolhasDeAcoes } = await import('./folha-acoes.ts')
 const { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } = await import('../componentes/mascote/cenas.ts')
 const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
 const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../componentes/pixel/estados.ts')
@@ -394,4 +395,12 @@ const itensFenda: ItemFolha[] = amostrasFenda.map((estado) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'fenda-prisma.png'), montarFolha5Colunas(itensFenda, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (9 arquivos).`)
+// 10. As 24 ações, em duas folhas, para pôr ao lado das da maquete.
+montarFolhasDeAcoes(paleta).forEach((folha, i) => {
+  const escala = 3
+  const tela = criarTela(folha.w * escala, folha.h * escala, folha.fundo)
+  colarRgbaAmpliado(tela, folha.rgba, folha.w, folha.h, 0, 0, escala, folha.fundo, 'normal', paleta.estrela)
+  writeFileSync(path.join(PASTA_SAIDA, `acoes-${i + 1}.png`), codificarPngRgba(tela.dados, tela.w, tela.h))
+})
+
+console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (11 arquivos).`)
