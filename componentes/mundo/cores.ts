@@ -4,7 +4,8 @@ import { misturarRgb, sombrearRgb, type PaletaPixel, type Rgb } from '../pixel/p
 /** Tom mais claro atrás de um texto: acima dele, a letra perde contraste (X14). */
 export const TOM_DE_LEITURA = 3
 
-function criarRampa(paradas: readonly Rgb[], tons: number): readonly Rgb[] {
+/** Rampa de `tons` cores em linha reta entre as paradas. */
+export function criarRampa(paradas: readonly Rgb[], tons: number): readonly Rgb[] {
   return Array.from({ length: tons }, (_, i) => {
     const lugar = (i / (tons - 1)) * (paradas.length - 1)
     const antes = Math.min(paradas.length - 2, Math.floor(lugar))
@@ -50,6 +51,11 @@ export function rampaDoCeu({ marrom, ferrugem, brasa }: PaletaPixel): readonly R
 /** Cor opaca num inteiro, na ordem de bytes que o `ImageData` espera. */
 export function empacotar([r, g, b]: Rgb): number {
   return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0
+}
+
+/** Cor como o `fillStyle` de um canvas espera. */
+export function paraCss(cor: Rgb): string {
+  return `#${cor.map((canal) => canal.toString(16).padStart(2, '0')).join('')}`
 }
 
 /** Passa células para pixels por uma tabela com a cor de cada valor. */
