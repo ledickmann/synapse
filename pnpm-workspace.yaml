@@ -1,4 +1,6 @@
 shellEmulator: true
+# O pnpm 12 ignora o save-exact do .npmrc.
+saveExact: true
 allowBuilds:
   unrs-resolver: true
 # Padrão do pnpm 12, escrito aqui para a regra não depender da versão do pnpm.

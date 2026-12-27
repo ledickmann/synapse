@@ -85,9 +85,9 @@ Com **Rulesets** (Settings, Rules, Rulesets):
 
 A partir da `1.0.0`, que oficializou `https://dlk-systems.pages.dev`, quebras públicas sobem o MAJOR.
 
-Quem calcula a versão é o [release-please](https://github.com/googleapis/release-please), a cada push em `develop`:
+Quem calcula a versão é o [release-please](https://github.com/googleapis/release-please), só na hora de publicar:
 
-1. Ele mantém aberto o PR `chore(release): versão X.Y.Z`, com o `package.json` e o `CHANGELOG.md` atualizados. O PR só aparece quando há `feat`, `fix`, `perf`, `revert` ou quebra desde a última versão.
+1. No GitHub, em Actions, rode o workflow `release-please` na branch `develop` (_Run workflow_). Ele abre o PR `chore(release): versão X.Y.Z`, com o `package.json` e o `CHANGELOG.md` atualizados, se houver `feat`, `fix`, `perf`, `revert` ou quebra desde a última versão. Se algo entrar em `develop` com esse PR aberto, rode de novo antes do merge: ele não se atualiza sozinho.
 2. O merge desse PR em `develop` cria a tag e a release no GitHub.
 3. Logo depois, sem nada entrar em `develop` no meio, um PR de `develop` para `main`, com merge commit, leva a versão para produção.
 
@@ -95,8 +95,10 @@ Não edite à mão o `CHANGELOG.md`, o `.release-please-manifest.json` nem o cam
 
 ## Dependências
 
-- Versão exata, sem `^`: o `.npmrc` tem `save-exact`.
-- O Dependabot abre PRs para `develop` com o prefixo `build(deps)`: pacotes do npm toda semana e Actions todo mês, em grupos, só com versões publicadas há alguns dias.
+- Versão exata, sem `^`: o `pnpm-workspace.yaml` tem `saveExact`.
+- O Dependabot abre PRs para `develop` com o prefixo `build(deps)`, uma vez por mês e só com versões publicadas há alguns dias: um com as versões minor e patch do npm e um com as Actions. Cada major do npm vem num PR próprio, menos os do TypeScript e do `@types/node`, que a configuração ignora.
+- O PR do mês entra antes da tarefa seguinte, com o `ci` verde e as notas de versão lidas. Aberto, ele se refaz a cada conflito com `develop`, e os checks rodam de novo.
+- A auditoria do CI só acusa aviso alto ou crítico, e só depois que ele chega à base do GitHub, o que já levou mais de duas semanas no Next. A correção de segurança aparece antes nas notas de versão.
 - Pacote novo só com o motivo no corpo do commit (ver [docs/especificacao.md](docs/especificacao.md) §3).
 
 ## Formatação

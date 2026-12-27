@@ -11,10 +11,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # Um título editado de novo cancela a conferência do título anterior.
-  group: titulo-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+# Sem concurrency: o release-please e o Dependabot empurram o commit e editam a descrição do PR quase juntos. Se a
+# execução mais recente termina cancelada, o check obrigatório trava o merge.
 
 jobs:
   titulo:

@@ -73,7 +73,7 @@ O checklist é o de `.github/pull_request_template.md`, com os itens e a ordem d
 
 ## Destino main
 
-O PR de `develop` para `main` leva uma versão para produção, com merge commit. Ele só vem depois do merge do PR de versão do release-please em `develop`.
+O PR de `develop` para `main` leva uma versão para produção, com merge commit. Ele só vem depois do merge do PR de versão do release-please em `develop`, que o Lucas abre rodando o workflow `release-please` à mão (`CONTRIBUTING.md`, Versões).
 
 1. `git fetch origin --tags` traz o estado do GitHub. É só leitura.
 2. Confira que o último commit de `origin/develop` é o `chore(release): versão X.Y.Z` e que a tag `vX.Y.Z` aponta para ele (`git describe --tags --exact-match origin/develop`). Se algo entrou em `develop` depois da versão, pare e diga que falta uma versão nova.

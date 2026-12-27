@@ -5,8 +5,7 @@ updates:
     directory: /
     target-branch: develop
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: '06:00'
       timezone: America/Sao_Paulo
     # Espera a versão ter alguns dias de publicada, como o minimumReleaseAge do pnpm.
@@ -15,13 +14,10 @@ updates:
       semver-major-days: 7
     commit-message:
       prefix: build(deps)
-    # Minor e patch em dois PRs, um por tipo de dependência; cada major vem num PR só seu.
+    # Minor e patch num PR só: em dois, o next se separa do eslint-config-next, e o merge de um PR faz o outro
+    # se refazer. Cada major vem no seu.
     groups:
-      producao:
-        dependency-type: production
-        update-types: [minor, patch]
-      desenvolvimento:
-        dependency-type: development
+      npm:
         update-types: [minor, patch]
     ignore:
       # O TypeScript fica no 6: o typescript-eslint 8.72.2 só aceita TypeScript abaixo de 6.1.0.

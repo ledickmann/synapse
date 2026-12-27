@@ -270,18 +270,19 @@ O detalhe técnico (16-28-28-3, 12×12) continua para quem liga "Bastidores téc
 
 ## 2.1 Ordem e motivo
 
-| #   | Frente                        | Branch                    | Por que nesta posição                                                                      |
-| --- | ----------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
-| 1   | 1. Espaços e cabeçalho        | `fix/espacos-e-cabecalho` | Desce o botão do topo em 10 px no celular; os limites do topo só valem medidos depois dela |
-| 2   | Rede de segurança dos scripts | `fix/scripts-que-falham`  | A frente 5 acrescenta código tardio; a queda precisa estar resolvida antes                 |
-| 3   | 4. Imagem da Belezuura        | `feat/imagem-belezuura`   | Pequena e independente                                                                     |
-| 4   | 3. Placa sem número           | `feat/placa-sem-numero`   | Tira textos e testes que a frente 6 não precisa reescrever                                 |
-| 5   | 2. Tecla de pausa             | `feat/tecla-de-pausa`     | Fecha a forma do topo antes de medir os textos nele                                        |
-| 6   | 6. Textos                     | `feat/textos-consultivos` | Topo e placa já finais; define as frases da rede que a frente 5 usa                        |
-| 7   | 5a. Dendê vai ao ponto        | `feat/dende-vai-ao-ponto` | A maior; depende das linhas 2 (scripts) e 6 (textos) desta tabela                          |
-| 8   | 5b. Gestos e profundidade     | `feat/dende-gestos`       | Sobre a 5a aprovada: vídeo aceito pelo Lucas e PR dentro de `develop`                      |
+| #   | Frente                        | Branch                      | Por que nesta posição                                                                      |
+| --- | ----------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| 1   | 1. Espaços e cabeçalho        | `fix/espacos-e-cabecalho`   | Desce o botão do topo em 10 px no celular; os limites do topo só valem medidos depois dela |
+| 2   | Rede de segurança dos scripts | `fix/scripts-que-falham`    | A frente 5 acrescenta código tardio; a queda precisa estar resolvida antes                 |
+| 3   | 4. Imagem da Belezuura        | `feat/imagem-belezuura`     | Pequena e independente                                                                     |
+| 4   | 3. Placa sem número           | `feat/placa-sem-numero`     | Tira textos e testes que a frente 6 não precisa reescrever                                 |
+| 5   | 2. Tecla de pausa             | `feat/tecla-de-pausa`       | Fecha a forma do topo antes de medir os textos nele                                        |
+| —   | Extra. Dependências em dia    | `build/dependencias-em-dia` | Pedida pelo Lucas em 26/12, fora da sequência: resolve os PRs #27, #38 e #40 (2.10)        |
+| 6   | 6. Textos                     | `feat/textos-consultivos`   | Topo e placa já finais; define as frases da rede que a frente 5 usa                        |
+| 7   | 5a. Dendê vai ao ponto        | `feat/dende-vai-ao-ponto`   | A maior; depende das linhas 2 (scripts) e 6 (textos) desta tabela                          |
+| 8   | 5b. Gestos e profundidade     | `feat/dende-gestos`         | Sobre a 5a aprovada: vídeo aceito pelo Lucas e PR dentro de `develop`                      |
 
-Cada PR vai para `develop`, por squash. A frente seguinte só começa com a anterior dentro de `develop`.
+Cada PR vai para `develop`, por squash. A frente seguinte só começa com a anterior dentro de `develop`. A frente extra não muda a sequência: com ela dentro de `develop`, o plano volta à linha 6, a frente 6 (seção 2.8).
 
 ## 2.2 Como a execução funciona
 
@@ -512,21 +513,53 @@ Se a 5b atrasar, a 5a sozinha já cumpre "ele vai até o ponto e resolve".
 
 _Teste:_ os acima. _Só o Lucas:_ se dá para entender que foi ele, se está bonito e se não cansa, em vídeo e no celular. _Só no preview:_ a fluidez no aparelho real; o teste local não reproduz um celular intermediário.
 
+## 2.10 Frente extra — Dependências em dia
+
+**Resultado.** Os PRs #27, #38 e #40 resolvidos e fora da lista. O Dependabot passa a abrir PR só uma vez por mês, e o release-please, só quando o Lucas pedir.
+
+**Depois dela.** O plano volta ao ponto em que parou: linha 6 da tabela 2.1, frente 6 (seção 2.8), que começa com o Lucas respondendo às frases ⚠.
+
+| PR  | O que é                         | Decisão                          | Motivo                                                                                                        |
+| --- | ------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| #27 | `next` de 16.5.1 para 16.5.3    | Entra nesta frente, e o PR fecha | Corrige oito avisos de segurança. Um atinge o build deste site, que baixa as fontes do Google com o Turbopack |
+| #38 | 8 pacotes de desenvolvimento    | Entra nesta frente, e o PR fecha | Dois são do Next e precisam subir com ele. Os outros seis são ferramentas                                     |
+| #40 | Versão 1.2.0, do release-please | Fecha                            | Só serve na hora de publicar. Nada se perde: o próximo traz tudo o que entrou desde a 1.1.0                   |
+
+**Causas e correções.**
+
+- **PR de versão sempre aberto.** O release-please o refazia, com os checks, a cada merge que mudava as notas da versão, mesmo sem ninguém querer publicar. Ele passa a nascer quando o Lucas roda o workflow `release-please`, na hora de publicar.
+- **Dois PRs para o mesmo arquivo.** O Dependabot separava produção e desenvolvimento, e a família do Next caía em dois PRs. A cada segunda-feira com versão nova, e a cada conflito, eles se refaziam e rodavam os checks de novo. Passa a ser um PR por mês, com tudo o que é minor e patch.
+- **Merge travado.** Os dois robôs empurram o commit e editam a descrição do PR quase juntos. Cada evento disparava o check `titulo` no mesmo commit, e o workflow cancelava uma das execuções. O GitHub [só olha a mais recente](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks): no #40, ela era a cancelada, e o merge travou. O check deixa de ser cancelado.
+
+**Arquivos.** `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.github/dependabot.yml`, `.github/workflows/titulo-pr.yml` e `release-please.yml`, `CONTRIBUTING.md`, `docs/especificacao.md` (§3), `docs/decisoes/0001-licenca-branches-e-versoes.md` (decisão 3) e `.claude/skills/fechar-fase/SKILL.md`.
+
+**De onde veio cada escolha.** Das fontes da Anthropic lidas, nenhuma diz o que fazer com PR parado do Dependabot. A decisão de cada PR é do Claude, com estes princípios:
+
+- Corrigir o processo que gerou o problema, e não só o resultado ([migrações com o Claude Code](https://claude.com/resources/articles/ai-code-migration)): além das versões, mudaram as regras dos dois robôs e o check do título.
+- A solução mais simples que resolve ([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)): opções que as ferramentas já têm, sem script nem fluxo novo. Um PR só com as atualizações compatíveis é como o [`connect-rust`](https://github.com/anthropics/connect-rust/blob/main/.github/dependabot.yml), da Anthropic, faz. Abrir a versão à mão, também: no [`claude-agent-sdk-python`](https://github.com/anthropics/claude-agent-sdk-python#release-workflow), alguém dispara o workflow, e ele abre o PR.
+- Fechar PR parado e dar à mudança um jeito de se conferir ([dicas da equipe do Claude Code](https://support.claude.com/en/articles/14554000-claude-code-power-user-tips)).
+- Ler o que o Dependabot propõe antes do merge: o fluxo de exemplo do [Claude Security](https://code.claude.com/docs/en/claude-security) deixa os PRs dele passarem sem varredura.
+
+**Descartado.** Pular o `ci` no PR de versão: um check obrigatório passaria sem rodar. Merge automático: o merge é do Lucas. Manter o Dependabot semanal: a correção chega antes, mas sobra um PR toda semana. O preço do mensal é esperar cerca de um mês pela correção que a auditoria do CI não acusa: a que ainda não chegou à base do GitHub e toda a que for abaixo de `high`.
+
+**Prova.** _Antes de cada mudança:_ o aceite falhava no ponto que ela resolve: Next dentro dos avisos, nove pacotes atrasados, as mesmas atualizações em dois PRs, check obrigatório que podia terminar cancelado, Dependabot semanal e PR de versão aberto no push. _Depois:_ passa, com os testes inteiros em cada troca de pacote e 18 telas idênticas às de antes, em nove larguras e com movimento reduzido. _No #40:_ refazer a execução cancelada levou o PR de bloqueado a liberado, no mesmo commit. _Só depois do merge:_ o push em `develop` não abrir PR de versão, e o Dependabot abrir um PR só no mês.
+
 ---
 
 # Parte 3 — O que não bate
 
-| Onde                                   | O que diz                                    | O que é                                                                                                                                                                      |
-| -------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pedido, frente 1                       | A cedilha entra de 3 a 13 px                 | Medi 15 px em 1440: devolver a margem do CSS não basta                                                                                                                       |
-| Especificação, G23                     | O LCP é o `h1`                               | Só em 412, onde o Lighthouse mede. Em 375 e 390 é o texto de apoio. Em 768, 1024 e 1440, o último é o nome "Dickmann", depois do efeito das letras; esse caso fica como está |
-| Especificação, §7 item 4               | Chaves e saídas acionam o Dendê              | Só com o painel em espera                                                                                                                                                    |
-| Pedido, frente 5                       | A rede desce quando "Restaurar" aparece      | Sim, e há mais dois deslocamentos: o botão vizinho anda, e a frase de estado muda 18 px                                                                                      |
-| `reference.md:38` da skill `verificar` | `ENTRADA_MS` de 3 000 ms                     | São 800 (`tests/comum.ts:17`). Corrigir na frente 1                                                                                                                          |
-| `componentes/pixel/fx.ts:1`            | 6 efeitos                                    | São 8. Corrigir na frente 5                                                                                                                                                  |
-| Preferência global e regra do projeto  | Não comentar, contra JSDoc em todo exportado | Resolvido em 2.2; diga se preferir outro caminho                                                                                                                             |
-| `docs/planos/`                         | O plano vai para o git                       | A pasta está no `.git/info/exclude` desta máquina: sem `git add -f`, os arquivos ficam de fora sem aviso                                                                     |
-| `docs/auditoria/`                      | Contém o telefone                            | Está fora do git. Não adicionar                                                                                                                                              |
+| Onde                                   | O que diz                                               | O que é                                                                                                                                                                      |
+| -------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pedido, frente 1                       | A cedilha entra de 3 a 13 px                            | Medi 15 px em 1440: devolver a margem do CSS não basta                                                                                                                       |
+| Especificação, G23                     | O LCP é o `h1`                                          | Só em 412, onde o Lighthouse mede. Em 375 e 390 é o texto de apoio. Em 768, 1024 e 1440, o último é o nome "Dickmann", depois do efeito das letras; esse caso fica como está |
+| Especificação, §7 item 4               | Chaves e saídas acionam o Dendê                         | Só com o painel em espera                                                                                                                                                    |
+| Pedido, frente 5                       | A rede desce quando "Restaurar" aparece                 | Sim, e há mais dois deslocamentos: o botão vizinho anda, e a frase de estado muda 18 px                                                                                      |
+| `reference.md:38` da skill `verificar` | `ENTRADA_MS` de 3 000 ms                                | São 800 (`tests/comum.ts:17`). Corrigir na frente 1                                                                                                                          |
+| `componentes/pixel/fx.ts:1`            | 6 efeitos                                               | São 8. Corrigir na frente 5                                                                                                                                                  |
+| Preferência global e regra do projeto  | Não comentar, contra JSDoc em todo exportado            | Resolvido em 2.2; diga se preferir outro caminho                                                                                                                             |
+| `docs/planos/`                         | O plano vai para o git                                  | A pasta está no `.git/info/exclude` desta máquina: sem `git add -f`, os arquivos ficam de fora sem aviso                                                                     |
+| `docs/auditoria/`                      | Contém o telefone                                       | Está fora do git. Não adicionar                                                                                                                                              |
+| README e decisão 0002                  | `main` é a produção, em `https://dlk-systems.pages.dev` | Nenhuma versão chegou ao `main`, e o endereço responde 404 em 27/12/2026. Só os previews estão no ar                                                                         |
 
 # Parte 4 — O que fica com você, em ordem
 
@@ -536,7 +569,7 @@ _Teste:_ os acima. _Só o Lucas:_ se dá para entender que foi ele, se está bon
 4. A cada frente: abrir a sessão, escolher na maquete (3, 2 e 5), rodar `/fechar-fase`, fazer push, PR e merge.
 5. Aprovar o cartão da Belezuura no celular e no computador, a tecla de pausa, a placa, cada texto e os vídeos do Dendê.
 6. Conferir cada preview no seu celular.
-7. Decidir quando o `develop` vai para o `main`. Depois disso, pedir ao WhatsApp a prévia nova pelo depurador de compartilhamento da Meta.
+7. Decidir quando o `develop` vai para o `main`: rodar o workflow `release-please` em Actions, fazer o merge do PR de versão que ele abre e, logo depois, abrir um PR de `develop` para `main`. Depois disso, pedir ao WhatsApp a prévia nova pelo depurador de compartilhamento da Meta.
 
 # Ao aprovar
 
@@ -592,3 +625,10 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 - **Retomar não refaz a entrada do nome.** Ela recomeçava do zero e apagaria a tecla no meio do salto. A decodificação em 0 e 1 continua.
 - **Saíram `SPRITE_PAUSA` e `SPRITE_REPRODUZIR`.** Os dois ícones são as pontas da tira de 5 quadros da volta.
 - **Com "menos movimento", a tecla declara `aria-disabled`**, além do `aria-pressed` que o plano manda manter. A explicação vai também na descrição acessível.
+
+**Frente extra, dependências em dia (2026-12-27)**
+
+- **O Lighthouse foi à 13.9.1, e não à 13.9.0 do #38.** A 13.9.1 já tinha passado do prazo de espera de 3 dias e abriria outro PR na rodada seguinte.
+- **Os PRs #27, #38 e #40 se fecham à mão, e só depois do merge.** O nome do grupo mudou, e o código do Dependabot não fecha PR de um grupo que saiu da configuração. Fechados antes, a configuração antiga abriria os dois dele de novo.
+- **O PR de versão e o do Dependabot mudaram de ritmo a pedido do Lucas.** Ele pediu que esses PRs não voltem a aparecer. Isso mudou a decisão 3 da 0001.
+- **A versão exata não estava valendo.** O pnpm 12 ignora o `save-exact` do `.npmrc`, e um `pnpm add` comum gravava `^`. A regra passou para o `saveExact` do `pnpm-workspace.yaml`.
