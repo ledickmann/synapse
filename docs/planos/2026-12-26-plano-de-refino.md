@@ -279,10 +279,11 @@ O detalhe técnico (16-28-28-3, 12×12) continua para quem liga "Bastidores téc
 | 5   | 2. Tecla de pausa             | `feat/tecla-de-pausa`       | Fecha a forma do topo antes de medir os textos nele                                        |
 | —   | Extra. Dependências em dia    | `build/dependencias-em-dia` | Pedida pelo Lucas em 26/12, fora da sequência: resolve os PRs #27, #38 e #40 (2.10)        |
 | 6   | 6. Textos                     | `feat/textos-consultivos`   | Topo e placa já finais; define as frases da rede que a frente 5 usa                        |
+| —   | Extra. Imagens dos projetos   | `feat/imagens-dos-projetos` | Pedida pelo Lucas em 27/12, fora da sequência: Smash Burger e Mãos de Tesoura (2.11)       |
 | 7   | 5a. Dendê vai ao ponto        | `feat/dende-vai-ao-ponto`   | A maior; depende das linhas 2 (scripts) e 6 (textos) desta tabela                          |
 | 8   | 5b. Gestos e profundidade     | `feat/dende-gestos`         | Sobre a 5a aprovada: vídeo aceito pelo Lucas e PR dentro de `develop`                      |
 
-Cada PR vai para `develop`, por squash. A frente seguinte só começa com a anterior dentro de `develop`. A frente extra não muda a sequência: com ela dentro de `develop`, o plano volta à linha 6, a frente 6 (seção 2.8).
+Cada PR vai para `develop`, por squash. A frente seguinte só começa com a anterior dentro de `develop`. A frente extra não muda a sequência: com ela dentro de `develop`, o plano volta à linha 6, a frente 6 (seção 2.8). A das imagens também não: depois dela vem a linha 7.
 
 ## 2.2 Como a execução funciona
 
@@ -543,6 +544,22 @@ _Teste:_ os acima. _Só o Lucas:_ se dá para entender que foi ele, se está bon
 **Descartado.** Pular o `ci` no PR de versão: um check obrigatório passaria sem rodar. Merge automático: o merge é do Lucas. Manter o Dependabot semanal: a correção chega antes, mas sobra um PR toda semana. O preço do mensal é esperar cerca de um mês pela correção que a auditoria do CI não acusa: a que ainda não chegou à base do GitHub e toda a que for abaixo de `high`.
 
 **Prova.** _Antes de cada mudança:_ o aceite falhava no ponto que ela resolve: Next dentro dos avisos, nove pacotes atrasados, as mesmas atualizações em dois PRs, check obrigatório que podia terminar cancelado, Dependabot semanal e PR de versão aberto no push. _Depois:_ passa, com os testes inteiros em cada troca de pacote e 18 telas idênticas às de antes, em nove larguras e com movimento reduzido. _No #40:_ refazer a execução cancelada levou o PR de bloqueado a liberado, no mesmo commit. _Só depois do merge:_ o push em `develop` não abrir PR de versão, e o Dependabot abrir um PR só no mês.
+
+## 2.11 Frente extra — Imagens do Smash Burger e da Mãos de Tesoura
+
+**Resultado.** Os três cartões de Trabalhos mostram o projeto no computador e no celular, com a composição da Belezuura.
+
+**Composição, medida na imagem da Belezuura (1200×900).** Fundo xadrez de 30 px. Janela do computador de 940×750 em (48, 64), com borda de 6 px, barra escura de 42 px e três luzes. Celular de 342×702 em (816, 159), por cima do canto direito. Sombra chapada de 18 px na janela e 20 no celular. A borda da Belezuura é pêssego, a cor da categoria dela no site; aqui, azul na Mãos de Tesoura e dourado no Smash Burger.
+
+**Telas.** Tiradas dos sites publicados, em 1440 e 390, só para leitura: os repositórios dos dois projetos ficam fora. O Smash Burger já está no ar com o visual novo, verde-claro. O Lucas aprova as duas imagens antes de elas entrarem no site.
+
+**Arquivos.** Quatro imagens novas em `public/trabalhos/` (1200×900 e 640×480 de cada projeto) e os caminhos em `lib/trabalhos.ts`. As quatro antigas saem no mesmo PR, com o sim do Lucas. O gerador da imagem da Belezuura não ficou guardado; o desta frente fica em `scripts/`, como o `gerar-og.ts`, porque os dois projetos ainda vão mudar.
+
+**Por que nome novo.** O mesmo motivo da 2.5: `/trabalhos/*` fica 7 dias no cache de quem já visitou.
+
+**O que pode quebrar.** A tela da barbearia é quase preta e pode sumir no cartão, que também é escuro. O peso: a Belezuura tem 80 e 34 kB, contra 44 e 19 da barbearia e 59 e 31 do Smash Burger hoje.
+
+**Prova.** _Teste:_ G27, G10 e o de Trabalhos (4:3, variante de 640 no computador); busca no código pelos nomes antigos sem resultado. _Só o Lucas:_ os dois cartões prontos, em 455 e 1440. _Só no preview:_ o cache real do Cloudflare.
 
 ---
 
