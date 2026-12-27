@@ -1,5 +1,5 @@
-// Utilitários puros de imagem PNG/APNG, paleta de `app/tokens.css` e resolvedor de imports para scripts Node.
-// Compartilhado entre `scripts/folha-contato.ts` e `scripts/laboratorio.ts` sem dependências externas.
+// Utilitários puros de imagem PNG/APNG, paleta de `app/tokens.css` e resolvedor de imports para scripts Node,
+// sem dependências externas.
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import path from 'node:path'

@@ -24,6 +24,7 @@
     "verificar:laboratorio": "node scripts/laboratorio.ts",
     "verificar:perf-quadros": "node scripts/perf-quadros.ts",
     "gerar:og": "node scripts/gerar-og.ts",
+    "gerar:trabalhos": "node scripts/gerar-trabalhos.ts",
     "evals:rodar": "node evals/runner/rodar.ts",
     "evals:relatorio": "node evals/runner/relatorio.ts",
     "evals:comparar": "node evals/runner/comparar.ts",
