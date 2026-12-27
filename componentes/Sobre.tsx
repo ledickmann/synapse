@@ -107,6 +107,17 @@ export function Sobre({
   const [gatilhoCiclo, setGatilhoCiclo] = useState(0)
   const seqPulso = useRef(0)
   const timerPulso = useRef(0)
+  const calmo = arte === 'fora'
+  const [estavaCalmo, setEstavaCalmo] = useState(calmo)
+
+  // A memória nasce sem pedidos guardados; sem isso, ligar repetiria o último toque nas coordenadas ou no Dendê leitor.
+  if (calmo !== estavaCalmo) {
+    setEstavaCalmo(calmo)
+    setModoRam('leitura')
+    setPulso('nenhum')
+    setPulsoExterno(null)
+    setGatilhoCiclo(0)
+  }
 
   const pulsarTrilhas = useCallback(
     (tipo: Exclude<PulsoPlaca, 'nenhum'>) => {
@@ -154,7 +165,7 @@ export function Sobre({
       aria-labelledby="sinapse-sobre-titulo"
       data-visto={visto ? 'true' : 'false'}
     >
-      {arte !== 'fora' && <Trechos />}
+      {!calmo && <Trechos />}
       <div className="sinapse-conteudo sinapse-sobre-grade">
         <div className="sinapse-sobre-texto">
           <div className="sinapse-sobre-cabecalho">
@@ -266,7 +277,7 @@ export function Sobre({
             </Camada>
           </div>
 
-          {arte !== 'fora' && (
+          {!calmo && (
             <Memoria
               ativo={movimento}
               modo={modoRam}

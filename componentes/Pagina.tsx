@@ -20,7 +20,7 @@ import { comReserva } from './tardio'
 import { TeclaLigar } from './TeclaLigar'
 import { Trabalhos } from './Trabalhos'
 
-// Ficam fora do JS inicial (G10), só baixam depois do play e nem montam quando o aparelho pede menos movimento.
+// Ficam fora do JS inicial (G10): baixam quando a pessoa chega na tecla e nem montam se o aparelho pede menos movimento.
 const Fundo = dynamic(() => comReserva(baixarFundo().then((m) => m.Fundo)), { ssr: false })
 const CamadaFx = dynamic(() => comReserva(baixarEfeitos().then((m) => m.CamadaFx)), { ssr: false })
 
@@ -104,7 +104,7 @@ export function Pagina({
       data-abertura-seq={aberturaSeq}
       data-servico-externo={servicoExterno?.servico}
     >
-      {ligado && !reduzido && <Carregamento sequencia={aberturaSeq} />}
+      {ligado && <Carregamento sequencia={aberturaSeq} movimento={!reduzido} />}
       {movimento && <Fundo ativo={movimento} secaoAtiva={secaoAtiva} />}
       {movimento && <CamadaFx ativo={movimento} />}
       <a href="#conteudo-principal" className="sinapse-pular-conteudo">

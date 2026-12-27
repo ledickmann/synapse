@@ -352,6 +352,7 @@ export function Servicos({
       setAcao(null)
       setPedidoOperador(null)
       setTelemetria(null)
+      setPulsoTrilhos(0)
       setRuidoAtivo(false)
     }
   }

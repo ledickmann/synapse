@@ -11,12 +11,14 @@ const ESCALA_CORTINA = 6
 
 /**
  * Passagem do play: uma cortina em losangos cobre a tela e se abre sobre a arte. Toca ao montar e a cada `sequencia`
- * nova ("Rever abertura"), para o `rAF` e desmonta o canvas ao terminar.
+ * nova ("Rever abertura"), para o `rAF` e desmonta o canvas ao terminar. Sem movimento, conta como já vista, para não
+ * tocar sozinha se o aparelho deixar de pedir menos movimento (X4).
  */
-export function Carregamento({ sequencia }: { readonly sequencia: number }) {
+export function Carregamento({ sequencia, movimento }: { readonly sequencia: number; readonly movimento: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [concluida, setConcluida] = useState(-1)
-  const mostrar = concluida !== sequencia
+  const mostrar = movimento && concluida !== sequencia
+  if (!movimento && concluida !== sequencia) setConcluida(sequencia)
 
   useEffect(() => {
     if (!mostrar) return

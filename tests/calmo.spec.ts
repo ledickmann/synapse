@@ -167,15 +167,20 @@ test.describe('X12 play', () => {
     })
   }
 
-  test('X12: passar o mouse na tecla já começa a baixar a arte, sem ligar', async ({ page }) => {
-    const tardios = await vigiarScripts(page)
-    await page.goto('/')
-    await esperarEntrada(page)
-    expect(await tardios()).toEqual([])
-    await tecla(page).hover()
-    await expect.poll(async () => (await tardios()).length, 'scripts adiantados').toBeGreaterThan(0)
-    await expect(invol(page)).toHaveAttribute('data-modo', 'calmo')
-  })
+  for (const meio of ['mouse', 'foco', 'dedo'] as const) {
+    test(`X12: chegar na tecla (${meio}) já começa a baixar a arte, sem ligar`, async ({ page }) => {
+      const tardios = await vigiarScripts(page)
+      await page.goto('/')
+      await esperarEntrada(page)
+      expect(await tardios()).toEqual([])
+      if (meio === 'mouse') await tecla(page).hover()
+      else if (meio === 'foco') await tecla(page).focus()
+      // Só o encostar: o toque inteiro já ligaria.
+      else await tecla(page).dispatchEvent('pointerover', { pointerType: 'touch', isPrimary: true })
+      await expect.poll(async () => (await tardios()).length, 'scripts adiantados').toBeGreaterThan(0)
+      await expect(invol(page)).toHaveAttribute('data-modo', 'calmo')
+    })
+  }
 
   test('X12: ligar não move o menu nem o botão do cabeçalho, e a palavra WhatsApp fica no meio dele', async ({
     page,
@@ -280,6 +285,39 @@ test.describe('X12 play', () => {
     await expect(page.locator('.sinapse-rede-restaurar')).toHaveCount(0)
   })
 
+  test('X12: ligar de novo não repete o que a pessoa fez antes', async ({ page }) => {
+    await page.goto('/')
+    await esperarEntrada(page)
+    await ligar(page)
+    await page.locator('.sinapse-rede-chave[data-servico="sistema"]').click()
+    await expect(page.locator('.sinapse-servicos-grade')).toHaveAttribute('data-vencedora', 'sistema', {
+      timeout: 5000,
+    })
+    await page.locator('.sinapse-ram-mascote-btn').click()
+    await expect(page.locator('.sinapse-ram-chip[aria-pressed="true"]')).toHaveCount(1)
+    await tecla(page).click()
+    await expect(invol(page)).toHaveAttribute('data-modo', 'calmo')
+    await page.evaluate(() => {
+      const visto = { trilhos: new Set<string>(), chips: 0 }
+      Object.assign(window, { __visto: visto })
+      const olhar = () => {
+        const trilhos = document.querySelector('.sinapse-trilhos-jaco')
+        if (trilhos instanceof HTMLCanvasElement) visto.trilhos.add(`${trilhos.width} ${trilhos.toDataURL()}`)
+        visto.chips += document.querySelectorAll('.sinapse-ram-chip[aria-pressed="true"]').length
+        requestAnimationFrame(olhar)
+      }
+      olhar()
+    })
+    await ligar(page)
+    const visto = await page.evaluate(() => {
+      const { trilhos, chips } = (window as unknown as { __visto: { trilhos: Set<string>; chips: number } }).__visto
+      return { trilhos: trilhos.size, chips }
+    })
+    // Dois desenhos: o canvas vazio, ao montar, e os trilhos parados.
+    expect.soft(visto.trilhos, 'desenhos diferentes dos trilhos').toBeLessThanOrEqual(2)
+    expect.soft(visto.chips, 'chips escolhidos sem ninguém tocar').toBe(0)
+  })
+
   test('X12: Rever abertura liga o site quando ele está calmo', async ({ page }) => {
     await page.goto('/')
     await esperarEntrada(page)
@@ -363,6 +401,32 @@ test.describe('X12 menos movimento', () => {
       expect((await ler()).quadro, `Dendê ${i} parado`).toBe(antes)
     }
     expect(await animacoesRodando(page)).toBe(0)
+  })
+
+  test('X12: a passagem do play não toca sozinha quando o aparelho deixa de pedir menos movimento', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await esperarEntrada(page)
+    await ligar(page)
+    await page.evaluate(() => {
+      const registro = { cortinas: 0 }
+      Object.assign(window, { __registro: registro })
+      new MutationObserver((mudancas) => {
+        for (const no of mudancas.flatMap((m) => Array.from(m.addedNodes))) {
+          if (no instanceof Element && no.matches('.sinapse-boot-canvas')) registro.cortinas += 1
+        }
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    const cortinas = () =>
+      page.evaluate(() => (window as unknown as { __registro: { cortinas: number } }).__registro.cortinas)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(invol(page)).toHaveAttribute('data-motion', 'normal')
+    await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(1)
+    expect(await cortinas(), 'cortina sem ninguém pedir').toBe(0)
+
+    await page.getByRole('button', { name: 'Rever abertura' }).click()
+    await expect.poll(cortinas, 'cortina pedida').toBe(1)
   })
 })
 
