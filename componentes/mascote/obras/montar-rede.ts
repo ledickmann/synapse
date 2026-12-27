@@ -39,7 +39,8 @@ export function criarObraDaRede(
     medir() {
       const geometria = canteiro.geometria()
       posto = geometria && calcularPostoDende(geometria, window.innerWidth >= LARGURA_DE_TABLET ? 2 : 1)
-      botao.hidden = !posto
+      // Esconder quem tem o foco mandaria a pessoa de volta ao começo da página.
+      botao.hidden = !posto && document.activeElement !== botao
       if (!posto) return null
       const { x, y, w, h } = posto.botao
       Object.assign(botao.style, { left: px(x), top: px(y), width: px(w), height: px(h) })

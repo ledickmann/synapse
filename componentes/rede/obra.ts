@@ -117,9 +117,14 @@ export function criarAgendaDaRede() {
     return caindo ? vez.desdeMs + TEMPOS.golpeMs + TEMPOS.segueMs : agoraMs
   }
 
-  const comecar = (nova: Vez, agoraMs: number) => {
-    // Quem perdeu a vez não bate mais; a peça dele encaixa sozinha, no instante já combinado.
+  const comecar = (nova: Vez, agoraMs: number, seq: number) => {
+    // Quem perdeu a vez não bate mais: a peça dele encaixa sozinha, no instante já combinado, e o golpe de quem tomou a
+    // vez responde aos dois.
+    const responde = Math.max(seq, ...golpes.filter(({ ms }) => ms > nova.desdeMs).map((golpe) => golpe.seq))
+    const { golpeMs } = PRAZOS[nova.tipo]
     golpes = golpes.filter(({ ms }) => ms <= nova.desdeMs)
+    if (responde > 0)
+      golpes = [...golpes, { seq: responde, ms: nova.desdeMs + (Number.isFinite(golpeMs) ? golpeMs : 0) }]
     if (nova.desdeMs > agoraMs) proxima = nova
     else {
       proxima = null
@@ -156,18 +161,22 @@ export function criarAgendaDaRede() {
           andar: { de: linhaEm(vez, comecoMs), ate, desdeMs: comecoMs },
         },
         agoraMs,
+        seq,
       )
-      const { golpeMs, encaixeMs } = PRAZOS[trabalho.tipo]
-      if (seq > 0) golpes = [...golpes, { seq, ms: comecoMs + golpeMs }]
-      return { comecoMs, encaixeMs: comecoMs + encaixeMs }
+      return { comecoMs, encaixeMs: comecoMs + PRAZOS[trabalho.tipo].encaixeMs }
+    },
+    /** Nada mudou no desenho: a reação já está respondida, e ele segue o que fazia. */
+    dispensar(agoraMs: number) {
+      if (reacao > 0) golpes = [...golpes, { seq: reacao, ms: agoraMs }]
+      reacao = 0
     },
     /** Um gesto não tira a vez de um trabalho em curso. Devolve se ele coube. */
     gesticular(tipo: Gesto, agoraMs: number, seq = 0): boolean {
       atualizar(agoraMs)
       if (proxima || vez.trabalho) return false
       const linha = linhaEm(vez, agoraMs)
-      comecar({ tipo, desdeMs: agoraMs, trabalho: null, andar: { de: linha, ate: linha, desdeMs: agoraMs } }, agoraMs)
-      if (seq > 0) golpes = [...golpes, { seq, ms: agoraMs + PRAZOS[tipo].golpeMs }]
+      const andar = { de: linha, ate: linha, desdeMs: agoraMs }
+      comecar({ tipo, desdeMs: agoraMs, trabalho: null, andar }, agoraMs, seq)
       return true
     },
     /** O que ele faz agora, há quanto tempo, e em que altura está o elevador, em linhas do desenho. */

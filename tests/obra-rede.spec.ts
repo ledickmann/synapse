@@ -93,6 +93,16 @@ test('X10 rede: gesto não interrompe trabalho, e trabalho interrompe gesto', ()
   expect([agenda.golpeDado(2319), agenda.golpeDado(2320)]).toEqual([0, 5])
 })
 
+test('X10 rede: o golpe de quem perdeu a vez para a página passa a quem a tomou', () => {
+  const agenda = criarAgendaDaRede()
+  agenda.gesticular('corda', 0, 7)
+  agenda.pedir({ tipo: 'regravar' }, 200)
+  expect(agenda.golpeDado(200 + 600)).toBe(7)
+  agenda.gesticular('corda', 5000, 8)
+  agenda.gesticular('comemorar', 5100)
+  expect(agenda.golpeDado(5000 + 600)).toBe(8)
+})
+
 test('X13: o painel da rede mostra o byte de antes, a troca, o que ficou e onde', () => {
   const memoria = criarMemoria()
   expect(contaDaEscrita([memoria.trocarBit(0x4015, 0x40)])).toEqual({
@@ -153,6 +163,26 @@ async function meioDaCelula(page: Page, lin: number, col: number) {
   return { x: x + ((col + 0.5) * width) / 12, y: y + ((lin + 0.5) * height) / 12 }
 }
 
+/** O desenho como está pintado no canvas: cada quadradinho, aceso ou apagado. */
+async function desenhoNaTela(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.sinapse-rede')
+    const sensor = document.querySelector('.sinapse-sensor-toque')?.getBoundingClientRect()
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !sensor || !ctx) return []
+    const { left, top, width } = canvas.getBoundingClientRect()
+    const escala = canvas.width / width
+    return Array.from({ length: 12 }, (_, lin) =>
+      Array.from({ length: 12 }, (_celula, col) => {
+        const x = (sensor.left - left + ((col + 0.5) * sensor.width) / 12) * escala
+        const y = (sensor.top - top + ((lin + 0.5) * sensor.height) / 12) * escala
+        const [r = 0, g = 0, b = 0] = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data
+        return Math.max(r, g, b) > 150 ? '#' : '.'
+      }).join(''),
+    )
+  })
+}
+
 /** Os 39 bytes que a rede grava, vistos na placa como a pessoa os vê. */
 async function lerRedeNaPlaca(page: Page): Promise<readonly number[]> {
   await page.locator('.sinapse-ram').scrollIntoViewIfNeeded()
@@ -183,12 +213,20 @@ for (const [tela, opcoes] of [
         if (tela === '390×844') await page.touchscreen.tap(x, y)
         else await page.mouse.click(x, y)
       }
+      let doAzul = 0
+      /** Com o azul à vista, é ele quem age; sem ele, outro lança a marreta. */
       const conferir = async (acao: string, alvo: { x: number; y: number } | null, acionar: () => Promise<void>) => {
         const { reacoes: antes } = await marcas(page)
+        const aVista = await page.locator('.sinapse-operador-btn').evaluate((el) => {
+          const { top, bottom } = el.getBoundingClientRect()
+          return (top + bottom) / 2 >= 0 && (top + bottom) / 2 <= innerHeight
+        })
         await acionar()
         await expect.poll(async () => (await marcas(page)).reacoes, { intervals: [30] }).toBeGreaterThan(antes)
         const visto = await marcas(page)
-        expect([visto.quem, visto.ato], acao).toEqual(['operador', doOperador(acao)])
+        if (aVista) expect([visto.quem, visto.ato], acao).toEqual(['operador', doOperador(acao)])
+        else expect([visto.quem === 'operador', visto.ato], acao).toEqual([false, 'lancar'])
+        doAzul += aVista ? 1 : 0
         if (alvo) {
           const [x = 0, y = 0] = visto.alvo
           expect(Math.hypot(x - alvo.x, y - alvo.y), `${acao}: alvo`).toBeLessThanOrEqual(2)
@@ -198,15 +236,24 @@ for (const [tela, opcoes] of [
           .toBeGreaterThanOrEqual(visto.reacoes)
         await responder(page)
       }
+      const conferirDesenho = async (qual: string, grade: readonly string[]) =>
+        expect(await desenhoNaTela(page), qual).toEqual(grade)
 
-      for (const id of ['sistema', 'manutencao', 'site'])
+      for (const id of ['sistema', 'manutencao', 'site'] as const) {
         await conferir(`servico:${id}`, null, () => page.locator(`.sinapse-rede-chave[data-servico="${id}"]`).click())
+        await conferirDesenho(id, ICONES[id])
+      }
 
       const cheia = await meioDaCelula(page, 0, 0)
       await conferir('apagar', cheia, () => clicar(cheia.x, cheia.y))
+      await conferirDesenho('apagar', comPixel(ICONES.site, { lin: 0, col: 0 }, '.'))
       await conferir('acender', cheia, () => clicar(cheia.x, cheia.y))
+      await conferirDesenho('acender', ICONES.site)
       await conferir('baguncar', null, () => page.locator('.sinapse-rede-acao').click())
+      expect(trocadosDe(await desenhoNaTela(page), 'site').length, 'bagunçar').toBeGreaterThan(0)
       await conferir('restaurar', null, () => page.locator('.sinapse-rede-restaurar').click())
+      await conferirDesenho('restaurar', ICONES.site)
+      expect(doAzul, 'as sete primeiras foram dele').toBe(7)
 
       for (const [i, id] of (['site', 'sistema', 'manutencao'] as const).entries()) {
         await page.locator('.sinapse-rede').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
@@ -215,22 +262,34 @@ for (const [tela, opcoes] of [
           tela === '390×844'
             ? rede.x + (rede.width * (i * 2 + 1)) / 6
             : (await caixaDe(page, `.sinapse-servico[data-servico="${id}"]`)).x + 120
-        const naTela = await page.locator('.sinapse-operador-btn').evaluate((el) => {
-          const { top, bottom } = el.getBoundingClientRect()
-          return (top + bottom) / 2 > 0
-        })
-        if (naTela) await conferir(`servico:${id}`, null, () => clicar(x, rede.y + rede.height - 40))
+        await conferir(`servico:${id}`, null, () => clicar(x, rede.y + rede.height - 40))
+        await conferirDesenho(`saída de ${id}`, ICONES[id])
       }
 
-      await page.locator('.sinapse-rede-barra').evaluate((el) => {
-        scrollTo({ top: el.getBoundingClientRect().top + scrollY - 80, behavior: 'instant' })
-      })
+      for (const por of tela === '390×844' ? (['Tab'] as const) : (['mouse', 'Tab'] as const)) {
+        // Uma tecla antes: sem ela, o navegador trata o foco como vindo do toque, e o cartão não acende.
+        if (por === 'Tab') await page.keyboard.press('Shift')
+        for (const id of ['sistema', 'manutencao', 'site'] as const) {
+          const cartao = page.locator(`.sinapse-servico[data-servico="${id}"]`)
+          await cartao.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
+          await conferir(`servico:${id}`, null, () => (por === 'mouse' ? cartao.hover() : cartao.focus()))
+        }
+        await page.mouse.move(4, 400)
+      }
+
       for (const k of [0, 1, 2] as const) {
-        const rede = await caixaDe(page, '.sinapse-rede')
         const no = geo.posicoes[k][5]
         if (!no) throw new Error('sem neurônio')
+        await page
+          .locator('.sinapse-rede')
+          .evaluate(
+            (el, y) =>
+              scrollTo({ top: el.getBoundingClientRect().top + scrollY + y - innerHeight * 0.7, behavior: 'instant' }),
+            no.y,
+          )
+        const rede = await caixaDe(page, '.sinapse-rede')
         const alvo = { x: rede.x + no.x, y: rede.y + no.y }
-        if (alvo.y < 840) await conferir('neuronio', alvo, () => clicar(alvo.x, alvo.y))
+        await conferir('neuronio', alvo, () => clicar(alvo.x, alvo.y))
       }
     })
 
@@ -254,6 +313,94 @@ for (const [tela, opcoes] of [
       await expect.poll(async () => (await marcas(page)).golpe, { intervals: [50] }).toBe(reacoes)
       await responder(page)
       expect(await lerRedeNaPlaca(page)).toEqual(bytesDe(grade, 'site'))
+    })
+
+    test(`X10 rede ${tela}: uma ação em cima da outra termina com tela, frase e memória iguais`, async ({ page }) => {
+      test.setTimeout(180_000)
+      await abrirRede(page)
+      const chave = (id: string) => page.locator(`.sinapse-rede-chave[data-servico="${id}"]`).click()
+      const baguncar = () => page.locator('.sinapse-rede-acao').click()
+      const restaurar = () => page.locator('.sinapse-rede-restaurar').click({ force: true })
+      const tocar = async (lin: number, col: number) => {
+        const { x, y } = await meioDaCelula(page, lin, col)
+        await page.mouse.click(x, y)
+      }
+      const frase = page.locator('.sinapse-rede-telemetria')
+      const sequencias: readonly {
+        readonly nome: string
+        readonly passos: readonly (() => Promise<void>)[]
+        readonly servico: 'site' | 'sistema'
+        readonly grade?: readonly string[]
+      }[] = [
+        { nome: 'bagunçar e restaurar', passos: [baguncar, restaurar], servico: 'site', grade: ICONES.site },
+        { nome: 'pintar e restaurar', passos: [() => tocar(3, 5), restaurar], servico: 'site', grade: ICONES.site },
+        { nome: 'bagunçar duas vezes', passos: [baguncar, baguncar], servico: 'site' },
+        {
+          nome: 'bagunçar e trocar',
+          passos: [baguncar, () => chave('sistema')],
+          servico: 'sistema',
+          grade: ICONES.sistema,
+        },
+        {
+          nome: 'trocar e bagunçar',
+          passos: [() => chave('site'), baguncar, restaurar],
+          servico: 'site',
+          grade: ICONES.site,
+        },
+      ]
+      for (const { nome, passos, servico, grade } of sequencias) {
+        for (const passo of passos) {
+          await passo()
+          await page.waitForTimeout(120)
+        }
+        await responder(page)
+        const naTela = await desenhoNaTela(page)
+        if (grade) expect(naTela, nome).toEqual(grade)
+        const trocados = trocadosDe(naTela, servico).length
+        if (trocados > 0) await expect(frase, nome).toContainText(`${trocados} pixels alterados`)
+        else await expect(frase, nome).not.toContainText('alterado')
+        await expect(page.locator('.sinapse-rede-restaurar')).toHaveAttribute('aria-disabled', String(trocados === 0))
+        expect(await lerRedeNaPlaca(page), nome).toEqual(bytesDe(naTela, servico))
+        await page.locator('.sinapse-rede-barra').scrollIntoViewIfNeeded()
+      }
+    })
+
+    test(`X10 rede ${tela}: no meio da regravação, Restaurar apagado não muda nada, e o toque inverte o que se vê`, async ({
+      page,
+    }) => {
+      await abrirRede(page)
+      const frase = page.locator('.sinapse-rede-telemetria')
+      await page.locator('.sinapse-rede-chave[data-servico="sistema"]').click()
+      const antes = await frase.textContent()
+      await page.waitForTimeout(300)
+      await page.locator('.sinapse-rede-restaurar').click({ force: true })
+      await responder(page)
+      await expect(frase).toHaveText(antes ?? '')
+      expect(await desenhoNaTela(page)).toEqual(ICONES.sistema)
+
+      const [lin, col] = [10, 1]
+      expect([ICONES.sistema[lin]?.[col], ICONES.site[lin]?.[col]], 'aceso antes, apagado depois').toEqual(['#', '.'])
+      const { x, y } = await meioDaCelula(page, lin, col)
+      await page.locator('.sinapse-rede-chave[data-servico="site"]').click()
+      await page.waitForTimeout(200)
+      await page.mouse.click(x, y)
+      expect((await marcas(page)).ato).toBe(doOperador('apagar'))
+      await responder(page)
+      expect(await desenhoNaTela(page), 'apagado, como a pessoa pediu').toEqual(ICONES.site)
+    })
+
+    test(`X10 rede ${tela}: trocar "menos movimento" não tira o foco do azul`, async ({ page }) => {
+      await abrirRede(page)
+      await page.locator('.sinapse-operador-btn').focus()
+      for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+        await page.emulateMedia({ reducedMotion })
+        await expect(page.locator('.sinapse-invol')).toHaveAttribute(
+          'data-motion',
+          reducedMotion === 'reduce' ? 'reduzido' : 'normal',
+        )
+        await page.waitForTimeout(200)
+        await expect(page.locator('.sinapse-operador-btn')).toBeFocused()
+      }
     })
 
     test(`X10 rede ${tela}: arrastar grava tudo na hora, e o azul segue o dedo`, async ({ page, context }) => {

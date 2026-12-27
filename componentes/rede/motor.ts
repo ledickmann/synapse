@@ -125,6 +125,8 @@ export function criarMotorDaRede(
   let leitura: Leitura | null = null
   let fase = { varredura: 1, onda: 1 }
   let desenhouMs = 0
+  /** Algo além da leitura mudou, como o quadradinho sob o ponteiro. */
+  let sujo = false
 
   let cicloCancelado = guardada?.cicloCancelado ?? false
   let proximoDoCiclo = guardada?.proximoDoCiclo ?? 0
@@ -176,10 +178,12 @@ export function criarMotorDaRede(
       alvoHover,
     })
     desenhouMs = agora
+    sujo = false
   }
 
   const redesenhar = () => {
     if (quadro === 0) desenhar(performance.now())
+    else sujo = true
   }
 
   const parar = () => {
@@ -287,7 +291,7 @@ export function criarMotorDaRede(
     const encaixaram = [...pendentes].filter(([, { ateMs }]) => ateMs <= t)
     for (const [i] of encaixaram) pendentes.delete(i)
     if (ms < 0) {
-      if (encaixaram.length > 0) desenhar(t)
+      if (encaixaram.length > 0 || sujo) desenhar(t)
       return
     }
     if (exposto.resultado !== atual) exposto = expor(atual)
@@ -348,13 +352,14 @@ export function criarMotorDaRede(
 
   /** Troca o desenho inteiro por outro, com o azul levando só os quadradinhos que mudam. */
   const trocarDesenho = (novo: ResultadoPassada, tipo: 'baguncar' | 'restaurar', origem: 'ruido' | 'restaurar') => {
-    const antes = gradeVisivel()
-    const celulas = diferencas(antes, novo.grade)
-    cancelarCiclo()
-    if (celulas.length === 0) {
-      if (movimento) canteiro.pedir({ tipo, celulas }, performance.now())
+    if (diferencas(atual.grade, novo.grade).length === 0) {
+      if (movimento && !leitura) canteiro.pedir({ tipo, celulas: [] }, performance.now())
+      else canteiro.dispensar(performance.now())
       return
     }
+    cancelarCiclo()
+    const antes = gradeVisivel()
+    const celulas = diferencas(antes, novo.grade)
     gravar(novo)
     avisos().aoLendo(novo.vencedora)
     avisarTelemetria(novo, origem)
@@ -363,6 +368,9 @@ export function criarMotorDaRede(
       responder(origem)
       return
     }
+    // Uma peça a caminho que o desenho novo dispensa não encaixa mais.
+    for (const [i, { valor }] of pendentes)
+      if (valorDe(novo.grade, Math.floor(i / GRADE), i % GRADE) === valor) pendentes.delete(i)
     lerDepoisDe(canteiro.pedir({ tipo, celulas }, performance.now()).encaixeMs, celulas, antes, origem)
   }
 
@@ -509,8 +517,9 @@ export function criarMotorDaRede(
   olharPerto.observe(canvas)
   document.addEventListener('visibilitychange', demonstrar)
 
-  const trocaDe = (celula: CelulaSensor): ValorPixel =>
-    valorDe(atual.grade, celula.lin, celula.col) === '#' ? '.' : '#'
+  /** Vale o que a pessoa vê: numa regravação, as linhas de baixo ainda são as do desenho anterior. */
+  const trocaDe = ({ lin, col }: CelulaSensor): ValorPixel =>
+    valorDe(leitura?.porCima ? gradeVisivel() : atual.grade, lin, col) === '#' ? '.' : '#'
 
   return {
     executar(acao: AcaoRede) {
