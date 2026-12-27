@@ -1,10 +1,11 @@
 // Capturas de `/` contra `pnpm start`, em verificacao/screenshots/:
-//   <hero|pico|trabalhos|quem|final>-<375|1440>.png (pico: serviços; quem: seção Quem faz) e foco-1440.png.
+//   [calmo-]<hero|pico|trabalhos|quem|final>-<375|1440>.png (pico: serviços; quem: seção Quem faz) e foco-1440.png.
+//   Com "calmo-", o site como ele abre; sem, com a arte ligada.
 // Uso: node scripts/screenshots.ts   (env opcional: PORTA=3000)
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
-import { CELULAR_375, DESKTOP, esperarEntrada } from '../tests/comum.ts'
+import { CELULAR_375, DESKTOP, esperarEntrada, ligar } from '../tests/comum.ts'
 
 type Estado = 'hero' | 'pico' | 'trabalhos' | 'quem' | 'final'
 
@@ -12,6 +13,8 @@ const RAIZ = path.resolve(import.meta.dirname, '..')
 const PASTA = path.join(RAIZ, 'verificacao', 'screenshots')
 const BASE = `http://localhost:${process.env.PORTA ?? 3000}`
 const ESTADOS: Estado[] = ['hero', 'pico', 'trabalhos', 'quem', 'final']
+const PREFIXOS = { calmo: 'calmo-', ligado: '' } as const
+type Modo = keyof typeof PREFIXOS
 type Largura = { largura: number; opcoes: BrowserContextOptions }
 const LARGURAS: Largura[] = [
   { largura: 375, opcoes: CELULAR_375 },
@@ -138,15 +141,16 @@ async function final(page: Page): Promise<void> {
   await page.waitForTimeout(1500)
 }
 
-async function capturarLargura(navegador: Browser, largura: number, opcoes: BrowserContextOptions) {
+async function capturarLargura(navegador: Browser, modo: Modo, largura: number, opcoes: BrowserContextOptions) {
   const contexto = await navegador.newContext(opcoes)
   const page = await contexto.newPage()
-  const nome = `/ ${largura}`
+  const nome = `/ ${modo} ${largura}`
+  const prefixo = PREFIXOS[modo]
   try {
     await page.goto(`${BASE}/`)
-    // A primeira tela assentada: sem o boot e com o nome já decodificado, não a camada de 0 e 1.
     await esperarEntrada(page)
-    await capturar(page, `hero-${largura}.png`)
+    if (modo === 'ligado') await ligar(page)
+    await capturar(page, `${prefixo}hero-${largura}.png`)
     for (const [estado, executar] of [
       ['pico', pico],
       ['trabalhos', trabalhos],
@@ -158,7 +162,7 @@ async function capturarLargura(navegador: Browser, largura: number, opcoes: Brow
       } catch (erro) {
         falhas.push(`${nome} ${estado}: ${erro instanceof Error ? erro.message : String(erro)}`)
       }
-      await capturar(page, `${estado}-${largura}.png`)
+      await capturar(page, `${prefixo}${estado}-${largura}.png`)
     }
   } finally {
     await contexto.close()
@@ -177,10 +181,12 @@ console.log(`Capturas em ${path.relative(RAIZ, PASTA)}:`)
 const navegador = await chromium.launch()
 try {
   for (const { largura, opcoes } of LARGURAS) {
-    try {
-      await capturarLargura(navegador, largura, opcoes)
-    } catch (erro) {
-      falhas.push(`/ ${largura}: ${erro instanceof Error ? erro.message : String(erro)}`)
+    for (const modo of ['calmo', 'ligado'] as const) {
+      try {
+        await capturarLargura(navegador, modo, largura, opcoes)
+      } catch (erro) {
+        falhas.push(`/ ${modo} ${largura}: ${erro instanceof Error ? erro.message : String(erro)}`)
+      }
     }
   }
 
@@ -205,7 +211,9 @@ try {
 }
 
 const esperados = [
-  ...ESTADOS.flatMap((estado) => LARGURAS.map(({ largura }) => `${estado}-${largura}.png`)),
+  ...Object.values(PREFIXOS).flatMap((prefixo) =>
+    ESTADOS.flatMap((estado) => LARGURAS.map(({ largura }) => `${prefixo}${estado}-${largura}.png`)),
+  ),
   'foco-1440.png',
 ]
 const ausentes = esperados.filter((nome) => !existsSync(path.join(PASTA, nome)))
