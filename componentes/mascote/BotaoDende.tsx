@@ -11,12 +11,14 @@ export function BotaoDende({
   rotulo,
   className,
   aoMudarAtivo,
+  aoTocar,
 }: {
   readonly ref?: Ref<HTMLButtonElement>
   readonly id: IdDende
   readonly rotulo: string
   readonly className: string
   readonly aoMudarAtivo?: (ativo: boolean) => void
+  readonly aoTocar?: () => void
 }) {
   const { ativo, props } = useAtivo()
 
@@ -33,6 +35,7 @@ export function BotaoDende({
       data-acao={`dende:${id}`}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
+      onClick={aoTocar}
       {...props}
     />
   )

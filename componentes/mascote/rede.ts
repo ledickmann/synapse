@@ -41,6 +41,8 @@ export type LugarDoDende = { readonly x: number; readonly y: number; readonly k:
 type DendeVisivel = {
   readonly id: IdDende
   readonly obterPosicao: () => LugarDoDende | null
+  /** Chega a qualquer ponto da peça dele, mesmo partindo de fora da janela. */
+  readonly vemDeLonge?: boolean
   readonly aoEco?: (eco: EcoRedeDende) => void
   /** Avisa que é a vez dele. Devolve `true` se ele mesmo desenha tudo, até o golpe; senão, `Voos` desenha o resto. */
   readonly aoReagir?: (reacao: Reacao) => boolean
@@ -56,12 +58,16 @@ export function registrarDendeVisivel(dende: DendeVisivel): () => void {
   }
 }
 
-/** Os Dendês com o meio do corpo dentro da janela. Mede a página: chamar só quando algo acontece. */
-export function dendesNaTela(): readonly (DendeVisivel & LugarDoDende)[] {
+/**
+ * Os Dendês com o meio do corpo dentro da janela, e o `chamado`, se ele vem de longe. Mede a página: chamar só quando
+ * algo acontece.
+ */
+export function dendesNaTela(chamado?: string): readonly (DendeVisivel & LugarDoDende)[] {
   return [...REGISTROS.values()].flatMap((dende) => {
     const lugar = dende.obterPosicao()
     const dentro = lugar && lugar.x >= 0 && lugar.x <= innerWidth && lugar.y >= 0 && lugar.y <= innerHeight
-    return dentro ? [{ ...dende, ...lugar }] : []
+    const vem = lugar && dende.vemDeLonge && dende.id === chamado
+    return dentro || vem ? [{ ...dende, ...lugar }] : []
   })
 }
 

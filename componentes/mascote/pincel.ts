@@ -51,6 +51,8 @@ export type Pincel = {
   readonly corpo: Pintar<[opcoes: OpcoesCorpo]>
   /** O mesmo pincel com a origem em outro lugar: tudo o que ele pinta anda junto. */
   readonly mover: (x: number, y: number) => Pincel
+  /** O mesmo pincel virado para o outro lado, em volta do meio do corpo. */
+  readonly espelhar: () => Pincel
 }
 
 /**
@@ -63,9 +65,11 @@ export function criarPincel(
   tons: TonsDende,
   [ox, oy]: Ponto,
   mancha: Mancha = criarMancha(),
+  espelhado = false,
 ): Pincel {
   const ponto = (x: number, y: number, cor: Rgb, alfa = 1) => {
-    const [px, py] = [Math.round(x) + ox, Math.round(y) + oy]
+    const coluna = espelhado ? LARGURA_DENDE_32 - 1 - Math.round(x) : Math.round(x)
+    const [px, py] = [coluna + ox, Math.round(y) + oy]
     if (px < 0 || py < 0 || px >= f.w || py >= f.h || alfa <= 0) return
     manchar(mancha, px, py, px + 1, py + 1)
     if (alfa >= 1) {
@@ -211,8 +215,19 @@ export function criarPincel(
     corpo: (opcoes: OpcoesCorpo) => {
       const sobra = BRILHO_DO_CORPO
       manchar(mancha, ox - sobra, oy - sobra, ox + LARGURA_DENDE_32 + sobra, oy + ALTURA_DENDE_32 + sobra)
-      desenharDende(f, ox, oy, { ...tons, ...opcoes })
+      // Quem espelha olha para o outro lado: o desenho vira com `flip`, mas o olhar é sempre o da tela.
+      const virado = espelhado ? ({ flip: true, lookX: opcoes.lookX === 1 ? -1 : opcoes.lookX ? 1 : 0 } as const) : {}
+      desenharDende(f, ox, oy, { ...tons, ...opcoes, ...virado })
     },
-    mover: (x, y) => criarPincel(f, paleta, tons, [ox + Math.round(x), oy + Math.round(y)], mancha),
+    mover: (x, y) =>
+      criarPincel(
+        f,
+        paleta,
+        tons,
+        [ox + (espelhado ? -Math.round(x) : Math.round(x)), oy + Math.round(y)],
+        mancha,
+        espelhado,
+      ),
+    espelhar: () => criarPincel(f, paleta, tons, [ox, oy], mancha, !espelhado),
   }
 }

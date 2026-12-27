@@ -8,9 +8,9 @@ import { criarLetras } from '../letras'
 import type { Obra } from '../ObraDende'
 import type { Pincel } from '../pincel'
 import { assinarPonteiro, calcularOlhar } from '../ponteiro'
-import { DURACAO_ECO_REDE_MS } from '../pouso-micro'
 import { notificarReacaoDende, type EcoRedeDende } from '../rede'
 import { ADIANTADO_MS } from '../trajetos'
+import { acenarAoVizinho } from './gestos'
 import { criarAgenda, desenharTopo, falaDaVolta, golpeDado, medirTopo, type MedidaDoTopo } from './topo'
 
 const FALA_DO_TOQUE_MS = 2600
@@ -57,25 +57,11 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
     })
   }
 
-  /** Um vizinho reagiu: ele olha para lá e acena. */
-  const responder = (p: Pincel, agoraMs: number): boolean => {
-    const ms = eco ? agoraMs - eco.instanteMs : -1
-    if (!eco || ms < 0 || ms >= DURACAO_ECO_REDE_MS) return false
-    p.corpo({
-      estado: ms < 360 ? 'attention' : 'happy',
-      lookX: eco.direcaoX,
-      lookY: eco.direcaoY,
-      wave: ms < 260 || ms >= 760 ? 0 : ms < 500 ? 2 : 3,
-      groundShadow: true,
-    })
-    return true
-  }
-
   const tocarNele = () => {
     const agoraMs = performance.now()
     fala = (fala + 1) % HERO_DENDE_FALAS.length
     falaAteMs = agoraMs + FALA_DO_TOQUE_MS
-    agenda?.tocarNele(agoraMs)
+    agenda?.gesticular('agrado', 1, agoraMs)
   }
 
   return {
@@ -113,7 +99,7 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
         desenharTopo(pincel, momento, medida)
         return true
       }
-      if (responder(pincel, agoraMs)) return true
+      if (acenarAoVizinho(pincel, eco, agoraMs)) return true
       descansar(pincel, agoraMs)
       return momento.letras.length > 0
     },
@@ -138,7 +124,7 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
       if (tipo === 'dende') tocarNele()
       else {
         const { left, width } = botao.getBoundingClientRect()
-        agenda?.mandar(envia ? 'envio' : 'longe', alvo.x < left + width / 2 ? -1 : 1, agoraMs)
+        agenda?.gesticular(envia ? 'envio' : 'longe', alvo.x < left + width / 2 ? -1 : 1, agoraMs)
       }
       return false
     },

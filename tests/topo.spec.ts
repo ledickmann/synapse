@@ -11,8 +11,8 @@ import {
   puloDaLetra,
   PULO_MS,
   VOLTA_MS,
-  VOLTAS,
 } from '../componentes/mascote/obras/topo.ts'
+import { VOLTAS } from '../componentes/mascote/obras/turnos.ts'
 import { criarPincel } from '../componentes/mascote/pincel.ts'
 import { criarQuadro } from '../componentes/pixel/buffer.ts'
 import { CELULAR, esperarEntrada, ligar } from './comum.ts'

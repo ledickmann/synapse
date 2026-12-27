@@ -1,8 +1,8 @@
 // A obra da rede: o azul num elevador ao lado do quadriculado, pondo e tirando os blocos. Contas e desenho, sem página.
-import { ALVO_BATIDA, bater, corpoDoLance, desenharGolpe } from '../acoes-bater'
+import { ALVO_BATIDA, bater, desenharGolpe } from '../acoes-bater'
 import { ARREMESSO, arremessar, raio, varrer } from '../acoes-enviar'
 import { empurrar, puxar } from '../acoes-montar'
-import { assustar, COMEMORACAO_MS, comemorar, SUSTO_MS } from '../acoes-vida'
+import { COMEMORACAO_MS, comemorar } from '../acoes-vida'
 import { arremesso } from '../ato'
 import type { Ponto } from '../bracos'
 import { entre } from '../compasso'
@@ -11,6 +11,7 @@ import type { CelulaSensor } from '../../rede/geometria'
 import { GRADE } from '../../rede/modelo'
 import { TEMPOS, type MomentoDaRede } from '../../rede/obra'
 import { alturaNaLinha, MAO_DO_BLOCO_Y, meioDa, type Posto } from '../../rede/posto'
+import { desenharGesto } from './gestos'
 
 export type CenaDaRede = {
   readonly posto: Posto
@@ -160,18 +161,13 @@ export function desenharObraDaRede(
     case 'comemorar':
       comemorar(dele, ms % COMEMORACAO_MS, {})
       return
-    case 'agrado':
-      if (ms < SUSTO_MS) assustar(dele, ms, {})
-      else comemorar(dele, ms - SUSTO_MS, {})
-      return
     case 'corda':
       puxar(dele, ms, { ...semPeca, alvo: [36, 2 - Math.floor(tela.h / 6)] })
       return
+    case 'agrado':
     case 'longe':
-      corpoDoLance(dele, ms, vira)
-      return
     case 'envio':
-      arremessar(dele, ms, semPeca)
+      desenharGesto(dele, tipo, ms, vira)
       return
     case 'raio':
       raio(dele, ms, semPeca)

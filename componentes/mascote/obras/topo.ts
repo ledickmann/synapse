@@ -9,10 +9,11 @@ import {
   MARTELADA,
   martelar,
 } from '../acoes-bater'
-import { ARREMESSO, arremessar } from '../acoes-enviar'
-import { assustar, COMEMORACAO_MS, comemorar, suar, SUOR_MS, SUSTO_MS } from '../acoes-vida'
+import { COMEMORACAO_MS, comemorar, suar, SUOR_MS } from '../acoes-vida'
 import type { Ponto } from '../bracos'
 import type { Pincel } from '../pincel'
+import { desenharGesto, DURACAO_DO_GESTO, type GestoComum } from './gestos'
+import { VOLTAS } from './turnos'
 
 /** Uma letra do nome: a linha, contada de cima, e o lugar dela na palavra. */
 export type Letra = { readonly palavra: number; readonly letra: number }
@@ -110,8 +111,6 @@ const GOLPES = 3
 const COMECO_DO_SUOR = SUSTO_DA_LETRA_MS + GOLPES * MARTELADA.duracaoMs
 const COMECO_DA_FESTA = COMECO_DO_SUOR + SUOR_MS
 export const VOLTA_MS = COMECO_DA_FESTA + COMEMORACAO_MS
-/** Quantas vezes ele prega a letra a cada vez que o topo entra na tela. */
-export const VOLTAS = 3
 /** Altura e giro da letra solta e depois de cada golpe. */
 const SOLTA: readonly PoseDaLetra[] = [
   { sobe: 6, gira: 6 },
@@ -141,14 +140,12 @@ export function letraNaVolta(ms: number): PoseDaLetra {
 
 /** `seq` é o número da reação que a vez responde, ou zero. */
 type Vez =
-  | { readonly tipo: 'descanso' | 'obra' | 'golpe' | 'agrado'; readonly desdeMs: number; readonly seq: number }
+  | { readonly tipo: 'descanso' | 'obra' | 'golpe'; readonly desdeMs: number; readonly seq: number }
   | { readonly tipo: 'lance'; readonly desdeMs: number; readonly seq: number; readonly letra: Letra }
-  /** O que sai da mão dele atravessa a página, desenhado por outro canvas. */
-  | { readonly tipo: 'longe' | 'envio'; readonly desdeMs: number; readonly seq: number; readonly vira: -1 | 1 }
+  | { readonly tipo: GestoComum; readonly desdeMs: number; readonly seq: number; readonly vira: -1 | 1 }
 
 type Pulo = { readonly letra: Letra; readonly desdeMs: number }
 
-const AGRADO_MS = SUSTO_MS + 2 * COMEMORACAO_MS
 const mesma = (a: Letra, b: Letra) => a.palavra === b.palavra && a.letra === b.letra
 
 /** Fim da vez em curso. O descanso não acaba sozinho. */
@@ -157,10 +154,8 @@ function fimDa({ tipo, desdeMs }: Vez): number {
     descanso: Number.POSITIVE_INFINITY,
     obra: VOLTAS * VOLTA_MS,
     golpe: MARTELADA.duracaoMs,
-    agrado: AGRADO_MS,
     lance: LANCE.duracaoMs,
-    longe: LANCE.duracaoMs,
-    envio: ARREMESSO.duracaoMs,
+    ...DURACAO_DO_GESTO,
   }[tipo]
   return desdeMs + dura
 }
@@ -199,11 +194,8 @@ export function criarAgenda(casa: Letra) {
       if (agoraMs < livreEm()) proxima = { letra, seq }
       else irPara(letra, seq, agoraMs)
     },
-    tocarNele(agoraMs: number) {
-      if (agoraMs >= livreEm()) vez = { tipo: 'agrado', desdeMs: agoraMs, seq: 0 }
-    },
-    /** Lança a marreta, ou o sinal, para fora do nome. */
-    mandar(tipo: 'longe' | 'envio', vira: -1 | 1, agoraMs: number) {
+    /** Leva susto e comemora, ou lança a marreta ou o sinal para fora do nome. */
+    gesticular(tipo: GestoComum, vira: -1 | 1, agoraMs: number) {
       if (agoraMs >= livreEm()) vez = { tipo, desdeMs: agoraMs, seq: 0, vira }
     },
     /** O que ele faz agora, há quanto tempo, e as letras fora do lugar. */
@@ -258,10 +250,6 @@ export function desenharTopo(p: Pincel, { vez, ms }: MomentoDoTopo, { alvos, tel
     case 'golpe':
       martelar(p, ms, {})
       return
-    case 'agrado':
-      if (ms < SUSTO_MS) assustar(p, ms, {})
-      else comemorar(p, ms - SUSTO_MS, {})
-      return
     case 'lance': {
       const alvo = alvos[vez.letra.palavra]?.[vez.letra.letra] ?? ALVO_MARTELADA
       corpoDoLance(p, ms, alvo[0] < CORPO.w / 2 ? -1 : 1)
@@ -269,11 +257,10 @@ export function desenharTopo(p: Pincel, { vez, ms }: MomentoDoTopo, { alvos, tel
       desenharGolpe(p, ms - LANCE.impactoMs, alvo)
       return
     }
+    case 'agrado':
     case 'longe':
-      corpoDoLance(p, ms, vez.vira)
-      return
     case 'envio':
-      arremessar(p, ms, { semPeca: true })
+      desenharGesto(p, vez.tipo, ms, vez.vira)
       return
     case 'descanso':
   }

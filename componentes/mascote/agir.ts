@@ -93,7 +93,7 @@ export function agir(acao: Acao, alvo: PontoNaTela, origem: Origem): Reacao | nu
   const { raiz, movimento, voar } = palco
   if (acao.tipo === 'secao') secaoAtual = acao.indice
   const escritas = gravarAcao(memoriaDaVisita, acao, lerPagina(raiz), origem === 'clique')
-  const naTela = dendesNaTela()
+  const naTela = dendesNaTela(LEI[acao.tipo].quem)
   const quem = escolherQuem(acao, alvo, naTela)
   const doSite = origem === 'site'
   const reacao: Reacao = {

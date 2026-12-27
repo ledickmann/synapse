@@ -27,6 +27,8 @@ export type Obra = {
   readonly aoMudarDeTela?: (visivel: boolean, agoraMs: number) => void
   /** É a vez dele. `true` diz que a obra desenha tudo, até o golpe; senão, o que sai da mão dele voa por `Voos`. */
   readonly aoReagir?: (reacao: Reacao) => boolean
+  /** Atende a página mesmo com o corpo fora da janela, se a peça dele estiver à vista. */
+  readonly vemDeLonge?: boolean
   /** Outro Dendê reagiu perto dele. */
   readonly aoEco?: (eco: EcoRedeDende) => void
   readonly encerrar?: () => void
@@ -84,6 +86,7 @@ function montarObra(canvas: HTMLCanvasElement, obra: Obra, movimento: boolean) {
         const { k } = lugar
         return { x: left + (corpo[0] + LARGURA_DENDE_32 / 2) * k, y: top + (corpo[1] + ALTURA_DENDE_32 / 2) * k, k }
       },
+      vemDeLonge: obra.vemDeLonge,
       aoEco: obra.aoEco,
       aoReagir(reacao) {
         const cuida = obra.aoReagir?.(reacao) ?? false
