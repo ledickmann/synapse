@@ -7,9 +7,9 @@ import { ALTURAS_VOADOR, CAIXA_VOADOR, zonaLivre, type Retangulo } from './voado
 /** Daqui para cima, a sinapse cabe ao lado do nome; abaixo, ela se divide entre o topo e o Contato. */
 const LARGURA_DA_LARGA = 1024
 const FOLGA_DO_VOO = 4
-/** Aparecem e somem: o voo não conta com o lugar deles. */
+/** Aparecem e somem, ou são só a tela de um Dendê, quase toda vazia: o voo não conta com o lugar deles. */
 const NAO_CONTA =
-  '.sinapse-balao, .sinapse-tecla-balao, .sinapse-tecla-faisca, .sinapse-so-leitor, .sinapse-aceno-balao'
+  '.sinapse-obra, .sinapse-balao, .sinapse-tecla-balao, .sinapse-tecla-faisca, .sinapse-so-leitor, .sinapse-aceno-balao'
 
 /** A sinapse aparece inteira ao lado da página? */
 export const ehLarga = (largura: number) => largura >= LARGURA_DA_LARGA

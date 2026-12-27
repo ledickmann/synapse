@@ -9,6 +9,26 @@ import { useEffect, useState } from 'react'
 const DURACAO_REDECODIFICAR_MS = 420
 const PASSO_QUADRO_MS = 45
 
+/** Um texto com cada letra num `<span>`, para a marreta do Dendê mexer numa só. O texto da página não muda (X3). */
+export function Letras({ texto }: { readonly texto: string }) {
+  return Array.from(texto, (letra, i) => (
+    <span key={i} data-letra="">
+      {letra}
+    </span>
+  ))
+}
+
+/** Letra mais perto de `x`, ou a do meio, para quem chegou pelo teclado. */
+export function letraEm(palavra: HTMLElement, x: number | null): number {
+  const letras = Array.from(palavra.querySelectorAll('[data-letra]'))
+  if (x === null) return Math.floor(letras.length / 2)
+  const longe = letras.map((letra) => {
+    const { left, right } = letra.getBoundingClientRect()
+    return Math.max(left - x, x - right, 0)
+  })
+  return longe.indexOf(Math.min(...longe))
+}
+
 /** Propriedades do texto com decodificação binária inicial e sob demanda. */
 export type PropsDecodificar = {
   readonly texto: string
@@ -72,7 +92,9 @@ export function Decodificar({
 
   return (
     <span className={`sinapse-decod ${className}`} data-decodificando={camadaVisivel !== null ? 'true' : 'false'}>
-      <span className="sinapse-decod-real">{texto}</span>
+      <span className="sinapse-decod-real">
+        <Letras texto={texto} />
+      </span>
       {camadaVisivel !== null && (
         <span className="sinapse-decod-camada" aria-hidden="true">
           {camadaVisivel}

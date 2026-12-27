@@ -2157,13 +2157,14 @@ for (const modo of MODOS)
     expect(tortas, 'barras fora da mesma linha').toEqual([])
   })
 
-test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela estreita ou baixa', async ({ page }) => {
+test('X8: em tela estreita, o balão do Dendê do topo cabe entre o cabeçalho e o nome', async ({ page }) => {
   const fora: string[] = []
   for (const [width, height] of [
     [320, 568],
     [360, 640],
-    [1280, 720],
-    [1366, 768],
+    [390, 844],
+    [430, 932],
+    [667, 375],
   ] as const) {
     await page.setViewportSize({ width, height })
     await abrir(page, 'ligado')
@@ -2174,6 +2175,7 @@ test('X8: o balão do Dendê do topo cabe entre o cabeçalho e o nome, em tela e
     const acima = balao.y - (cabecalho.y + cabecalho.height)
     const abaixo = nome.y - (balao.y + balao.height)
     if (acima < 0 || abaixo < 0) fora.push(`${width}×${height}: ${acima.toFixed(1)} acima, ${abaixo.toFixed(1)} abaixo`)
+    if (balao.x + balao.width > width) fora.push(`${width}×${height}: sai pela direita`)
   }
   expect(fora, 'telas em que o balão encosta no cabeçalho ou no nome').toEqual([])
 })
@@ -2526,13 +2528,13 @@ test.describe('Fase 3: Hero re-decodificável, Dendê 32-bit pousado e Marquee c
     await expect(primeiraPalavra.locator('.sinapse-decod-real')).toHaveText('Lucas')
     await expect(page.locator('[data-decodificando="true"]')).toHaveCount(0, { timeout: 3000 })
     const depois = await textoDoMain(page)
-    expect(depois.visivel, 're-decodificação preserva texto visível de main (X3)').toBe(antes.visivel)
+    expect(depois.visivel, 'a marretada preserva o texto visível de main (X3)').toBe(antes.visivel)
 
     // Dendê 32-bit pousado no Hero responde ao clique sem adicionar texto órfão no DOM.
     const pousoBtn = page.locator('.sinapse-pouso-btn')
     await expect(pousoBtn).toBeVisible()
     await pousoBtn.click()
-    await expect(page.locator('.sinapse-balao')).toHaveAttribute('data-forcado', 'true')
+    await expect(page.locator('.sinapse-balao')).toHaveAttribute('data-aberto', 'true')
 
     // Clique em "Sistemas" no marquee navega para #servicos e pré-seleciona `sistema` na rede.
     const linkSistemas = page.locator('.sinapse-papel-link', { hasText: 'Sistemas' })

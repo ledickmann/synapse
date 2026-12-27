@@ -4,8 +4,9 @@ import { aleatorioSemente, misturarPixel, type QuadroDual } from '../pixel/buffe
 import { misturarRgb, type PaletaPixel, type Rgb } from '../pixel/paleta'
 import { celulasDoBraco, contornar, cotoveloPara, OMBRO_D, tracarReta, type Celula, type Ponto } from './bracos'
 import type { TonsDende } from './cores'
-import { desenharDende, type OpcoesDende } from './dende'
+import { ALTURA_DENDE_32, desenharDende, LARGURA_DENDE_32, type OpcoesDende } from './dende'
 import { celulasDaFerramenta, celulasDoDesenho, type Ferramenta } from './ferramentas'
+import { criarMancha, manchar, type Mancha } from './mancha'
 
 type OpcoesFaiscas = {
   readonly quantas?: number
@@ -15,6 +16,9 @@ type OpcoesFaiscas = {
   /** Linha em que elas param de cair. */
   readonly chao?: number
 }
+
+/** Até onde vão, fora do corpo, o contorno e o brilho das pontas da copa. */
+const BRILHO_DO_CORPO = 6
 
 export type OpcoesCorpo = Partial<Omit<OpcoesDende, keyof TonsDende>>
 
@@ -51,12 +55,19 @@ export type Pincel = {
 
 /**
  * Pincel com a origem no canto do corpo do Dendê. O que é pintado por cima apaga a luz de baixo: sem isso, o brilho dos
- * olhos atravessaria a máscara de solda.
+ * olhos atravessaria a máscara de solda. `mancha` recebe a área pintada.
  */
-export function criarPincel(f: QuadroDual, paleta: PaletaPixel, tons: TonsDende, [ox, oy]: Ponto): Pincel {
+export function criarPincel(
+  f: QuadroDual,
+  paleta: PaletaPixel,
+  tons: TonsDende,
+  [ox, oy]: Ponto,
+  mancha: Mancha = criarMancha(),
+): Pincel {
   const ponto = (x: number, y: number, cor: Rgb, alfa = 1) => {
     const [px, py] = [Math.round(x) + ox, Math.round(y) + oy]
     if (px < 0 || py < 0 || px >= f.w || py >= f.h || alfa <= 0) return
+    manchar(mancha, px, py, px + 1, py + 1)
     if (alfa >= 1) {
       const i = (py * f.w + px) * 4
       f.lit.fill(0, i, i + 4)
@@ -197,7 +208,11 @@ export function criarPincel(f: QuadroDual, paleta: PaletaPixel, tons: TonsDende,
     ferramenta: (nome: Ferramenta, mao: Ponto, graus: number, punho?: Ponto) =>
       comContorno(celulasDaFerramenta(nome, mao, graus, paleta, punho)),
     desenho: (nome: Ferramenta, canto: Ponto) => comContorno(celulasDoDesenho(nome, canto, paleta)),
-    corpo: (opcoes: OpcoesCorpo) => desenharDende(f, ox, oy, { ...tons, ...opcoes }),
-    mover: (x, y) => criarPincel(f, paleta, tons, [ox + Math.round(x), oy + Math.round(y)]),
+    corpo: (opcoes: OpcoesCorpo) => {
+      const sobra = BRILHO_DO_CORPO
+      manchar(mancha, ox - sobra, oy - sobra, ox + LARGURA_DENDE_32 + sobra, oy + ALTURA_DENDE_32 + sobra)
+      desenharDende(f, ox, oy, { ...tons, ...opcoes })
+    },
+    mover: (x, y) => criarPincel(f, paleta, tons, [ox + Math.round(x), oy + Math.round(y)], mancha),
   }
 }

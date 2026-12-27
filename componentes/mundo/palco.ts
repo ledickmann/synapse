@@ -2,6 +2,7 @@
 import { lerPaletaPixel } from '../pixel/paleta'
 import { registrarTarefaRelogio } from '../pixel/relogio'
 import type { AnelNaTela } from './anel'
+import { ouvirPecas } from './aviso'
 import { criarCena, type Janela } from './cena'
 import { ANEL_MINIMO_MS, distanciaAteOCanto, DURACAO_ENTRADA_MS, raioDaEntrada } from './entrada'
 import { criarEncomendas, estoque } from './estoque'
@@ -114,10 +115,7 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   }
 
   /** No celular, o balão do Dendê do topo ocupa o vão do voo enquanto está aberto. */
-  const falando = () => {
-    const balao = document.querySelector('.sinapse-balao')
-    return balao !== null && getComputedStyle(balao).opacity !== '0'
-  }
+  const falando = () => document.querySelector('.sinapse-balao[data-aberto="true"]') !== null
 
   const desenharVivos = (rolagem: number): boolean => {
     const agora = instante()
@@ -255,10 +253,12 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   const olharJanela = new ResizeObserver(medirJanela)
   olharJanela.observe(janela)
   // Pergunta aberta, detalhes ou filtro mudam a altura de `main` e o lugar das peças abaixo.
-  const olharPagina = new ResizeObserver(() => {
+  const medirDepois = () => {
     medirAntes = true
     agendar()
-  })
+  }
+  const olharPagina = new ResizeObserver(medirDepois)
+  const largarAviso = ouvirPecas(medirDepois)
   if (main) olharPagina.observe(main)
   window.addEventListener('scroll', agendar, { passive: true })
 
@@ -281,6 +281,7 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
       voo.sumir()
       olharJanela.disconnect()
       olharPagina.disconnect()
+      largarAviso()
       window.removeEventListener('scroll', agendar)
       if (quadro !== 0) cancelAnimationFrame(quadro)
       fio.replaceChildren()

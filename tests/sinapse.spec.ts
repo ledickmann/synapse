@@ -172,6 +172,9 @@ async function pecasDaTela(page: Page, seletor: string) {
       const some = estilo.display === 'none' || estilo.visibility === 'hidden' || estilo.opacity === '0'
       if (some || el.matches('.sinapse-so-leitor, svg')) return
       const caixa = el.getBoundingClientRect()
+      // A tela de um Dendê é quase toda vazia: a peça é ele, no lugar do botão.
+      if (el.matches('.sinapse-obra')) return
+      if (el.matches('.sinapse-dende-btn')) guardar(molduras, el.className, caixa)
       if (el instanceof HTMLCanvasElement) {
         guardar(molduras, `canvas ${el.className}`, caixa)
         return
@@ -287,7 +290,7 @@ for (const [width, height] of LARGURAS) {
       // O balão do Dendê do topo abre e fecha sozinho. No celular, o voador sai de cena com ele aberto; no computador, os
       // dois aparecem juntos, e o balão conta como peça.
       await page.addStyleTag({
-        content: `.sinapse-balao { animation: none !important; opacity: ${larga ? 1 : 0} !important }`,
+        content: `.sinapse-balao { opacity: ${larga ? 1 : 0} !important }`,
       })
       for (const secao of larga ? ['topo', 'trabalhos', 'perguntas', 'contato'] : ['topo']) {
         await rolarAte(page, `#${secao}`, secao === 'topo' ? 0 : 40)
@@ -299,7 +302,11 @@ for (const [width, height] of LARGURAS) {
         const caixa = { w: CAIXA_VOADOR.w, h }
         const { textos, molduras } = await pecasDaTela(page, `#${secao}`)
         expect(textos.length + molduras.length, `peças em ${secao}`).toBeGreaterThan(2)
-        if (larga && secao === 'topo') expect(molduras.map(({ nome }) => nome)).toContain('sinapse-balao')
+        if (secao === 'topo') {
+          const nomes = molduras.map(({ nome }) => nome).join()
+          expect(nomes).toContain('sinapse-dende-btn')
+          if (larga) expect(nomes).toContain('sinapse-balao')
+        }
         const batidas = new Set<string>()
         for (let i = 0; i < 40; i++) {
           const lugar = rotaDoVoador((i / 40) * VOLTA_MS, { x, y, ax, ay })
@@ -410,7 +417,7 @@ test.describe('Entrada na página', () => {
     const camada = (seletor: string) => page.locator(seletor).evaluate((el) => Number(getComputedStyle(el).zIndex))
     expect(await camada('.sinapse-voador')).toBeLessThan(await camada('main'))
     await page.locator('.sinapse-pouso-btn').click()
-    await expect(page.locator('.sinapse-balao')).toHaveAttribute('data-forcado', 'true')
+    await expect(page.locator('.sinapse-balao')).toHaveAttribute('data-aberto', 'true')
     await expect(page.locator('.sinapse-voador')).toHaveAttribute('data-zona', '')
   })
 

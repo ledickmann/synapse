@@ -1,27 +1,13 @@
-// Renderizadores puros, contratos de quadro e sorteio determinístico das cenas do Dendê (Lote 3).
+// Renderizadores puros e contratos de quadro das cenas do Dendê (Lote 3).
 // Zero literais de cor (G26), zero alocações por quadro e tolerância estrita a entradas degeneradas.
 
 import { bayerPassa, porPixel, somarBrilho, somarLuz, type QuadroDual } from '../pixel/buffer'
 import { criarRampaPixel, type PaletaPixel, type Rgb } from '../pixel/paleta'
 import { curvaAcao, janelasDeDuracoes, limitar01 } from '../pixel/tempo'
 import { desenharDende, type ExpressaoDende, type PoseExtraDende } from './dende'
-import {
-  desenharFaiscaDende,
-  desenharZetaSonoDende,
-  DURACAO_ECO_REDE_MS,
-  MICROACOES_POUSO,
-  sortearMicroacaoPouso,
-  type MicroacaoPouso,
-} from './pouso-micro'
+import { desenharFaiscaDende, desenharZetaSonoDende, DURACAO_ECO_REDE_MS } from './pouso-micro'
 
-export {
-  desenharFaiscaDende,
-  desenharZetaSonoDende,
-  DURACAO_ECO_REDE_MS,
-  MICROACOES_POUSO,
-  sortearMicroacaoPouso,
-  type MicroacaoPouso,
-}
+export { desenharFaiscaDende, desenharZetaSonoDende, DURACAO_ECO_REDE_MS }
 
 /** Duração padrão (ms) das atuações curtas contextuais por seção (D-02=A). */
 export const DURACAO_ATUACAO_CURTA_MS = 900

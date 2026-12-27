@@ -3,12 +3,12 @@
 
 export const baixarMundo = () => import('./Mundo')
 export const baixarEfeitos = () => import('./pixel/CamadaFx')
-export const baixarPouso = () => import('./mascote/PousoDende')
+export const baixarTopo = () => import('./mascote/TopoDende')
 export const baixarPasseio = () => import('./mascote/PasseioDende')
 
 /** Baixa os scripts da primeira tela antes do clique. Se falhar aqui, a reserva de cada camada resolve no play (X9). */
 export function adiantarPrimeiraTela(menosMovimento: boolean): void {
-  const cargas: Promise<unknown>[] = [baixarMundo(), baixarPouso()]
+  const cargas: Promise<unknown>[] = [baixarMundo(), baixarTopo()]
   if (window.matchMedia('(min-width: 1024px)').matches) cargas.push(baixarPasseio())
   if (!menosMovimento) cargas.push(baixarEfeitos())
   void Promise.allSettled(cargas)

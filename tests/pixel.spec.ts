@@ -11,12 +11,7 @@ import {
   type OpcoesDende,
   type PoseExtraDende,
 } from '../componentes/mascote/dende.ts'
-import {
-  CONTRATOS_CENAS_DENDE,
-  desenharCenaDendeLote3,
-  MICROACOES_POUSO,
-  sortearMicroacaoPouso,
-} from '../componentes/mascote/cenas.ts'
+import { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } from '../componentes/mascote/cenas.ts'
 import { limparRedeDende, notificarReacaoDende, registrarDendeVisivel } from '../componentes/mascote/rede.ts'
 import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
 import {
@@ -72,7 +67,6 @@ import {
   razaoContraste,
   rgbParaHsv,
   sombrearRgb,
-  type PaletaPixel,
   type Rgb,
 } from '../componentes/pixel/paleta.ts'
 import { desenharSpriteNoQuadro } from '../componentes/pixel/spriteQuadro.ts'
@@ -1217,27 +1211,6 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
       desenharCenaDendeLote3(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE)
       desenharCenaDendeLote3(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
     }
-  })
-
-  test('sortearMicroacaoPouso (D-03=A) é determinístico, cobre as 4 microações e nunca repete em seguida', () => {
-    expect(sortearMicroacaoPouso(0)).toBeNull()
-    expect(sortearMicroacaoPouso(-2)).toBeNull()
-    expect(sortearMicroacaoPouso(Number.NaN)).toBeNull()
-    expect(sortearMicroacaoPouso(1)).toBeNull()
-    expect(sortearMicroacaoPouso(3)).toBeNull()
-
-    const vistas = new Set<string>()
-    let anterior: string | null = null
-    for (let ciclo = 2; ciclo <= 60; ciclo += 2) {
-      const a = sortearMicroacaoPouso(ciclo, 1337)
-      const b = sortearMicroacaoPouso(ciclo, 1337)
-      expect(a).toBe(b)
-      expect(a).not.toBeNull()
-      expect(a, `não repetir no ciclo ${ciclo}`).not.toBe(anterior)
-      if (a !== null) vistas.add(a)
-      anterior = a
-    }
-    expect(vistas.size).toBe(MICROACOES_POUSO.length)
   })
 
   test('Rede de Dendês (D-01=A) aciona apenas o próximo mascote visível mais próximo e limpa no StrictMode', () => {

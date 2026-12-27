@@ -1,48 +1,12 @@
-// Primitivas leves do Hero (`PousoDende`) e da Rede de Dendês (D-01 e D-03).
+// Primitivas leves da Rede de Dendês (D-01) e do sono.
 // Mantido enxuto e sem importar `dende.ts` nem adereços das seções abaixo da dobra para preservar G10.
 
-import { aleatorioSemente, bayerPassa, porPixel, somarBrilho, somarLuz, type QuadroDual } from '../pixel/buffer'
+import { bayerPassa, porPixel, somarBrilho, somarLuz, type QuadroDual } from '../pixel/buffer'
 import type { Rgb } from '../pixel/paleta'
 import { limitar01 } from '../pixel/tempo'
 
-/** Microações ociosas raras sorteadas no `PousoDende` dentro do ciclo de 3,8 s (D-03=A). */
-export type MicroacaoPouso = 'espreguicar' | 'olhar-estrelas' | 'espirrar-faisca' | 'polir-nucleo'
-
-/** Lista ordenada das 4 microações cotidianas do Pouso (D-03=A). */
-export const MICROACOES_POUSO: readonly MicroacaoPouso[] = [
-  'espreguicar',
-  'olhar-estrelas',
-  'espirrar-faisca',
-  'polir-nucleo',
-]
-
 /** Duração padrão (ms) da reação de eco na Rede de Dendês (D-01=A). */
 export const DURACAO_ECO_REDE_MS = 920
-
-/**
- * Sorteia deterministicamente uma microação rara para o ciclo `indiceCiclo` do `PousoDende` (D-03=A).
- * - Dispara em ciclos pares > 0 (1 microação a cada 2 ciclos = a cada 7,6 s) sem repetir a anterior.
- * - Tolera índices negativos ou `NaN` retornando `null`.
- */
-export function sortearMicroacaoPouso(indiceCiclo: number, semente = 1337): MicroacaoPouso | null {
-  if (!Number.isFinite(indiceCiclo) || indiceCiclo < 1) return null
-  const ciclo = Math.floor(indiceCiclo)
-  if (ciclo % 2 === 1) return null
-
-  const slot = Math.floor(ciclo / 2)
-  const rng = aleatorioSemente(Number.isFinite(semente) ? Math.floor(semente) : 1337)
-  let anterior = -1
-  let atual = 0
-  for (let k = 1; k <= slot; k++) {
-    let candidato = Math.floor(rng() * MICROACOES_POUSO.length)
-    if (candidato === anterior) {
-      candidato = (candidato + 1 + Math.floor(rng() * (MICROACOES_POUSO.length - 1))) % MICROACOES_POUSO.length
-    }
-    anterior = candidato
-    atual = candidato
-  }
-  return MICROACOES_POUSO[atual] ?? null
-}
 
 /**
  * Desenha uma faísca pixel art em cruz com brilho aditivo e dissolução Bayer (D-01, D-03, D-04).
@@ -75,7 +39,7 @@ export function desenharFaiscaDende(
 
 /**
  * Desenha um glifo compacto de "z" pixelado em luz aditiva para o estado sonolento 32-bit
- * (`PousoDende` e cochilo no fim da página do `PasseioDende`).
+ * (cochilo no fim da página do `PasseioDende`).
  */
 export function desenharZetaSonoDende(
   quadro: QuadroDual,

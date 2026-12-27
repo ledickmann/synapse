@@ -2,7 +2,6 @@
 
 import dynamic from 'next/dynamic'
 import {
-  useCallback,
   useRef,
   useState,
   type CSSProperties,
@@ -24,34 +23,24 @@ import {
 import { useAtivo } from './ativo'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
-import { Decodificar } from './Decodificar'
+import { Decodificar, letraEm, Letras } from './Decodificar'
 import type { EstadoArte } from './ligar'
+import type { LetraTocada } from './mascote/TopoDende'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { baixarPouso } from './primeira-tela'
+import { baixarTopo } from './primeira-tela'
 import { comReserva } from './tardio'
 
-function PousoReservado() {
-  return (
-    <span className="sinapse-pouso" aria-hidden="true">
-      <span className="sinapse-pouso-btn">
-        <canvas
-          className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-pousado"
-          width={48}
-          height={48}
-          data-mascote=""
-        />
-      </span>
-    </span>
-  )
+function TopoReservado() {
+  return <span className="sinapse-pouso" aria-hidden="true" />
 }
 
-const PousoDende = dynamic(
+const TopoDende = dynamic(
   () =>
     comReserva(
-      baixarPouso().then((m) => m.PousoDende),
-      PousoReservado,
+      baixarTopo().then((m) => m.TopoDende),
+      TopoReservado,
     ),
-  { ssr: false, loading: PousoReservado },
+  { ssr: false, loading: TopoReservado },
 )
 
 const CORES_PAPEL: readonly CorTokenFx[] = ['acento', 'dourado', 'azul', 'pessego', 'rosa']
@@ -70,50 +59,47 @@ function PalavraGigante({
   palavra,
   indice,
   movimento,
-  aoDisparar,
+  aoTocarLetra,
 }: {
   readonly palavra: string
   readonly indice: number
   readonly movimento: boolean
-  readonly aoDisparar: () => void
+  readonly aoTocarLetra: (letra: number) => void
 }) {
   const { ativo, props } = useAtivo()
   const [gatilho, setGatilho] = useState(0)
   const btnRef = useRef<HTMLButtonElement>(null)
   const ultimoDisparoRef = useRef(0)
 
-  const disparar = useCallback(
-    (forcar: boolean) => {
-      if (!movimento) return
-      const agora = performance.now()
-      if (!forcar && agora - ultimoDisparoRef.current < COOLDOWN_REDECOD_MS) return
-      ultimoDisparoRef.current = agora
-      setGatilho((n) => n + 1)
-      aoDisparar()
-      const rect = btnRef.current?.getBoundingClientRect()
-      if (rect && rect.width > 0 && rect.height > 0) {
-        emitirFx({
-          tipo: 'brasas',
-          rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-          cor: 'acento',
-        })
-      }
-    },
-    [movimento, aoDisparar],
-  )
+  const decodificar = () => {
+    if (!movimento) return
+    const agora = performance.now()
+    if (agora - ultimoDisparoRef.current < COOLDOWN_REDECOD_MS) return
+    ultimoDisparoRef.current = agora
+    setGatilho((n) => n + 1)
+    const rect = btnRef.current?.getBoundingClientRect()
+    if (rect && rect.width > 0 && rect.height > 0) {
+      emitirFx({
+        tipo: 'brasas',
+        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        cor: 'acento',
+      })
+    }
+  }
 
   const aoEntrar = (e: PointerEvent<HTMLButtonElement>) => {
     props.onPointerEnter(e)
-    if (e.pointerType === 'mouse') disparar(false)
+    if (e.pointerType === 'mouse') decodificar()
   }
 
   const aoFocar = (e: FocusEvent<HTMLButtonElement>) => {
     props.onFocus(e)
-    if (e.currentTarget.matches(':focus-visible')) disparar(false)
+    if (e.currentTarget.matches(':focus-visible')) decodificar()
   }
 
-  const aoClicar = () => {
-    disparar(true)
+  // Pelo teclado, o clique vem sem posição.
+  const aoClicar = (e: MouseEvent<HTMLButtonElement>) => {
+    if (movimento) aoTocarLetra(letraEm(e.currentTarget, e.detail === 0 ? null : e.clientX))
   }
 
   return (
@@ -229,11 +215,7 @@ function Marquee({
  */
 export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: PropsHero) {
   const [whatsappAtivo, setWhatsappAtivo] = useState(false)
-  const [pulsoDende, setPulsoDende] = useState(0)
-
-  const pulsarDende = useCallback(() => {
-    setPulsoDende((n) => n + 1)
-  }, [])
+  const [tocada, setTocada] = useState<LetraTocada | null>(null)
 
   return (
     <section className="sinapse-hero" id="topo" aria-labelledby="sinapse-h1">
@@ -242,19 +224,22 @@ export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: Pro
           <span key={palavra} className="sinapse-nome-linha" style={{ '--i': i } as CSSProperties}>
             {arte === 'fora' ? (
               <span className="sinapse-palavra" data-solto="">
-                {palavra}
+                <Letras texto={palavra} />
               </span>
             ) : (
-              <PalavraGigante palavra={palavra} indice={i} movimento={movimento} aoDisparar={pulsarDende} />
-            )}
-            {i === 0 && (
-              <Camada arte={arte} reserva={<PousoReservado />}>
-                <PousoDende movimento={movimento} heroAtivo={whatsappAtivo} pulsoExterno={pulsoDende} />
-              </Camada>
+              <PalavraGigante
+                palavra={palavra}
+                indice={i}
+                movimento={movimento}
+                aoTocarLetra={(letra) => setTocada((antes) => ({ palavra: i, letra, vez: (antes?.vez ?? 0) + 1 }))}
+              />
             )}
             {i === NOME_GIGANTE.length - 1 && tecla}
           </span>
         ))}
+        <Camada arte={arte} reserva={<TopoReservado />}>
+          <TopoDende movimento={movimento} heroAtivo={whatsappAtivo} tocada={tocada} />
+        </Camada>
       </p>
       <Marquee movimento={movimento} aoSelecionarServico={aoSelecionarServico} />
       <div className="sinapse-hero-texto">

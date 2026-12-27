@@ -45,7 +45,7 @@ function apararLinha(texto: string, estilo: CSSStyleDeclaration, pincel: CanvasR
   return { ...caixa, y0: base - medida.actualBoundingBoxAscent, y1: base + medida.actualBoundingBoxDescent }
 }
 
-/** Textos, molduras e desenhos de uma parte da página, menos os que casam com `ignorar`. */
+/** Textos, molduras, desenhos e Dendês de uma parte da página, menos os que casam com `ignorar`. */
 export function medirPecas(raiz: HTMLElement, ignorar: string): readonly Retangulo[] {
   const pincel = document.createElement('canvas').getContext('2d')
   const pecas: Retangulo[] = []
@@ -54,7 +54,8 @@ export function medirPecas(raiz: HTMLElement, ignorar: string): readonly Retangu
     const estilo = getComputedStyle(elemento)
     if (estilo.display === 'none' || estilo.visibility === 'hidden') return
     const lugar = lugarNoLayout(elemento)
-    if (elemento !== raiz && (elemento instanceof HTMLCanvasElement || temMoldura(estilo))) {
+    const ehPeca = elemento instanceof HTMLCanvasElement || elemento.matches('.sinapse-dende-btn') || temMoldura(estilo)
+    if (elemento !== raiz && ehPeca) {
       const { offsetWidth: w, offsetHeight: h } = elemento
       pecas.push({ x0: lugar.x, y0: lugar.y, x1: lugar.x + w, y1: lugar.y + h })
       return
