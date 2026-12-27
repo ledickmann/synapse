@@ -646,3 +646,4 @@ Cada frente registra aqui o que fugiu do plano, com data e motivo.
 - **O sinal do neurônio para em 100%.** Conforme o desenho, a ativação passa de 1, e "sinal 140%" não diria nada a ninguém.
 - **O texto alternativo da prévia e a descrição do manifesto usam a frase aprovada para o Google.** Os dois ainda diziam "landing pages e sistemas sob medida".
 - **O visual do Smash Burger já mudou no ar.** A imagem do cartão ficou antiga. As imagens estavam fora desta frente.
+- **Três textos aprovados mudaram depois da revisão, com o aval do Lucas.** O cartão da Mãos de Tesoura perdeu "Serve de exemplo para quem atende com hora marcada." até o agendamento funcionar. "O site e o domínio ficam no meu nome?" virou "O domínio fica no meu nome?", porque a resposta só garante o domínio e os acessos. A formação ganhou "com conclusão prevista para fev/2027", para não parecer concluída.

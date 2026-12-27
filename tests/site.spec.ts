@@ -2755,6 +2755,7 @@ test.describe('Fase 6: Quem faz PCB, Holograma RAM 32-bit, Dendê Leitor e DIP R
     await expect(secao).toContainText('Roos Corporation')
     await expect(secao).toContainText('Centro Esperança')
     await expect(secao).toContainText('UNIVALI')
+    await expect(secao, 'a formação não passa por concluída').toContainText('conclusão prevista para fev/2027')
     await expect(secao).toContainText('2015 a 2022')
     const linkLinkedin = secao.locator('a.sinapse-sobre-linkedin')
     await expect(linkLinkedin).toHaveAttribute('href', PERFIL_LINKEDIN)

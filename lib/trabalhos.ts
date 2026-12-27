@@ -46,8 +46,7 @@ export const TRABALHOS: readonly Trabalho[] = [
     tipo: 'Site de barbearia, com serviços, equipe e contato',
     categoria: 'site',
     natureza: 'demonstrativo',
-    detalhe:
-      'Mostra os serviços, os horários e o contato direto, pensado para o celular. Serve de exemplo para quem atende com hora marcada.',
+    detalhe: 'Mostra os serviços, os horários e o contato direto, pensado para o celular.',
     imagem: '/trabalhos/maos-de-tesoura.webp',
     imagemPequena: '/trabalhos/maos-de-tesoura-640.webp',
     link: 'https://ledickmann.github.io/maos-de-tesoura/',

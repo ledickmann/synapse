@@ -150,9 +150,9 @@ export const TRAJETORIA: readonly MarcoTrajetoria[] = [
 // PENDENTE (docs/especificacao.md §6): anos de experiência em tecnologia. Enquanto for null, a frase não aparece.
 export const ANOS_EXPERIENCIA: number | null = null
 
-/** Formação acadêmica confirmada pela UNIVALI (sem afirmar "formado" antes da colação). */
+/** Formação confirmada pela UNIVALI. Até a colação, traz a previsão e não diz "formado" (§6 da especificação). */
 export const FORMACAO: string =
-  'Formação Acadêmica: Superior em Tecnologia em Análise e Desenvolvimento de Sistemas pela UNIVALI (Universidade do Vale do Itajaí)'
+  'Formação Acadêmica: Superior em Tecnologia em Análise e Desenvolvimento de Sistemas pela UNIVALI (Universidade do Vale do Itajaí), com conclusão prevista para fev/2027'
 
 /** Linhas condicionais do "Sobre mim", só com os dados confirmados. */
 export function linhasCondicionais(): string[] {
@@ -218,7 +218,7 @@ export const PERGUNTAS: readonly Pergunta[] = [
     categoria: 'tecnico',
   },
   {
-    pergunta: 'O site e o domínio ficam no meu nome?',
+    pergunta: 'O domínio fica no meu nome?',
     resposta: 'Sim. O domínio, que é o endereço do site, é registrado no seu nome, e você fica com todos os acessos.',
     categoria: 'tecnico',
   },
