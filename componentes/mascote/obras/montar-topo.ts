@@ -32,7 +32,7 @@ export type ObraDoTopo = Obra & {
   readonly tocarLetra: (letra: Letra) => void
   readonly tocarNele: () => void
   /** Ponteiro ou foco nele, e no botão do WhatsApp. */
-  readonly sinalizar: (sinais: { readonly sobre?: boolean; readonly chamando?: boolean }) => void
+  readonly sinalizar: (sinais: { readonly sobre: boolean; readonly chamando: boolean }) => void
 }
 
 const px = (valor: number) => `${valor}px`
@@ -134,7 +134,7 @@ export function criarObraDoTopo(
       agenda?.tocarNele(agoraMs)
     },
     sinalizar(novos) {
-      sinais = { ...sinais, ...novos }
+      sinais = novos
     },
     encerrar() {
       letras.porTodasNoLugar()

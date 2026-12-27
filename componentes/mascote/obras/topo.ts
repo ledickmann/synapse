@@ -41,6 +41,8 @@ export type MedidaDoTopo = {
 
 const LARGURA_DE_TABLET = 768
 const TOQUE_MINIMO = 44
+/** No celular mais estreito, o alvo inteiro não cabe entre o cabeçalho e o nome: ele desce um pouco sobre a letra. */
+const DESCE_DO_CABECALHO = 2
 const CORPO = { w: 26, h: 28 } as const
 /** Espaço em volta do nome para o pulo, as faíscas e a marreta. */
 const MARGEM = { esquerda: 70, direita: 190, alto: 60, baixo: 16 } as const
@@ -85,7 +87,11 @@ export function medirTopo(
         Math.round((alto + (base - alto) * 0.35 - tela.y) / k) - corpo[1],
       ]),
     ),
-    botao: { ...botao, x: Math.round(corpoX + (CORPO.w * k - botao.w) / 2), y: chao - botao.h },
+    botao: {
+      ...botao,
+      x: Math.round(corpoX + (CORPO.w * k - botao.w) / 2),
+      y: chao - botao.h + (larga ? 0 : DESCE_DO_CABECALHO),
+    },
     // No computador, acima do pulo dele; no celular, ao lado da marreta, entre o cabeçalho e o nome.
     balao: larga ? { x: corpoX, y: chao - (CORPO.h + 14) * k } : { x: corpoX + 46, y: chao - 8 },
   }
@@ -177,8 +183,9 @@ export function criarAgenda(casa: Letra) {
 
   return {
     casa,
+    /** Fora da tela ninguém pergunta o que ele faz: a vez que venceu por lá também dá lugar a uma obra nova. */
     entrar(agoraMs: number) {
-      if (vez.tipo === 'descanso') vez = { tipo: 'obra', desdeMs: agoraMs }
+      if (vez.tipo === 'descanso' || agoraMs >= fimDa(vez)) vez = { tipo: 'obra', desdeMs: agoraMs }
     },
     tocarLetra(letra: Letra, agoraMs: number) {
       if (agoraMs < livreEm()) proxima = letra

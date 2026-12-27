@@ -655,6 +655,11 @@ main#conteudo-principal:focus {
   transition: color var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
 }
 
+/* A caixa das letras passa da linha: sem isto, o pé de uma palavra seria da palavra de baixo. */
+.sinapse-palavra-btn * {
+  pointer-events: none;
+}
+
 .sinapse-palavra-btn[data-ativo="true"] {
   color: var(--color-sinapse-dourado);
 }

@@ -38,6 +38,19 @@ test.describe('Obra do topo (componentes/mascote/obras/topo.ts)', () => {
     expect(agenda.em(9e6).vez.tipo, 'não recomeça sozinho').toBe('descanso')
   })
 
+  test('quem saiu do topo no meio da obra a vê de novo ao voltar', () => {
+    const agenda = criarAgenda(CASA)
+    agenda.entrar(0)
+    agenda.em(3000)
+    agenda.entrar(5000)
+    expect(agenda.em(5000).ms, 'voltou antes do fim: segue de onde estava').toBe(5000)
+    agenda.entrar(40_000)
+    expect(agenda.em(40_000)).toMatchObject({ vez: { tipo: 'obra' }, ms: 0 })
+    agenda.tocarLetra({ palavra: 0, letra: 0 }, 41_000)
+    agenda.entrar(80_000)
+    expect(agenda.em(80_000).vez.tipo, 'um lance que venceu fora da tela não segura a obra').toBe('obra')
+  })
+
   test('a letra começa solta, desce a cada golpe e termina no lugar', () => {
     const alturas = [500, 1100, 1300, 1900, 2380, VOLTA_MS - 1].map((ms) => letraNaVolta(ms).sobe)
     expect(alturas).toEqual([6, 6, 4, 2, 0, 0])
@@ -176,6 +189,13 @@ for (const [tela, opcoes] of [
       await page.locator('.sinapse-pouso-btn').click()
       await esperarLetras(page)
       const antes = await medirLetras(page)
+      const base = await page.locator('.sinapse-nome').evaluate((nome) => {
+        const pincel = document.createElement('canvas').getContext('2d')
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(nome)
+        if (pincel) pincel.font = `${fontWeight} ${fontSize} ${fontFamily}`
+        return pincel?.measureText('N').fontBoundingBoxAscent ?? 0
+      })
+      expect(base).toBeGreaterThan(20)
 
       await page.evaluate(() => {
         const letras = Array.from(document.querySelectorAll<HTMLElement>('.sinapse-nome [data-letra]'))
@@ -214,11 +234,8 @@ for (const [tela, opcoes] of [
 
       const falhas: string[] = []
       for (const [i, [x = 0, y = 0, largura = 0]] of antes.entries()) {
-        const altura = await page
-          .locator('.sinapse-nome [data-letra]')
-          .nth(i)
-          .evaluate((el) => el.getBoundingClientRect().height)
-        const [cx, cy] = [x + largura / 2, y + altura * 0.6]
+        // Alterna entre o alto e o pé da letra: a caixa de cada linha passa por cima da de baixo.
+        const [cx, cy] = [x + largura / 2, y + base * (i % 2 === 0 ? 0.55 : 0.97)]
         if ('hasTouch' in opcoes) await page.touchscreen.tap(cx, cy)
         else await page.mouse.click(cx, cy)
         await expect.poll(async () => (await ler()).mexeram.length).toBeGreaterThan(0)
@@ -252,15 +269,45 @@ test('X11: pelo teclado, a marreta vai à letra do meio da palavra, e com menos 
       .evaluateAll((letras) =>
         letras.flatMap((letra, i) => (letra instanceof HTMLElement && letra.style.transform !== '' ? [i] : [])),
       )
-  await expect.poll(soltas).toEqual([2])
+  // O pulo dura meio segundo: um intervalo maior entre as leituras poderia passar por cima dele.
+  await expect.poll(soltas, { intervals: [60] }).toEqual([2])
   await expect.poll(soltas).toEqual([])
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
   await expect(page.locator('.sinapse-balao'), 'parado, o balão fica aberto').toHaveAttribute('data-aberto', 'true')
+  await page.locator('.sinapse-pouso-btn').hover()
+  await expect(page.locator('.sinapse-pouso-btn')).toHaveAttribute('data-ativo', 'true')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'normal')
+  // Antes de a obra chegar à parte em que ele fala sozinho.
+  await page.waitForTimeout(600)
+  await expect(page.locator('.sinapse-balao'), 'quem já está em cima dele continua').toHaveAttribute(
+    'data-aberto',
+    'true',
+    { timeout: 300 },
+  )
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-motion', 'reduzido')
   await page.locator('.sinapse-palavra-btn').nth(1).click()
   await page.waitForTimeout(500)
   expect(await soltas()).toEqual([])
+})
+
+test('X11: em tela estreita, o alvo do Dendê tem 44 px livres do cabeçalho', async ({ page }) => {
+  for (const width of [320, 340, 360, 390]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/')
+    await ligar(page)
+    const alcance = await page.locator('.sinapse-pouso-btn').evaluate((botao) => {
+      const { left, right, top, bottom } = botao.getBoundingClientRect()
+      const meio = (left + right) / 2
+      let livres = 0
+      for (let y = top + 0.5; y < bottom; y++) if (document.elementFromPoint(meio, y) === botao) livres += 1
+      return [Math.round(right - left), livres]
+    })
+    expect(alcance, `${width} px`).toEqual([44, 44])
+  }
 })
 
 test('X8: a partir de 768 px, o balão do Dendê do topo não encosta em letra, tecla nem cabeçalho', async ({ page }) => {

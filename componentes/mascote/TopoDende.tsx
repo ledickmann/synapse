@@ -30,6 +30,7 @@ export function TopoDende({
   const controle = useRef<ControleDaObra>(null)
   const obra = useRef<ObraDoTopo | null>(null)
   const ultimaVez = useRef(tocada?.vez ?? 0)
+  const sinais = useRef({ sobre: false, chamando: false })
   const { ecoRef, aoMudarVisibilidade, avisarRede } = useRedeDende('pouso', movimento)
 
   const montar = useCallback(() => {
@@ -40,13 +41,17 @@ export function TopoDende({
       lerEco: () => ecoRef.current,
       aoMudarDeTela: aoMudarVisibilidade,
     })
+    obra.current.sinalizar(sinais.current)
     return obra.current
   }, [movimento, ecoRef, aoMudarVisibilidade])
 
-  useEffect(() => {
-    obra.current?.sinalizar({ chamando: heroAtivo })
+  const sinalizar = useCallback((novos: Partial<typeof sinais.current>) => {
+    sinais.current = { ...sinais.current, ...novos }
+    obra.current?.sinalizar(sinais.current)
     controle.current?.acordar()
-  }, [heroAtivo, montar])
+  }, [])
+
+  useEffect(() => sinalizar({ chamando: heroAtivo }), [heroAtivo, sinalizar])
 
   useEffect(() => {
     if (!tocada || tocada.vez === ultimaVez.current) return
@@ -56,10 +61,7 @@ export function TopoDende({
     avisarRede('acento')
   }, [tocada, avisarRede])
 
-  const aoMudarAtivo = useCallback((sobre: boolean) => {
-    obra.current?.sinalizar({ sobre })
-    controle.current?.acordar()
-  }, [])
+  const aoMudarAtivo = useCallback((sobre: boolean) => sinalizar({ sobre }), [sinalizar])
 
   const aoTocar = () => {
     obra.current?.tocarNele()
