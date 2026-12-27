@@ -390,7 +390,7 @@ export function Servicos({
     if (!servicoExterno || servicoExterno.id === ultimoExternoRef.current) return
     ultimoExternoRef.current = servicoExterno.id
     const rafId = requestAnimationFrame(() => {
-      dispararServico(servicoExterno.servico)
+      dispararServico(servicoExterno.servico, true)
     })
     return () => cancelAnimationFrame(rafId)
   }, [servicoExterno, dispararServico])

@@ -2,6 +2,7 @@
 import { gravarAcao, type EstadoDaPagina } from '../memoria/pagina'
 import type { Escrita } from '../memoria/memoria'
 import { memoriaDaVisita } from '../memoria/visita'
+import { temMoldura } from '../mundo/medidas'
 import type { Ato } from './atos'
 import { atoDe, escolherQuem, LEI, lerAcao, type Acao, type TipoAcao } from './lei'
 import { dendesNaTela, type IdDende, type LugarDoDende } from './rede'
@@ -123,11 +124,17 @@ export function agir(acao: Acao, alvo: PontoNaTela, origem: Origem): Reacao | nu
   return reacao
 }
 
-/** O Dendê desenhado neste ponto, se houver. */
-export function dendeEm({ x, y }: PontoNaTela): IdDende | null {
+/** Se uma moldura da página cobre o mundo onde este elemento está. */
+function cobreOMundo(elemento: Element | null): boolean {
+  for (let e = elemento; e && e !== palco?.raiz; e = e.parentElement) if (temMoldura(getComputedStyle(e))) return true
+  return false
+}
+
+/** O Dendê à vista neste ponto, se houver. O que voa mora no fundo: atrás de uma moldura, ninguém o vê. */
+export function dendeEm({ x, y }: PontoNaTela, tocadoEm: Element): IdDende | null {
   const [w, h] = [26, 28]
   const tocado = dendesNaTela().find(
     (dende) => Math.abs(dende.x - x) <= (w / 2) * dende.k && Math.abs(dende.y - y) <= (h / 2) * dende.k,
   )
-  return tocado?.id ?? null
+  return tocado && !(tocado.id === 'voador' && cobreOMundo(tocadoEm)) ? tocado.id : null
 }

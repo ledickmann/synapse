@@ -26,7 +26,8 @@ export function medirElemento(seletor: string, dentro: ParentNode = document): R
 
 const TEM_COR = /^rgba?\((?!.*, 0\)$)|^(?!rgba?\()(?!transparent)/
 
-function temMoldura({
+/** Se um elemento tem fundo ou borda própria, e esconde o mundo atrás dele. */
+export function temMoldura({
   backgroundColor,
   backgroundImage,
   borderTopWidth,

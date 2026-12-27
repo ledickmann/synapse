@@ -42,7 +42,7 @@ const BREAKPOINT_CARTOES_PX = 900
 
 /** Ação enviada por `Servicos` ao canvas da rede (seleção de serviço, injeção de ruído ou restauração). */
 export type AcaoRede =
-  /** `clicado`: veio da chave, e a lei já respondeu ao clique. */
+  /** `clicado`: veio de um clique, na chave ou na faixa do topo, e a lei já respondeu a ele. */
   | { readonly id: number; readonly tipo: 'servico'; readonly servico: Servico; readonly clicado: boolean }
   | { readonly id: number; readonly tipo: 'ruido' }
   | { readonly id: number; readonly tipo: 'restaurar' }

@@ -158,7 +158,11 @@ const LUGARES = {
   aceno: '.sinapse-aceno-btn',
 } as const
 
-type Registro = Record<'reacoes' | 'quem' | 'ato' | 'alvo' | 'golpe', string> & { readonly quandoMs: number }
+type Registro = Record<'reacoes' | 'quem' | 'ato' | 'alvo' | 'golpe', string> & {
+  readonly quandoMs: number
+  /** Quantos pixels acesos dos canvas dos Dendês há a até 6 px do alvo. */
+  readonly acesos: number
+}
 
 /** Abre a página ligada, sem deixar nenhum link sair dela, e anota cada mudança das marcas da lei. */
 async function abrirVigiada(page: Page): Promise<void> {
@@ -171,9 +175,19 @@ async function abrirVigiada(page: Page): Promise<void> {
     const cliques: number[] = []
     Object.assign(window, { __lei: { diario, cliques } })
     if (!raiz) return
+    const acesosEm = (alvo: string) => {
+      const [x = 0, y = 0] = alvo.split(',').map(Number)
+      return Array.from(document.querySelectorAll<HTMLCanvasElement>('.sinapse-voo:not([hidden])'), (tela) => {
+        const { left, top, width } = tela.getBoundingClientRect()
+        const k = width / tela.width
+        const [cx, cy, lado] = [Math.floor((x - left - 6) / k), Math.floor((y - top - 6) / k), Math.ceil(12 / k)]
+        const pixels = tela.getContext('2d')?.getImageData(cx, cy, lado, lado).data ?? []
+        return pixels.filter((valor, i) => i % 4 === 3 && valor > 0).length
+      }).reduce((soma, n) => soma + n, 0)
+    }
     new MutationObserver(() => {
       const { reacoes = '', quem = '', ato = '', alvo = '', golpe = '' } = raiz.dataset
-      diario.push({ reacoes, quem, ato, alvo, golpe, quandoMs: performance.now() })
+      diario.push({ reacoes, quem, ato, alvo, golpe, quandoMs: performance.now(), acesos: acesosEm(alvo) })
     }).observe(raiz, { attributes: true, attributeFilter: ['data-reacoes', 'data-golpe'] })
     addEventListener('click', () => cliques.push(performance.now()), { capture: true })
     addEventListener('click', (evento) => {
@@ -215,6 +229,7 @@ async function reagirA(page: Page, acionar: () => Promise<void>) {
       alvo: (comeco?.alvo ?? '').split(',').map(Number),
       comecouMs: (comeco?.quandoMs ?? Infinity) - clique,
       golpeMs: (golpe?.quandoMs ?? Infinity) - clique,
+      acesos: golpe?.acesos ?? 0,
     }
   }, seq)
 }
@@ -306,9 +321,10 @@ for (const [tela, opcoes] of [
         }, secao)
         if (!vazio) throw new Error(`sem ponto vazio em ${secao}`)
         const presentes = await naTela(page)
-        const { quem, ato, alvo, golpeMs } = await reagirA(page, () => page.mouse.click(vazio.x, vazio.y))
-        // O que voa atrás pode estar no ponto tocado: aí é ele quem leva o susto.
-        if (ato === 'assustar') continue
+        const { quem, ato, alvo, golpeMs, acesos } = await reagirA(page, () => page.mouse.click(vazio.x, vazio.y))
+        // O que voa atrás pode estar no ponto tocado, à vista: aí é ele quem leva o susto.
+        if (quem === 'voador' && ato === 'assustar') continue
+        expect(acesos, `${secao}: golpe desenhado no alvo`).toBeGreaterThan(8)
         expect(ato, secao).toBe('lancar')
         expect(Math.hypot((alvo[0] ?? 0) - vazio.x, (alvo[1] ?? 0) - vazio.y), secao).toBeLessThanOrEqual(2)
         const longe = ({ x, y }: { x: number; y: number }) => Math.hypot(x - vazio.x, y - vazio.y)
@@ -474,4 +490,139 @@ test('X10: mudar de seção ao rolar faz o Dendê do menu lançar um bloco no it
   await expect(page.locator('.sinapse-nav-link[aria-current="location"]')).toHaveText('Trabalhos')
   await expect.poll(() => page.evaluate(() => (window as unknown as { __voos: string[] }).__voos)).toEqual(['passeio'])
   expect(await lerMarca(page, 'reacoes')).toBe(1)
+})
+
+test('X10: cada clique num ponto vazio conta, por mais rápidos que sejam', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await abrirVigiada(page)
+  await expect.poll(() => lerMarca(page, 'golpe')).toBe(1)
+  for (const secao of ['topo', 'quem', 'perguntas']) {
+    await page
+      .locator(`#${secao}`)
+      .evaluate((el) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 40, behavior: 'instant' }))
+    await page.waitForTimeout(200)
+    for (const [x, y] of [
+      [40, 420],
+      [1300, 600],
+    ] as const) {
+      const antes = await lerMarca(page, 'reacoes')
+      for (let i = 0; i < 3; i++) await page.mouse.dblclick(x, y)
+      expect(await lerMarca(page, 'reacoes'), `${secao}, em ${x},${y}`).toBe(antes + 6)
+    }
+  }
+})
+
+test('X10: quem aperta num lugar e solta em outro não chamou ninguém', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await abrirVigiada(page)
+  await expect.poll(() => lerMarca(page, 'golpe')).toBe(1)
+  const arrastar = async (de: Locator, dx: number, dy: number) => {
+    await centralizar(de)
+    const caixa = await de.boundingBox()
+    if (!caixa) throw new Error('sem caixa')
+    const [x, y] = [caixa.x + 12, caixa.y + caixa.height / 2]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, { steps: 4 })
+    await page.mouse.up()
+  }
+  await arrastar(page.locator('.sinapse-rede-acao'), 0, 90)
+  await arrastar(page.locator('.sinapse-rede-legenda'), 160, 0)
+  await page.waitForTimeout(200)
+  expect(await lerMarca(page, 'reacoes'), 'desistiu do botão; selecionou um texto').toBe(1)
+  const antes = await page.evaluate(
+    () => new Promise<number>((lido) => requestAnimationFrame(() => lido(performance.now()))),
+  )
+  await arrastar(page.locator('.sinapse-sensor-toque'), -160, 0)
+  await page.waitForTimeout(200)
+  const atos = await page.evaluate((desde) => {
+    const { diario } = (window as unknown as { __lei: { diario: Registro[] } }).__lei
+    return diario.filter(({ quandoMs }) => quandoMs > desde).map(({ ato }) => ato)
+  }, antes)
+  expect(atos.length, 'pintar conta').toBeGreaterThan(0)
+  expect(atos, 'soltar fora não lança a marreta').not.toContain('lancar')
+})
+
+test('X10: o Dendê do menu lança até o canto oposto da tela sem canvas gigante', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await abrirVigiada(page)
+  await page.locator('#trabalhos').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  await expect(page.locator('.sinapse-nav-link[aria-current="location"]')).toHaveText('Trabalhos')
+  await page.evaluate(() => {
+    Object.assign(window, { __maior: 0 })
+    for (const tela of document.querySelectorAll<HTMLCanvasElement>('.sinapse-voo'))
+      new MutationObserver(() => {
+        const alvo = window as unknown as { __maior: number }
+        alvo.__maior = Math.max(alvo.__maior, tela.width * tela.height)
+      }).observe(tela, { attributes: true })
+  })
+  const { acesos, golpeMs } = await reagirA(page, () => page.mouse.click(1425, 885))
+  expect(acesos).toBeGreaterThan(8)
+  expect(golpeMs).toBeLessThanOrEqual(600)
+  expect(await page.evaluate(() => (window as unknown as { __maior: number }).__maior)).toBeLessThanOrEqual(20_000)
+})
+
+test('X10: a memória fica com a seção em que a página parou, e ninguém repete a que já avisou', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await abrirVigiada(page)
+  const itemAtual = page.locator('.sinapse-nav-link[aria-current="location"]')
+  await page.locator('#trabalhos').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  await expect(itemAtual).toHaveText('Trabalhos')
+  await itemAtual.click()
+  await page.waitForTimeout(300)
+  await page.locator('#quem').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  await expect(itemAtual).toHaveText('Quem')
+  await page.waitForTimeout(1700)
+  await page.mouse.move(2, 400)
+  await page.locator('.sinapse-ram').scrollIntoViewIfNeeded()
+  await page.locator('[data-acao="chip:0"]').click()
+  expect((await lerPlaca(page))[0x05], 'seção em 0x4005').toBe(3)
+
+  await page.locator('.sinapse-rodape-botao').click()
+  const antes = await page.evaluate(() => {
+    const voos: string[] = []
+    Object.assign(window, { __voos: voos })
+    for (const tela of document.querySelectorAll('.sinapse-voo'))
+      new MutationObserver(() => {
+        if (!tela.hasAttribute('hidden')) voos.push(tela.getAttribute('data-quem') ?? '')
+      }).observe(tela, { attributes: true, attributeFilter: ['data-quem'] })
+    return voos.length
+  })
+  expect(antes).toBe(0)
+  await page.locator('[data-entrada="fim"]').waitFor({ state: 'attached' })
+  await page.waitForTimeout(900)
+  expect(await page.evaluate(() => (window as unknown as { __voos: string[] }).__voos)).not.toContain('passeio')
+})
+
+test('X10: escondido atrás de uma moldura, o que voa não leva susto', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await abrirVigiada(page)
+  await centralizar(page.locator('.sinapse-processo'))
+  await expect.poll(() => lerMarca(page, 'golpe')).toBe(1)
+  const susto = () =>
+    page.locator('.sinapse-processo').evaluate((quadro) => {
+      const { left, top, right, bottom } = quadro.getBoundingClientRect()
+      const raiz = document.querySelector<HTMLElement>('.sinapse-invol')
+      for (let y = top + 8; y < bottom; y += 36)
+        for (let x = left + 8; x < right; x += 36) {
+          document
+            .elementFromPoint(x, y)
+            ?.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, detail: 1 }))
+          if (raiz?.dataset.ato === 'assustar') return `${x},${y}`
+        }
+      return ''
+    })
+  for (let volta = 0; volta < 8; volta++) {
+    expect(await susto()).toBe('')
+    await page.waitForTimeout(400)
+  }
+})
+
+test('X10: tocar um serviço na faixa conta uma vez só', async ({ page }) => {
+  await abrirVigiada(page)
+  await expect.poll(() => lerMarca(page, 'golpe')).toBe(1)
+  await page.locator('#topo .sinapse-papel-link:not([aria-hidden="true"] *)').first().focus()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(600)
+  expect(await lerMarca(page, 'reacoes')).toBe(2)
 })

@@ -82,12 +82,18 @@ export function marretaNoAr(tMs: number, de: Ponto, alvo: Ponto): Ponto | null {
   return arremesso(de, alvo, 9, k)
 }
 
+/** Maior distância entre dois pontos do rastro, em células. */
+const RASTRO = 9
+
 /** A marreta girando no ar, com o rastro dela. */
 export function desenharMarretaNoAr(p: Pincel, tMs: number, de: Ponto, alvo: Ponto): void {
   const lugar = marretaNoAr(tMs, de, alvo)
   if (!lugar) return
+  // Num lance longo ela anda muito em cada instante: o rastro encurta para não virar manchas soltas pela tela.
+  const celulasPorMs = Math.hypot(alvo[0] - de[0], alvo[1] - de[1]) / (LANCE.impactoMs - LANCE.soltaMs)
+  const passoMs = Math.min(23, RASTRO / Math.max(0.1, celulasPorMs))
   for (let k = 1; k < 4; k++) {
-    const atras = marretaNoAr(Math.max(LANCE.soltaMs, tMs - k * 23), de, alvo)
+    const atras = marretaNoAr(Math.max(LANCE.soltaMs, tMs - k * passoMs), de, alvo)
     if (atras) p.halo(atras[0], atras[1], 5, 0.5 - k * 0.1, p.paleta.dourado)
   }
   p.ferramenta('marreta', lugar, Math.floor(tMs / 45) * 45, [4.5, 6])

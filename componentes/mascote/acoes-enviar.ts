@@ -28,17 +28,22 @@ const POSES_ARREMESSAR = [150, 110, 50, 90, 260]
 export const MAO_DO_ARREMESSO: Ponto = [31, 4]
 export const ARREMESSO = { duracaoMs: 660, soltaMs: comecoDa(POSES_ARREMESSAR, 2), vooMs: 340 } as const
 
+/** Lugar do sinal, `voouMs` depois de sair da mão. */
+export const sinalNoAr = (voouMs: number, de: Ponto, alvo: Ponto): Ponto =>
+  arremesso(de, alvo, 22, voouMs / ARREMESSO.vooMs)
+
 /** O sinal no ar, com o rastro dele, e o clarão da chegada. `voouMs` conta de quando ele sai da mão. */
 export function desenharSinal(p: Pincel, voouMs: number, de: Ponto, alvo: Ponto, cor: Rgb): void {
   const k = voouMs / ARREMESSO.vooMs
   if (k < 0) return
   if (k < 1) {
+    const passo = Math.min(0.07, 9 / Math.max(1, Math.hypot(alvo[0] - de[0], alvo[1] - de[1])))
     for (let i = 3; i > 0; i--) {
-      const [x, y] = arremesso(de, alvo, 22, k - i * 0.07)
+      const [x, y] = arremesso(de, alvo, 22, k - i * passo)
       p.caixa(x - 2, y - 2, 4, 4, cor, 0.5 - i * 0.12)
     }
   }
-  const [x, y] = arremesso(de, alvo, 22, k)
+  const [x, y] = sinalNoAr(voouMs, de, alvo)
   p.bloco(x, y, 7, cor)
   if (k >= 1) p.estalo(alvo[0], alvo[1], 1, cor)
 }

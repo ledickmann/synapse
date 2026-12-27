@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { Fragment, useCallback, useEffect, useRef } from 'react'
 import { memoriaDaVisita } from '../memoria/visita'
 import { CAIXA_VOADOR, criarQuadroVoador, desenharVoador, QUADRO_VOADOR } from '../mundo/voador'
 import { descarregarQuadro } from '../pixel/buffer'
@@ -8,7 +8,7 @@ import { lerPaletaPixel } from '../pixel/paleta'
 import { registrarTarefaRelogio } from '../pixel/relogio'
 import { agir, anotarSecao, dendeEm, ligarLei, marcarGolpe, type Reacao } from './agir'
 import type { Ponto } from './bracos'
-import { lerAcao, type Acao } from './lei'
+import { lerAcao, VALORES, type Acao } from './lei'
 import { IDS_DENDE, type LugarDoDende } from './rede'
 import { criarTelaDaObra } from './tela-da-obra'
 import { avancoDaVisita, trajetoDe, visita, type Trajeto } from './trajetos'
@@ -16,6 +16,7 @@ import { avancoDaVisita, trajetoDe, visita, type Trajeto } from './trajetos'
 const PASSO_MS = 66
 const VOOS_JUNTOS = 3
 const LARGURA_DE_TABLET = 768
+const FOLGA_DO_TOQUE_PX = 8
 /** Quem clica num item do menu já teve a reação dele: as seções por onde a página passa até lá não contam. */
 const ROLAGEM_DO_MENU_MS = 1600
 
@@ -23,13 +24,13 @@ type Voo = {
   readonly seq: number
   readonly trajeto: Trajeto
   readonly inicioMs: number
-  readonly origem: Ponto
+  readonly k: number
   readonly posicionarVisita?: (tMs: number) => void
 }
 
-/** Um canvas que serve a um voo por vez, do tamanho do trajeto e preso à página. */
-function criarPista(canvas: HTMLCanvasElement, corpo: HTMLCanvasElement) {
-  const tela = criarTelaDaObra(canvas, 'laranja')
+/** Serve a um voo por vez: uma tela segue a peça, outra mostra o golpe, e `corpo` é do que voa. Presas à página. */
+function criarPista(canvases: readonly HTMLCanvasElement[], corpo: HTMLCanvasElement) {
+  const telas = canvases.map((canvas) => criarTelaDaObra(canvas, 'laranja'))
   const paleta = lerPaletaPixel(document.documentElement)
   const quadro = criarQuadroVoador()
   const pixels = new ImageData(quadro.w, quadro.h)
@@ -40,7 +41,7 @@ function criarPista(canvas: HTMLCanvasElement, corpo: HTMLCanvasElement) {
 
   const encerrar = () => {
     voo = null
-    tela.ajustar(null)
+    for (const tela of telas) tela.ajustar(null)
     corpo.hidden = true
   }
 
@@ -73,8 +74,8 @@ function criarPista(canvas: HTMLCanvasElement, corpo: HTMLCanvasElement) {
     /** Começa um voo. `pagina` é a área a que ele fica preso, medida na janela. */
     comecar(reacao: Reacao, lugar: LugarDoDende | null, pagina: DOMRect, agoraMs: number, presoATela: boolean) {
       encerrar()
-      canvas.style.position = presoATela ? 'fixed' : ''
-      corpo.style.position = canvas.style.position
+      for (const { style } of [...canvases, corpo]) style.position = presoATela ? 'fixed' : ''
+      for (const { dataset } of canvases) dataset.quem = reacao.quem
       const k = lugar?.k ?? (pagina.width < LARGURA_DE_TABLET ? 2 : 3)
       const emCelulas = (x: number, y: number): Ponto => [
         Math.round((x - pagina.left) / k),
@@ -91,30 +92,25 @@ function criarPista(canvas: HTMLCanvasElement, corpo: HTMLCanvasElement) {
             ),
           }
         : trazerVoador(alvo, pagina.width, k)
-      const { x0, y0, x1, y1 } = chegada.trajeto.caixa
-      const origem: Ponto = [Math.max(0, Math.floor(x0)), Math.max(0, Math.floor(y0))]
-      tela.ajustar({
-        x: origem[0] * k,
-        y: origem[1] * k,
-        w: Math.max(1, Math.min(Math.floor(pagina.width / k), Math.ceil(x1)) - origem[0]),
-        h: Math.max(1, Math.min(Math.floor(pagina.height / k), Math.ceil(y1)) - origem[1]),
-        k,
-      })
-      canvas.dataset.quem = reacao.quem
       golpe = false
-      voo = { seq: reacao.seq, inicioMs: agoraMs - chegada.trajeto.adiantadoMs, origem, ...chegada }
+      voo = { seq: reacao.seq, inicioMs: agoraMs - chegada.trajeto.adiantadoMs, k, ...chegada }
     },
     /** Desenha um quadro e diz se o voo continua. */
     passo(agoraMs: number): boolean {
       if (!voo) return false
-      const { trajeto, inicioMs, origem, posicionarVisita, seq } = voo
+      const { trajeto, inicioMs, k, posicionarVisita, seq } = voo
       const ms = agoraMs - inicioMs
       if (ms >= trajeto.duracaoMs) {
         if (!golpe) marcarGolpe(seq)
         encerrar()
         return false
       }
-      tela.pintar((p) => trajeto.desenhar(p.mover(-origem[0], -origem[1]), ms))
+      for (const [i, tela] of telas.entries()) {
+        const { w = 0, h = 0, canto, desenhar } = trajeto.telas[i] ?? {}
+        const lugar = canto?.(ms)
+        tela.ajustar(lugar ? { x: lugar[0] * k, y: lugar[1] * k, w, h, k } : null)
+        if (lugar) tela.pintar((p) => desenhar?.(p.mover(-lugar[0], -lugar[1]), ms))
+      }
       posicionarVisita?.(ms)
       if (!golpe && ms >= trajeto.impactoMs) {
         golpe = true
@@ -130,19 +126,30 @@ const meioDe = (elemento: Element) => {
   return { x: left + width / 2, y: top + height / 2 }
 }
 
+/** Onde o dedo ou o botão do mouse desceu. */
+type Aperto = { readonly dono: Element | null; readonly x: number; readonly y: number }
+
+const donoDe = (alvo: EventTarget | null) => (alvo instanceof Element ? alvo.closest<HTMLElement>('[data-acao]') : null)
+
+/** Quem arrasta para selecionar um texto, ou solta fora do botão para desistir, não está chamando ninguém. */
+const arrastou = ({ dono, x, y }: Aperto, evento: MouseEvent) =>
+  dono !== null || Math.hypot(evento.clientX - x, evento.clientY - y) > FOLGA_DO_TOQUE_PX
+
 /** Lê um clique na página. Devolve `null` para o que não é ação: a rede avisa por conta própria, e desligar não reage. */
-function lerClique(evento: MouseEvent): { readonly acao: Acao; readonly ponto: { x: number; y: number } } | null {
+function lerClique(
+  evento: MouseEvent,
+  aperto: Aperto | null,
+): { readonly acao: Acao; readonly ponto: { x: number; y: number } } | null {
   if (!(evento.target instanceof Element)) return null
-  const dono = evento.target.closest<HTMLElement>('[data-acao]')
+  const dono = donoDe(evento.target)
   const pelaTecla = evento.detail === 0
   const ponto = pelaTecla && dono ? meioDe(dono) : { x: evento.clientX, y: evento.clientY }
   if (dono) {
     const acao = lerAcao(dono.dataset.acao ?? '')
     return acao && acao.tipo !== 'ligar' ? { acao, ponto } : null
   }
-  // Quem arrasta para selecionar um texto não está chamando ninguém.
-  if (window.getSelection()?.isCollapsed === false) return null
-  const tocado = dendeEm(ponto)
+  if (aperto && arrastou(aperto, evento)) return null
+  const tocado = dendeEm(ponto, evento.target)
   return { acao: tocado ? { tipo: 'dende', indice: IDS_DENDE.indexOf(tocado) } : { tipo: 'ponto', indice: 0 }, ponto }
 }
 
@@ -163,19 +170,43 @@ export function Voos({
 }) {
   const caixa = useRef<HTMLDivElement>(null)
   const ligada = useRef(false)
-  const destino = useRef({ secao: -1, ateMs: 0 })
+  /** A seção à vista, a última que a memória soube e a do menu, enquanto a página rola até ela. */
+  const secoes = useRef({ aVista: -1, anotada: -1, indo: false, espera: 0 })
+
+  const avisarSecao = useCallback(() => {
+    const estado = secoes.current
+    if (estado.indo || estado.aVista === estado.anotada) return
+    estado.anotada = estado.aVista
+    const item = document.querySelector(`header [data-acao="secao:${VALORES.secao[estado.aVista]}"]`)
+    const alvo = item ? meioDe(item.querySelector('.sinapse-nav-neuronio') ?? item) : { x: 0, y: 0 }
+    agir({ tipo: 'secao', indice: estado.aVista }, alvo, 'site')
+  }, [])
+
+  const chegar = useCallback(() => {
+    window.clearTimeout(secoes.current.espera)
+    secoes.current.indo = false
+    avisarSecao()
+  }, [avisarSecao])
+
+  const irPara = useCallback(
+    (indice: number) => {
+      const estado = secoes.current
+      window.clearTimeout(estado.espera)
+      estado.anotada = indice
+      estado.indo = indice !== estado.aVista
+      if (estado.indo) estado.espera = window.setTimeout(chegar, ROLAGEM_DO_MENU_MS)
+    },
+    [chegar],
+  )
 
   useEffect(() => {
     const lugar = caixa.current
     const raiz = lugar?.closest<HTMLElement>('.sinapse-invol')
     if (!lugar || !raiz) return
-    const [telas, corpos] = ['voo', 'visita'].map((nome) =>
-      Array.from(lugar.querySelectorAll<HTMLCanvasElement>(`.sinapse-${nome}`)),
+    const canvases = Array.from(lugar.querySelectorAll('canvas'))
+    const pistas = Array.from({ length: VOOS_JUNTOS }, (_, i) => canvases.slice(i * 3, i * 3 + 3)).flatMap(
+      ([peca, golpe, corpo]) => (peca && golpe && corpo ? [criarPista([peca, golpe], corpo)] : []),
     )
-    const pistas = (telas ?? []).flatMap((tela, i) => {
-      const corpo = corpos?.[i]
-      return corpo ? [criarPista(tela, corpo)] : []
-    })
     const relogio = registrarTarefaRelogio({
       intervaloMs: PASSO_MS,
       aoTique: (agoraMs) => {
@@ -194,37 +225,45 @@ export function Voos({
     }
     const desligar = ligarLei({ raiz, movimento, voar })
 
-    const aoClicar = (evento: MouseEvent) => {
-      const lido = lerClique(evento)
-      if (!lido) return
-      if (lido.acao.tipo === 'secao')
-        destino.current = { secao: lido.acao.indice, ateMs: performance.now() + ROLAGEM_DO_MENU_MS }
-      agir(lido.acao, lido.ponto, 'clique')
+    let aperto: Aperto | null = null
+    const aoApertar = ({ target, clientX: x, clientY: y }: PointerEvent) => {
+      aperto = { dono: donoDe(target), x, y }
     }
+    const aoClicar = (evento: MouseEvent) => {
+      const lido = lerClique(evento, aperto)
+      aperto = null
+      if (!lido) return
+      const { acao, ponto } = lido
+      if (acao.tipo === 'secao') irPara(acao.indice)
+      agir(acao, ponto, 'clique')
+    }
+    raiz.addEventListener('pointerdown', aoApertar, { passive: true })
     raiz.addEventListener('click', aoClicar)
     return () => {
+      raiz.removeEventListener('pointerdown', aoApertar)
       raiz.removeEventListener('click', aoClicar)
       relogio.destruir()
       for (const pista of pistas) pista.encerrar()
       desligar()
     }
-  }, [movimento])
+  }, [movimento, irPara])
 
   useEffect(() => {
-    const acao = aberta ? lerAcao(`secao:${secao}`) : null
-    if (!acao) return
+    const estado = secoes.current
+    const indice = lerAcao(`secao:${secao}`)?.indice
+    if (!aberta || indice === undefined) return
+    estado.aVista = indice
     if (!ligada.current) {
-      anotarSecao(acao.indice)
-      return
-    }
-    const { secao: indo, ateMs } = destino.current
-    if (performance.now() < ateMs) {
-      if (indo === acao.indice) destino.current = { secao: -1, ateMs: 0 }
-      return
-    }
-    const item = document.querySelector(`header [data-acao="secao:${secao}"]`)
-    agir(acao, item ? meioDe(item.querySelector('.sinapse-nav-neuronio') ?? item) : { x: 0, y: 0 }, 'site')
-  }, [aberta, secao])
+      estado.anotada = indice
+      anotarSecao(indice)
+    } else if (indice === estado.anotada) chegar()
+    else avisarSecao()
+  }, [aberta, secao, avisarSecao, chegar])
+
+  useEffect(() => {
+    const estado = secoes.current
+    return () => window.clearTimeout(estado.espera)
+  }, [])
 
   useEffect(() => {
     if (!aberta || ligada.current) return
@@ -236,10 +275,11 @@ export function Voos({
   return (
     <div ref={caixa} className="sinapse-voos" aria-hidden="true">
       {Array.from({ length: VOOS_JUNTOS }, (_, i) => (
-        <canvas key={i} className="sinapse-voo" width={1} height={1} hidden />
-      ))}
-      {Array.from({ length: VOOS_JUNTOS }, (_, i) => (
-        <canvas key={i} className="sinapse-visita" width={1} height={1} hidden />
+        <Fragment key={i}>
+          <canvas className="sinapse-voo" width={1} height={1} hidden />
+          <canvas className="sinapse-voo" width={1} height={1} hidden />
+          <canvas className="sinapse-visita" width={1} height={1} hidden />
+        </Fragment>
       ))}
     </div>
   )
