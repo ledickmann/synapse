@@ -17,5 +17,14 @@ export function brilhoNaCadeia(ms: number, vez: number): number {
   return BRILHOS[passo] ?? 0
 }
 
+/**
+ * Quando a cadeia começou, com `acesos` já acesos, para um quadro que atrasou não encurtar a espera do próximo clarão
+ * nem acender dois de uma vez.
+ */
+export function acertarCadeia(desdeMs: number, acesos: number, agoraMs: number): number {
+  const proximoMs = acesos * ENTRE_CLAROES_MS
+  return acesos < LUGARES.length && agoraMs - desdeMs >= proximoMs ? agoraMs - proximoMs : desdeMs
+}
+
 /** Quantos já acenderam. */
 export const acesosEm = (ms: number) => Math.min(LUGARES.length, Math.max(0, Math.floor(ms / ENTRE_CLAROES_MS) + 1))

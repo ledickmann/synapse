@@ -7,7 +7,7 @@ import { lerPaletaPixel } from '../pixel/paleta'
 import { registrarTarefaRelogio } from '../pixel/relogio'
 import type { AnelNaTela } from './anel'
 import { ouvirPecas, registrarBoca } from './aviso'
-import { acesosEm, brilhoNaCadeia, CADEIA_MS } from './cadeia'
+import { acertarCadeia, acesosEm, brilhoNaCadeia, CADEIA_MS } from './cadeia'
 import { criarCena, type Janela } from './cena'
 import { ANEL_MINIMO_MS, distanciaAteOCanto, DURACAO_ENTRADA_MS, raioDaEntrada } from './entrada'
 import { criarEncomendas, estoque } from './estoque'
@@ -65,7 +65,7 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   let espera = 0
   let visitaAteMs = 0
   /** Os neurônios acendendo um depois do outro, na ordem de cada um. */
-  let cadeia: { readonly desdeMs: number; readonly ordem: readonly number[] } | null = null
+  let cadeia: { desdeMs: number; acesos: number; readonly ordem: readonly number[] } | null = null
   let aoAbrir = () => {}
 
   const larga = () => ehLarga(medidas.largura)
@@ -150,15 +150,18 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   /** Quanto cada neurônio está aceso agora. */
   const brilhosAgora = (): readonly number[] => {
     if (!cadeia) return []
-    const { desdeMs, ordem } = cadeia
-    const ms = performance.now() - desdeMs
+    const agora = performance.now()
+    cadeia.desdeMs = acertarCadeia(cadeia.desdeMs, cadeia.acesos, agora)
+    const { ordem } = cadeia
+    const ms = agora - cadeia.desdeMs
     if (ms >= CADEIA_MS) {
       cadeia = null
       delete tela.dataset.acesos
       return []
     }
-    const acesos = String(acesosEm(ms))
-    if (tela.dataset.acesos !== acesos) tela.dataset.acesos = acesos
+    const acesos = acesosEm(ms)
+    if (cadeia.acesos !== acesos) tela.dataset.acesos = String(acesos)
+    cadeia.acesos = acesos
     return estoque.neuronios.map((_, i) => brilhoNaCadeia(ms, ordem.indexOf(i)))
   }
 
@@ -320,7 +323,7 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
     if (acao.tipo === 'carga') bocaAVista(rolagemAtual())?.fio.chover(agora + SINAL_CHEGA_MS, forca)
     // Uma cadeia de cada vez: duas juntas acenderiam clarões demais por segundo (WCAG 2.3.1).
     if (acao.tipo === 'cadeia' && !cadeia)
-      cadeia = { desdeMs: agora, ordem: cena.ordemDaCadeia(medidas, camera(rolagemAtual()), alvo) }
+      cadeia = { desdeMs: agora, acesos: 0, ordem: cena.ordemDaCadeia(medidas, camera(rolagemAtual()), alvo) }
     retomarRelogio()
   }
   const largarReacoes = ouvirReacoes(responder)

@@ -392,7 +392,8 @@ test.describe('X12 menos movimento', () => {
     await expect(dendes).toHaveCount(7)
     for (let i = 0; i < 7; i++) {
       const dende = dendes.nth(i)
-      await dende.scrollIntoViewIfNeeded()
+      // O azul da rede só aparece quando a rede é montada, na rolagem: até lá, rola-se até quem o contém.
+      await dende.evaluate((el) => el.parentElement?.scrollIntoView({ block: 'center', behavior: 'instant' }))
       const ler = () =>
         dende.evaluate((el) => {
           if (!(el instanceof HTMLCanvasElement)) return { pintados: 0, quadro: '' }

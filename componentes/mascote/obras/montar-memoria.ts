@@ -142,7 +142,11 @@ export const montarMemoria =
         },
         corpo(momento, agoraMs) {
           if (!medida) return [0, 0]
-          if (movimento) ir(destinoDe(momento), agoraMs)
+          if (momento.tipo === 'carga') {
+            // O bloco cresce onde ele foi seguro: no meio do caminho, ele para.
+            destino = x
+            viagem = { de: x, desdeMs: 0, duraMs: 1 }
+          } else if (movimento) ir(destinoDe(momento), agoraMs)
           x = movimento ? naViagem(viagem, destino, agoraMs) : destino
           return [x, medida.chao - 28]
         },

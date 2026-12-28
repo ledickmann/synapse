@@ -44,7 +44,9 @@ export function criarTurnos<T extends string>(
     /** `seq` é o número da reação, para quem marca o golpe por conta própria. */
     pedir(tipo: T | GestoComum, agoraMs: number, seq = 0) {
       anotarGolpe(agoraMs)
-      vez = { tipo, desdeMs: agoraMs, seq }
+      // Quem está sendo segurado não larga o bloco para atender outro pedido.
+      if (vez.tipo === 'carga') golpe = Math.max(golpe, seq)
+      else vez = { tipo, desdeMs: agoraMs, seq }
     },
     /** A pessoa parou de segurar sem soltar o bloco. */
     largar(agoraMs: number) {

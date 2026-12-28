@@ -153,6 +153,11 @@ export function criarAgendaDaRede() {
         if (seq > 0) golpes = [...golpes.filter(({ ms }) => ms < golpeMs), { seq, ms: golpeMs }]
         return { comecoMs: agoraMs, encaixeMs: agoraMs }
       }
+      // Quem está sendo segurado não larga o bloco: as peças encaixam sozinhas.
+      if (vez.tipo === 'carga') {
+        if (seq > 0) golpes = [...golpes, { seq, ms: agoraMs }]
+        return { comecoMs: agoraMs, encaixeMs: agoraMs + PRAZOS[trabalho.tipo].encaixeMs }
+      }
       const comecoMs = livreEm(agoraMs)
       comecar(
         {
@@ -171,10 +176,10 @@ export function criarAgendaDaRede() {
       if (reacao > 0) golpes = [...golpes, { seq: reacao, ms: agoraMs }]
       reacao = 0
     },
-    /** Um gesto não tira a vez de um trabalho em curso. Devolve se ele coube. */
+    /** Um gesto não tira a vez de um trabalho em curso, menos quando alguém o segura. Devolve se ele coube. */
     gesticular(tipo: Gesto, agoraMs: number, seq = 0): boolean {
       atualizar(agoraMs)
-      if (proxima || vez.trabalho) return false
+      if (vez.tipo === 'carga' || (tipo !== 'carga' && (proxima || vez.trabalho))) return false
       const linha = linhaEm(vez, agoraMs)
       const andar = { de: linha, ate: linha, desdeMs: agoraMs }
       comecar({ tipo, desdeMs: agoraMs, trabalho: null, andar }, agoraMs, seq)

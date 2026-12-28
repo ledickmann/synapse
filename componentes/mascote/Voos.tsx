@@ -103,12 +103,15 @@ export function Voos({
         agir(acao, ponto, 'clique')
       },
       aoJuntar(id) {
-        const dele = dendesNaTela().find((dende) => dende.id === id)
+        const naTela = () => dendesNaTela().find((dende) => dende.id === id)
+        const dele = naTela()
         if (!dele) return false
         dele.aoCarregar?.(true)
         seguro = { id, largar: () => dele.aoCarregar?.(false) }
-        const { area, presoATela } = prenderEm(dele.y)
-        carga.comecar(dele, area, presoATela)
+        // Medido de novo: ao largar o que fazia, ele pode ter mudado de lugar.
+        const lugarDele = naTela() ?? dele
+        const { area, presoATela } = prenderEm(lugarDele.y)
+        carga.comecar(lugarDele, area, presoATela)
         return true
       },
       aoLargar(forca) {

@@ -4,7 +4,21 @@ import { religarRelogio, suspenderRelogio } from '../pixel/relogio'
 const SEM_ACAO_MS = 60_000
 /** Tempo de fechar os olhos e soltar o primeiro "z" antes de o relógio parar. */
 const ADORMECENDO_MS = 2600
-const SINAIS = ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel', 'scroll', 'focusin', 'resize'] as const
+const SINAIS = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'touchstart',
+  'keydown',
+  'keyup',
+  'click',
+  'wheel',
+  'scroll',
+  'focusin',
+  'resize',
+] as const
+/** Antes de todos: quem reage ao mesmo sinal já os encontra acordados. */
+const NA_FRENTE = { passive: true, capture: true } as const
 
 let dormiuMs: number | null = null
 
@@ -38,11 +52,11 @@ export function vigiarSono(raiz: HTMLElement): () => void {
     espera = window.setTimeout(conferir, SEM_ACAO_MS)
   }
 
-  for (const sinal of SINAIS) window.addEventListener(sinal, acordar, { passive: true })
+  for (const sinal of SINAIS) window.addEventListener(sinal, acordar, NA_FRENTE)
   document.addEventListener('visibilitychange', acordar)
   espera = window.setTimeout(conferir, SEM_ACAO_MS)
   return () => {
-    for (const sinal of SINAIS) window.removeEventListener(sinal, acordar)
+    for (const sinal of SINAIS) window.removeEventListener(sinal, acordar, NA_FRENTE)
     document.removeEventListener('visibilitychange', acordar)
     acordar()
     window.clearTimeout(espera)

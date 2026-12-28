@@ -6,12 +6,22 @@ import { IDS_DENDE, type IdDende } from './rede'
 import { criarContador, forcaDaCarga, SEGURAR_MS } from './toques'
 
 const FOLGA_DO_TOQUE_PX = 8
+/** Até quando ainda pode chegar o clique de um dedo que já saiu. */
+const CLIQUE_ATRASADO_MS = 350
 
 /** Onde o dedo ou o botão do mouse desceu. */
 type Aperto = PontoNaTela & { readonly dono: Element | null }
 
 /** Alguém segurando um Dendê. `juntou` fica verdadeiro quando o bloco começa a crescer. */
-type Segurando = PontoNaTela & { readonly indice: number; readonly desdeMs: number; espera: number; juntou: boolean }
+type Segurando = PontoNaTela & {
+  readonly botao: Element
+  readonly indice: number
+  /** O dedo ou o mouse que segura, ou `null` quando é a barra de espaço. */
+  readonly ponteiro: number | null
+  readonly desdeMs: number
+  espera: number
+  juntou: boolean
+}
 
 export type OuvintesDosToques = {
   readonly aoAgir: (acao: Acao, ponto: PontoNaTela) => void
@@ -69,35 +79,46 @@ export function ouvirToques(
   const limpeza = new AbortController()
   let aperto: Aperto | null = null
   let segurando: Segurando | null = null
-  /** O gesto já foi usado, ou a pessoa desistiu dele: o clique que o navegador manda depois não é um toque. */
-  let gasto = false
+  /** Botão de um gesto que já acabou: o clique que o navegador manda quando o dedo sai dele não é um toque. */
+  let usado: Element | null = null
+  let esquecer = 0
+  /** Uma tecla que fica apertada manda um clique atrás do outro. */
+  let repetida = false
 
-  const parar = () => {
+  /** A única saída de quem segura: quem viu o bloco crescer sempre é avisado de que ele acabou. */
+  const encerrar = (soltou: boolean) => {
     const era = segurando
     segurando = null
-    if (era) window.clearTimeout(era.espera)
-    return era?.juntou ? era : null
-  }
-
-  const desistir = () => {
-    const era = parar()
     if (!era) return
-    gasto = true
-    aoLargar(null)
+    window.clearTimeout(era.espera)
+    if (!era.juntou) return
+    usado = era.botao
+    aoLargar(soltou ? forcaDaCarga(performance.now() - era.desdeMs) : null)
+  }
+  const desistir = () => encerrar(false)
+
+  // Depois de um toque longo, há navegador que não manda o clique: sem isto, o próximo, de verdade, se perderia.
+  const esquecerUsado = () => {
+    window.clearTimeout(esquecer)
+    esquecer = window.setTimeout(() => {
+      usado = null
+    }, CLIQUE_ATRASADO_MS)
   }
 
-  const soltar = () => {
-    const era = parar()
-    if (!era) return
-    gasto = true
-    aoLargar(forcaDaCarga(performance.now() - era.desdeMs))
-  }
-
-  const segurar = (indice: number, ponto: PontoNaTela) => {
+  const segurar = (botao: Element, ponto: PontoNaTela, ponteiro: number | null) => {
     desistir()
-    gasto = false
-    if (!movimento) return
-    const novo: Segurando = { ...ponto, indice, desdeMs: performance.now(), espera: 0, juntou: false }
+    usado = null
+    const indice = dendeDoBotao(botao)
+    if (!movimento || indice === null) return
+    const novo: Segurando = {
+      ...ponto,
+      botao,
+      indice,
+      ponteiro,
+      desdeMs: performance.now(),
+      espera: 0,
+      juntou: false,
+    }
     novo.espera = window.setTimeout(() => {
       const id = IDS_DENDE[indice]
       novo.juntou = id !== undefined && aoJuntar(id)
@@ -106,46 +127,57 @@ export function ouvirToques(
   }
 
   const aoApertar = (evento: PointerEvent) => {
-    const { target, clientX: x, clientY: y, isPrimary, button } = evento
-    aperto = { dono: donoDe(target), x, y }
-    gasto = false
-    const indice = dendeDoBotao(target)
-    if (isPrimary && button === 0 && indice !== null) segurar(indice, { x, y })
-    else desistir()
+    const { target, clientX: x, clientY: y, isPrimary, button, pointerId } = evento
+    const dono = donoDe(target)
+    aperto = { dono, x, y }
+    desistir()
+    usado = null
+    if (dono && isPrimary && button === 0) segurar(dono, { x, y }, pointerId)
   }
 
   const aoMover = (evento: PointerEvent) => {
-    if (!segurando || !longeDe(segurando, evento)) return
-    if (segurando.juntou) desistir()
-    else parar()
+    if (segurando?.ponteiro === evento.pointerId && longeDe(segurando, evento)) desistir()
+  }
+
+  const aoSoltar = ({ pointerId }: PointerEvent) => {
+    if (segurando?.ponteiro === pointerId) encerrar(true)
+    esquecerUsado()
+  }
+
+  const aoInterromper = () => {
+    desistir()
+    repetida = false
+    esquecerUsado()
   }
 
   const aoApertarTecla = ({ key, repeat, target }: KeyboardEvent) => {
+    repetida = repeat
     if (repeat) return
-    if (key === 'Escape') {
-      desistir()
-      return
-    }
-    gasto = false
-    const indice = key === ' ' ? dendeDoBotao(target) : null
-    if (indice !== null && target instanceof Element) segurar(indice, meioDe(target))
+    if (key === 'Enter' && !segurando) usado = null
+    if (key === 'Escape' || key === 'Enter') desistir()
+    const botao = key === ' ' ? donoDe(target) : null
+    if (botao) segurar(botao, meioDe(botao), null)
   }
 
   const aoSoltarTecla = ({ key }: KeyboardEvent) => {
-    if (key === ' ') soltar()
+    repetida = false
+    if (key !== ' ') return
+    if (segurando?.ponteiro === null) encerrar(true)
+    esquecerUsado()
   }
 
   // Encostar num botão tira o foco do que o tinha: só conta quando é o que está seguro que o perde.
   const aoPerderFoco = ({ target }: FocusEvent) => {
-    if (segurando && dendeDoBotao(target) === segurando.indice) desistir()
+    if (segurando?.botao === target) desistir()
   }
 
   const aoClicar = (evento: MouseEvent) => {
     const lido = lerClique(evento, aperto)
+    const dono = donoDe(evento.target)
     aperto = null
-    parar()
-    if (gasto) {
-      gasto = false
+    desistir()
+    const seguido = repetida && evento.detail === 0 && dendeDoBotao(dono) !== null
+    if (dono && (dono === usado || seguido)) {
       // Avisa quem também ouve este botão, como a leitura do próximo byte em Quem faz.
       evento.preventDefault()
       return
@@ -163,17 +195,21 @@ export function ouvirToques(
   const { signal } = limpeza
   const passivo = { passive: true, signal } as const
   raiz.addEventListener('pointerdown', aoApertar, passivo)
-  raiz.addEventListener('keydown', aoApertarTecla, passivo)
   raiz.addEventListener('focusout', aoPerderFoco, passivo)
   raiz.addEventListener('contextmenu', aoAbrirMenu, { signal })
   raiz.addEventListener('click', aoClicar, { signal })
-  window.addEventListener('pointermove', aoMover, passivo)
-  window.addEventListener('pointerup', soltar, passivo)
-  window.addEventListener('pointercancel', desistir, passivo)
+  // Na janela inteira: no Safari, clicar num botão não lhe dá o foco, e a tecla sai do corpo da página.
+  window.addEventListener('keydown', aoApertarTecla, passivo)
   window.addEventListener('keyup', aoSoltarTecla, passivo)
-  window.addEventListener('blur', desistir, passivo)
+  window.addEventListener('pointermove', aoMover, passivo)
+  window.addEventListener('pointerup', aoSoltar, passivo)
+  window.addEventListener('pointercancel', aoInterromper, passivo)
+  window.addEventListener('blur', aoInterromper, passivo)
+  // O bloco fica onde ele estava quando começou a crescer.
+  window.addEventListener('resize', desistir, passivo)
   return () => {
     desistir()
+    window.clearTimeout(esquecer)
     limpeza.abort()
   }
 }
