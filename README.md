@@ -32,7 +32,7 @@ componentes/  as seções e os efeitos da página
 lib/          fatos e textos, sem visual: marca, contato, oferta, trabalhos, metadados e texto.ts
 public/       ícones do manifesto, imagens dos trabalhos e _headers (cabeçalhos do Cloudflare Pages)
 scripts/      servidor do pnpm start, checagem de padrões, capturas e Lighthouse
-tests/        testes de aceite do Playwright (site.spec.ts, rede.spec.ts e comum.ts)
+tests/        testes de aceite do Playwright, um arquivo por assunto (*.spec.ts), e comum.ts
 docs/         especificação e decisões
 ```
 

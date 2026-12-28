@@ -2,7 +2,7 @@
 // Lê tokens reais de `app/tokens.css` (G26), renderiza sprites/mascotes/efeitos sobre os fundos da Carina
 // em 5 colunas (`1X`, `2X`, `4X` nearest-neighbor, `SIL` 1-bit e `GRAY` luminância Rec. 709) para crítica visual.
 // Uso: pnpm verificar:folhas
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { PaletaPixel, Rgb } from '../componentes/pixel/paleta.ts'
 import { carregarPaleta, codificarPngRgba, registrarResolvedorProjeto } from './imagem.ts'
@@ -350,4 +350,6 @@ for (const [nome, folha] of Object.entries(folhasDosDendes)) {
   writeFileSync(path.join(PASTA_SAIDA, `${nome}.png`), codificarPngRgba(tela.dados, tela.w, tela.h))
 }
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (11 arquivos).`)
+console.log(
+  `Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (${readdirSync(PASTA_SAIDA).filter((nome) => nome.endsWith('.png')).length} arquivos).`,
+)
