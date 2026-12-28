@@ -46,6 +46,8 @@ type DendeVisivel = {
   readonly aoEco?: (eco: EcoRedeDende) => void
   /** Avisa que é a vez dele. Devolve `true` se ele mesmo desenha tudo, até o golpe; senão, `Voos` desenha o resto. */
   readonly aoReagir?: (reacao: Reacao) => boolean
+  /** A pessoa começou a segurar nele, ou desistiu. */
+  readonly aoCarregar?: (segurando: boolean) => void
 }
 
 const REGISTROS = new Map<IdDende, DendeVisivel>()

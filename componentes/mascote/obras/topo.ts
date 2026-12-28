@@ -198,6 +198,10 @@ export function criarAgenda(casa: Letra) {
     gesticular(tipo: GestoComum, vira: -1 | 1, agoraMs: number) {
       if (agoraMs >= livreEm()) vez = { tipo, desdeMs: agoraMs, seq: 0, vira }
     },
+    /** A pessoa parou de segurar sem soltar o bloco. */
+    largar(agoraMs: number) {
+      if (vez.tipo === 'carga') vez = { tipo: 'descanso', desdeMs: agoraMs, seq: 0 }
+    },
     /** O que ele faz agora, há quanto tempo, e as letras fora do lugar. */
     em(agoraMs: number) {
       pulos = pulos.filter(({ desdeMs }) => agoraMs < desdeMs + PULO_MS)
@@ -260,6 +264,7 @@ export function desenharTopo(p: Pincel, { vez, ms }: MomentoDoTopo, { alvos, tel
     case 'agrado':
     case 'longe':
     case 'envio':
+    case 'carga':
       desenharGesto(p, vez.tipo, ms, vez.vira)
       return
     case 'descanso':

@@ -9,7 +9,7 @@ export type Trabalho =
   | { readonly tipo: 'baguncar' | 'restaurar'; readonly celulas: readonly CelulaSensor[] }
 
 /** O que ele faz sem mexer no desenho. */
-export type Gesto = 'comemorar' | 'agrado' | 'corda' | 'longe' | 'envio' | 'raio'
+export type Gesto = 'comemorar' | 'agrado' | 'corda' | 'longe' | 'envio' | 'raio' | 'carga'
 
 type TipoDeVez = 'descanso' | Trabalho['tipo'] | Gesto
 
@@ -54,6 +54,7 @@ const PRAZOS: Readonly<Record<TipoDeVez, Prazo>> = {
   longe: { golpeMs: Infinity, encaixeMs: Infinity, fimMs: 900 },
   envio: { golpeMs: Infinity, encaixeMs: Infinity, fimMs: 660 },
   raio: { golpeMs: Infinity, encaixeMs: Infinity, fimMs: 700 },
+  carga: { golpeMs: Infinity, encaixeMs: Infinity, fimMs: Infinity },
 }
 
 /** Linha em que ele descansa: o meio do desenho. */
@@ -178,6 +179,11 @@ export function criarAgendaDaRede() {
       const andar = { de: linha, ate: linha, desdeMs: agoraMs }
       comecar({ tipo, desdeMs: agoraMs, trabalho: null, andar }, agoraMs, seq)
       return true
+    },
+    /** A pessoa parou de segurar sem soltar o bloco. */
+    largar(agoraMs: number) {
+      atualizar(agoraMs)
+      if (vez.tipo === 'carga') vez = parado(linhaEm(vez, agoraMs), agoraMs)
     },
     /** O que ele faz agora, há quanto tempo, e em que altura está o elevador, em linhas do desenho. */
     em(agoraMs: number) {

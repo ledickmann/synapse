@@ -3,6 +3,7 @@ import { lugarNoLayout } from '../../mundo/medidas'
 import { apertar } from '../acoes-montar'
 import type { MontarObra } from '../DendeDaSecao'
 import { lerAcao } from '../lei'
+import { balancoDoBalancim } from '../manias'
 import {
   desenharAzulDoBalancim,
   desenharBalancim,
@@ -26,6 +27,8 @@ export const montarPerguntas: MontarObra = (raiz, botao, movimento) => {
   let pergunta = -1
   let viagem: Viagem = { de: 0, desdeMs: 0, duraMs: 1 }
   let y = 0
+  /** Linha em que ele aparece: a dele, mais o balanço. */
+  let noAr = 0
 
   const paradaDe = (qual: number) => medida?.paradas.find((parada) => parada.pergunta === qual) ?? medida?.paradas[0]
 
@@ -79,17 +82,18 @@ export const montarPerguntas: MontarObra = (raiz, botao, movimento) => {
         }
         const parada = paradaDe(pergunta)
         if (parada) y = movimento ? naViagem(viagem, parada.y, agoraMs) : parada.y
-        return [medida.x, y]
+        noAr = tipo === 'mania' ? y + balancoDoBalancim(ms) : y
+        return [medida.x, noAr]
       },
       tarefaDe({ acao: { tipo, indice } }, agoraMs) {
-        if (tipo !== 'pergunta' && tipo !== 'filtro-perguntas') return null
-        irPara(tipo === 'pergunta' ? indice : -1, agoraMs, VIAGEM_MS)
+        if (tipo !== 'pergunta' && tipo !== 'filtro-perguntas' && tipo !== 'repetir') return null
+        irPara(tipo === 'pergunta' ? indice : tipo === 'repetir' ? pergunta : -1, agoraMs, VIAGEM_MS)
         return 'girar'
       },
       descansar: movimento ? undefined : (dele) => apertar(dele, 0, { semPeca: true, semSombra: true }),
       desenhar({ p, dele, momento, livre }) {
         if (!medida) return
-        desenharBalancim(p, medida, y)
+        desenharBalancim(p, medida, noAr)
         if (momento.tipo === 'obra' || momento.tipo === 'girar') desenharAzulDoBalancim(dele, momento)
         else livre()
         desenharPiso(dele)

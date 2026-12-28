@@ -1,13 +1,15 @@
 // Liga a obra de uma seção à página: o botão que anda com o Dendê, o olhar, o aceno ao vizinho e a vez de cada coisa.
 import type { CorTokenFx } from '../../pixel/fx'
-import { desenharParado } from '../acoes-vida'
+import { desenharParado, dormir } from '../acoes-vida'
 import { marcarGolpe, type Reacao } from '../agir'
 import type { Ponto } from '../bracos'
 import type { CorDende } from '../cores'
+import { MANIAS } from '../manias'
 import type { Obra } from '../ObraDende'
 import type { OpcoesCorpo, Pincel } from '../pincel'
 import { assinarPonteiro, calcularOlhar, esquecerCentro } from '../ponteiro'
-import { notificarReacaoDende, type EcoRedeDende, type IdDende } from '../rede'
+import { IDS_DENDE, notificarReacaoDende, type EcoRedeDende, type IdDende } from '../rede'
+import { dormindoHa } from '../sono'
 import type { LugarDaTela } from '../tela-da-obra'
 import { ADIANTADO_MS } from '../trajetos'
 import { acenarAoVizinho, desenharGesto, type GestoComum } from './gestos'
@@ -18,7 +20,7 @@ export type LugarDoBotao = { readonly dx: number; readonly dy: number; readonly 
 
 /** O que uma seção tem de diferente das outras. */
 export type Oficio<T extends string> = {
-  readonly id: IdDende
+  readonly id: Exclude<IdDende, 'voador'>
   readonly cor: CorDende
   readonly corDoAviso: CorTokenFx
   readonly botao: HTMLElement
@@ -38,7 +40,7 @@ export type Oficio<T extends string> = {
     readonly agoraMs: number
     readonly livre: () => void
   }) => void
-  readonly descansar?: (dele: Pincel, tMs: number, corpo: OpcoesCorpo) => void
+  readonly descansar?: (dele: Pincel, tMs: number, corpo: OpcoesCorpo, semente: number) => void
   readonly vemDeLonge?: boolean
   /** `true` recomeça a obra do zero, mesmo que a última ainda esteja no meio. */
   readonly aoMudarDeTela?: (visivel: boolean) => boolean
@@ -50,14 +52,17 @@ export type ObraDaSecao = Obra & {
   readonly alegrar: (alegre: boolean) => void
 }
 
-const GESTOS: ReadonlySet<string> = new Set<GestoComum>(['agrado', 'longe', 'envio'])
+const GESTOS: ReadonlySet<string> = new Set<GestoComum>(['agrado', 'longe', 'envio', 'carga'])
+const PARADO = { tipo: 'descanso', ms: 0, volta: 0 } as const
 const ehGesto = (tipo: string): tipo is GestoComum => GESTOS.has(tipo)
 const px = (valor: number) => `${Math.round(valor)}px`
 
 /** Com menos movimento, ele fica parado no lugar, com a peça pronta (X4). */
 export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento: boolean): ObraDaSecao {
   const { id, botao, corDoAviso } = oficio
-  const turnos = criarTurnos(oficio.tarefas, oficio.voltaMs)
+  const semente = IDS_DENDE.indexOf(id)
+  const mania = MANIAS[id]
+  const turnos = criarTurnos(oficio.tarefas, oficio.voltaMs, { semente, duracaoMs: mania.duracaoMs })
   const largarPonteiro = assinarPonteiro()
   const descansar = oficio.descansar ?? desenharParado
   let medida: ReturnType<Oficio<T>['medir']> = null
@@ -66,8 +71,10 @@ export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento:
   let lado: -1 | 1 = 1
   let eco: EcoRedeDende | null = null
 
-  const momentoEm = (agoraMs: number): Momento<T> =>
-    movimento ? turnos.em(agoraMs) : { tipo: 'descanso', ms: 0, volta: 0 }
+  const momentoEm = (agoraMs: number): Momento<T> => {
+    const momento = movimento ? turnos.em(agoraMs) : PARADO
+    return momento.tipo === 'mania' && dormindoHa(agoraMs) !== null ? PARADO : momento
+  }
 
   const levarBotao = ([x, y]: Ponto) => {
     if (!medida) return
@@ -101,12 +108,18 @@ export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento:
       const dele = p.mover(corpo[0], corpo[1])
       levarBotao(corpo)
       const livre = () => {
+        const sono = dormindoHa(agoraMs)
         if (ehGesto(momento.tipo)) desenharGesto(dele, momento.tipo, momento.ms, lado)
-        else if (!movimento || !acenarAoVizinho(dele, eco, agoraMs))
-          descansar(dele, tMs, {
-            ...(movimento ? calcularOlhar(botao) : { blink: false }),
-            estado: alegre ? 'happy' : 'idle',
-          })
+        else if (sono !== null) dormir(dele, sono, {})
+        else if (movimento && acenarAoVizinho(dele, eco, agoraMs)) return
+        else if (momento.tipo === 'mania') mania.desenhar(dele, momento.ms)
+        else
+          descansar(
+            dele,
+            tMs,
+            { ...(movimento ? calcularOlhar(botao) : { blink: false }), estado: alegre ? 'happy' : 'idle' },
+            semente,
+          )
       }
       oficio.desenhar({ p, dele, momento, agoraMs: tMs, livre })
       if (movimento) marcarGolpe(turnos.golpeDado())
@@ -130,9 +143,14 @@ export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento:
       const { left, width } = botao.getBoundingClientRect()
       lado = alvo.x < left + width / 2 ? -1 : 1
       const envia = ato === 'arremessar'
-      const adiantado = acao.tipo === 'dende' ? 0 : envia ? ADIANTADO_MS.sinal : ADIANTADO_MS.marreta
-      turnos.pedir(acao.tipo === 'dende' ? 'agrado' : envia ? 'envio' : 'longe', agoraMs - adiantado)
+      const agrado = acao.tipo === 'dende' || acao.tipo === 'cadeia'
+      const adiantado = agrado ? 0 : envia ? ADIANTADO_MS.sinal : ADIANTADO_MS.marreta
+      turnos.pedir(agrado ? 'agrado' : envia ? 'envio' : 'longe', agoraMs - adiantado)
       return false
+    },
+    aoCarregar(segurando) {
+      if (segurando) turnos.pedir('carga', performance.now())
+      else turnos.largar(performance.now())
     },
     aoEco(novo) {
       if (movimento) eco = novo

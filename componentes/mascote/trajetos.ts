@@ -42,6 +42,8 @@ const BITS_NO_AR_MS = 1000
 
 /** Sem isto, a marreta cairia um passo atrasada, e o sinal, que voa mais, passaria do prazo. */
 export const ADIANTADO_MS = { marreta: 66, sinal: 160 } as const
+/** Quando o sinal chega, a contar da reação. */
+export const SINAL_CHEGA_MS = ARREMESSO.soltaMs + ARREMESSO.vooMs - ADIANTADO_MS.sinal
 
 /** Tela que não anda, em volta de alguns pontos. */
 function telaParada(pontos: readonly Ponto[], desenhar: TelaDoTrajeto['desenhar']): TelaDoTrajeto {
@@ -91,7 +93,7 @@ function marreta(meio: Ponto, alvo: Ponto): Trajeto {
   }
 }
 
-function sinal(meio: Ponto, alvo: Ponto): Trajeto {
+function sinal(meio: Ponto, alvo: Ponto, lado?: number): Trajeto {
   const mao = maoDe(meio, MAO_DO_ARREMESSO)
   const impactoMs = ARREMESSO.soltaMs + ARREMESSO.vooMs
   return {
@@ -101,11 +103,11 @@ function sinal(meio: Ponto, alvo: Ponto): Trajeto {
     telas: [
       telaDaPeca(
         (tMs) => (tMs >= ARREMESSO.soltaMs && tMs < impactoMs ? sinalNoAr(tMs - ARREMESSO.soltaMs, mao, alvo) : null),
-        (p, tMs) => desenharSinal(p, tMs - ARREMESSO.soltaMs, mao, alvo, p.paleta.dourado),
+        (p, tMs) => desenharSinal(p, tMs - ARREMESSO.soltaMs, mao, alvo, p.paleta.dourado, lado),
       ),
       telaDoGolpe(alvo, impactoMs, (p, tMs) => {
         const desde = tMs - impactoMs
-        if (desde < 120) desenharSinal(p, tMs - ARREMESSO.soltaMs, mao, alvo, p.paleta.dourado)
+        if (desde < 120) desenharSinal(p, tMs - ARREMESSO.soltaMs, mao, alvo, p.paleta.dourado, lado)
         p.faiscas(alvo[0], alvo[1], desde, { semente: 9, quantas: 10 })
       }),
     ],
@@ -139,13 +141,18 @@ function bits(meio: Ponto, byte: number): Trajeto {
   }
 }
 
-/** O que sai de quem reage. `byte` só importa para quem ergue bits. */
-export function trajetoDe(ato: Ato, meio: Ponto, alvo: Ponto, byte: number): Trajeto {
+/** Um bit para cada neurônio do fundo, que acendem com ele. */
+const SETE_NEURONIOS = 0b0111_1111
+
+/** O que sai de quem reage. `byte` só importa para quem ergue bits, e `lado`, para o bloco de uma carga. */
+export function trajetoDe(ato: Ato, meio: Ponto, alvo: Ponto, byte: number, lado?: number): Trajeto {
   switch (ato) {
     case 'assustar':
       return bits(meio, byte)
+    case 'comemorar':
+      return bits(meio, SETE_NEURONIOS)
     case 'arremessar':
-      return sinal(meio, alvo)
+      return sinal(meio, alvo, lado)
     case 'raio':
       return raio(meio, alvo)
     default:

@@ -315,7 +315,7 @@ export function coresDaSinapse(paleta: PaletaPixel, escuro: boolean): Uint32Arra
 }
 
 type SementeDeGota = { readonly fase: number; readonly ritmo: number; readonly desvio: number }
-type Gota = { readonly x: number; readonly y: number; readonly tom: number; readonly grande: boolean }
+export type Gota = { readonly x: number; readonly y: number; readonly tom: number; readonly grande: boolean }
 
 const QUEDA_MS = 1500
 
@@ -343,6 +343,29 @@ export function gotasEm(
       y: Math.round(caminho * queda),
       tom: caminho < 0.35 ? 5 : caminho < 0.75 ? 4 : 3,
       grande: i % 3 === 0,
+    }
+  })
+}
+
+/** Quanto dura a chuva que uma carga solta. */
+export const CHUVA_MS = 1800
+const CHUVA = { atrasoMs: 700, quedaMs: 500, abre: 1.4 } as const
+
+/** As gotas de uma chuva, `ms` depois que o bloco chegou: saem aos montes, caem cada vez mais rápido e acabam. */
+export function chuvaEm(
+  ms: number,
+  sementes: readonly SementeDeGota[],
+  largura: number,
+  queda: number,
+): readonly Gota[] {
+  return sementes.flatMap(({ fase, ritmo, desvio }, i) => {
+    const caminho = (ms - fase * CHUVA.atrasoMs) / (CHUVA.quedaMs + ritmo * CHUVA.quedaMs)
+    if (!(caminho >= 0 && caminho < 1)) return []
+    return {
+      x: Math.round(desvio * largura * (0.4 + caminho * (CHUVA.abre - 0.4))),
+      y: Math.round(caminho * caminho * queda),
+      tom: caminho < 0.4 ? 5 : caminho < 0.8 ? 4 : 3,
+      grande: i % 2 === 0,
     }
   })
 }

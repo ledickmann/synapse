@@ -35,7 +35,10 @@ export function BotaoDende({
       data-acao={`dende:${id}`}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
-      onClick={aoTocar}
+      onClick={(evento) => {
+        // Soltar o bloco, ou desistir dele, também manda um clique.
+        if (!evento.defaultPrevented) aoTocar?.()
+      }}
       {...props}
     />
   )

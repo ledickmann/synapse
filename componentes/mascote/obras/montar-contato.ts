@@ -73,7 +73,7 @@ export const montarContato: MontarObra = (raiz, botao, movimento) => {
       },
       corpo: (momento) => (medida ? corpoDoCreme(medida, momento) : [0, 0]),
       tarefaDe({ acao: { tipo } }, agoraMs) {
-        const mensagem = tipo === 'assunto' || tipo === 'formato'
+        const mensagem = tipo === 'assunto' || tipo === 'formato' || tipo === 'repetir'
         if (mensagem || tipo === 'dende') {
           fala = mensagem ? FALA_DA_MENSAGEM : fala + 1
           falaAteMs = agoraMs + FALA_MS

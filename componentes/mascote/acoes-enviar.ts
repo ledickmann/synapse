@@ -33,7 +33,7 @@ export const sinalNoAr = (voouMs: number, de: Ponto, alvo: Ponto): Ponto =>
   arremesso(de, alvo, 22, voouMs / ARREMESSO.vooMs)
 
 /** O sinal no ar, com o rastro dele, e o clarão da chegada. `voouMs` conta de quando ele sai da mão. */
-export function desenharSinal(p: Pincel, voouMs: number, de: Ponto, alvo: Ponto, cor: Rgb): void {
+export function desenharSinal(p: Pincel, voouMs: number, de: Ponto, alvo: Ponto, cor: Rgb, lado = 7): void {
   const k = voouMs / ARREMESSO.vooMs
   if (k < 0) return
   if (k < 1) {
@@ -44,7 +44,7 @@ export function desenharSinal(p: Pincel, voouMs: number, de: Ponto, alvo: Ponto,
     }
   }
   const [x, y] = sinalNoAr(voouMs, de, alvo)
-  p.bloco(x, y, 7, cor)
+  p.bloco(x, y, lado, cor)
   if (k >= 1) p.estalo(alvo[0], alvo[1], 1, cor)
 }
 

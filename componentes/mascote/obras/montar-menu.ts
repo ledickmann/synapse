@@ -73,8 +73,9 @@ export const montarMenu: MontarObra = (raiz, botao, movimento) => {
         return [x, medida.y]
       },
       tarefaDe({ acao: { tipo, indice } }) {
-        if (tipo !== 'secao' || !itens.has(indice)) return null
-        entrega = indice
+        const item = tipo === 'repetir' ? (entrega ?? secaoAtual()) : indice
+        if ((tipo !== 'secao' && tipo !== 'repetir') || !itens.has(item)) return null
+        entrega = item
         return 'enviar'
       },
       descansar: movimento ? undefined : (dele) => carregar(dele, 0, {}),

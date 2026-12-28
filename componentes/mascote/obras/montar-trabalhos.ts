@@ -84,7 +84,10 @@ export const montarTrabalhos: MontarObra = (raiz, botao, movimento) => {
       corpo: (momento) => (medida ? corpoNoQuadro(medida, posar(momento)) : [0, 0]),
       tarefaDe({ acao: { tipo, indice }, alvo }) {
         const noQuadro = quadro?.querySelector(`[data-acao="trabalho:${indice}"]`)
-        const dele = tipo === 'filtro-trabalhos' || ((tipo === 'detalhes' || tipo === 'trabalho') && noQuadro)
+        const dele =
+          tipo === 'repetir' ||
+          tipo === 'filtro-trabalhos' ||
+          ((tipo === 'detalhes' || tipo === 'trabalho') && noQuadro)
         if (!dele || !Number.isFinite(alvo.x)) return null
         antes = pose
         return 'pregar'

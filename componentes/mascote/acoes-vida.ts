@@ -5,9 +5,7 @@ import { aleatorioSemente } from '../pixel/buffer'
 import { chao, type DesenharAto } from './ato'
 import { faseEm, naPose } from './compasso'
 import type { OpcoesCorpo, Pincel } from './pincel'
-
-/** Piscada de quem está à toa, em intervalos que não batem com os de outro Dendê. */
-const piscando = (tMs: number, semente: number) => (tMs + semente * 977) % 3700 < 130
+import { piscando } from './ritmo'
 
 /** Parado: pisca, respira pela copa e olha para onde a página mandar. */
 export function desenharParado(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}, semente = 0): void {
@@ -21,8 +19,8 @@ export function desenharParado(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}, 
 }
 
 /** Parado, com a marreta na mão, entre um serviço e outro. */
-export function descansarArmado(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}): void {
-  desenharParado(p, tMs, { ...corpo, semBracoD: true })
+export function descansarArmado(p: Pincel, tMs: number, corpo: OpcoesCorpo = {}, semente = 0): void {
+  desenharParado(p, tMs, { ...corpo, semBracoD: true }, semente)
   p.ferramenta('marreta', [29, 17], 10)
   p.braco([29, 17])
 }

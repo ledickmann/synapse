@@ -1,5 +1,7 @@
 // O Dendê laranja que voa lá atrás: o caminho dele, o vão onde ele cabe e o desenho de um quadro.
 import { ALTURA_DENDE_32, desenharDende } from '../mascote/dende'
+import { IDS_DENDE } from '../mascote/rede'
+import { piscando } from '../mascote/ritmo'
 import { criarQuadro, limparRegiao, porPixel, type QuadroDual } from '../pixel/buffer'
 import { misturarRgb, type PaletaPixel, type Rgb } from '../pixel/paleta'
 import { limiarBayer } from './ruido'
@@ -76,6 +78,14 @@ export const ALTURAS_VOADOR = [CAIXA_VOADOR.h, 47] as const
 export const QUADRO_VOADOR = { w: 54, h: 60, corpoX: 14, corpoY: 15 } as const
 
 const BALANCO = [-1, 0, 1, 0] as const
+const SEMENTE = IDS_DENDE.indexOf('voador')
+const MEIA_VOLTA_MS = 132
+/** Duas voltas em torno de si, que terminam do lado em que começaram. */
+export const PIRUETA_MS = 4 * MEIA_VOLTA_MS
+
+/** Para que lado ele está virado, `ms` depois de começar a girar. */
+export const ladoNaPirueta = (ms: number, lado: -1 | 1): -1 | 1 =>
+  Math.floor(ms / MEIA_VOLTA_MS) % 2 === 0 ? (lado === 1 ? -1 : 1) : lado
 const FAISCAS = 9
 const RAIO_DO_BRILHO = 26
 
@@ -100,6 +110,7 @@ export function desenharVoador(
   tMs: number,
   lado: -1 | 1,
   alturaDaCaixa: number = CAIXA_VOADOR.h,
+  dormindo = false,
 ): void {
   const { w, h, corpoX, corpoY } = QUADRO_VOADOR
   limparRegiao(quadro, 0, 0, w, h)
@@ -108,7 +119,7 @@ export function desenharVoador(
   const sopro = Math.floor(tMs / 66)
   const jato = alturaDaCaixa - CAIXA_VOADOR.acimaDoCorpo - ALTURA_DENDE_32
   pontilharBrilho(quadro, corpoX + 13, corpoY + 12, paleta.acento)
-  for (let k = 0; k < FAISCAS; k++) {
+  for (let k = 0; k < (dormindo ? 0 : FAISCAS); k++) {
     const caminho = (tMs / 420 + k / FAISCAS) % 1
     if (caminho >= 0.7 && (k + sopro) % 2 === 0) continue
     const x = corpoX + 13 + Math.round(Math.sin(k * 7 + sopro) * 2 - lado * caminho * 9)
@@ -125,13 +136,18 @@ export function desenharVoador(
     core: paleta.dourado,
     fundo: paleta.fundoBaixo,
     estrela: paleta.estrela,
-    estado: 'happy',
-    pose: 'espreguicar',
-    expr: 'normal',
-    lookX: lado,
-    crownSway: BALANCO[Math.floor(tMs / 110) % BALANCO.length] ?? 0,
-    crouch: -1,
-    spark: 0.9,
+    ...(dormindo
+      ? { estado: 'sleepy', spark: 0.1 }
+      : {
+          estado: 'happy',
+          pose: 'espreguicar',
+          expr: 'normal',
+          lookX: lado,
+          blink: piscando(tMs, SEMENTE),
+          crownSway: BALANCO[Math.floor(tMs / 110) % BALANCO.length] ?? 0,
+          crouch: -1,
+          spark: 0.9,
+        }),
     rim: 0.9,
   })
   const contorno = misturarRgb(paleta.fundo, paleta.ferrugem, 0.55)

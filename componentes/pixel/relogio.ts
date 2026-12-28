@@ -44,6 +44,7 @@ let alvoTimerMs = 0
 let rafId = 0
 let ancoraFaseMs: number | null = null
 let visibilidadeAssinada = false
+let suspenso = false
 
 function normalizarIntervalo(ms: number): number {
   if (!Number.isFinite(ms)) return 60
@@ -66,8 +67,9 @@ function cancelarAgendamentos(): void {
   }
 }
 
-function documentoOculto(): boolean {
-  return typeof document !== 'undefined' && document.hidden
+/** Com a aba escondida, ou com os Dendês dormindo, ninguém pede quadro. */
+function parado(): boolean {
+  return suspenso || (typeof document !== 'undefined' && document.hidden)
 }
 
 /**
@@ -87,7 +89,7 @@ function proximoNaGrade(agoraMs: number, intervaloMs: number): number {
 
 function agendarProximo(agoraBase?: number): void {
   if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return
-  if (documentoOculto()) {
+  if (parado()) {
     cancelarAgendamentos()
     return
   }
@@ -117,7 +119,7 @@ function agendarProximo(agoraBase?: number): void {
     timerId = window.setTimeout(() => {
       timerId = 0
       alvoTimerMs = 0
-      if (documentoOculto() || rafId !== 0) return
+      if (parado() || rafId !== 0) return
       rafId = requestAnimationFrame(executarQuadro)
     }, atraso)
   } else {
@@ -130,7 +132,7 @@ function agendarProximo(agoraBase?: number): void {
 
 function executarQuadro(agoraMs: number): void {
   rafId = 0
-  if (documentoOculto()) return
+  if (parado()) return
 
   // Copia a lista antes de iterar para permitir pausar/destruir tarefas dentro do próprio callback.
   // TOLERANCIA_VSYNC_MS coalesces tarefas que vencem na mesma janela de VSync, evitando um rAF extra logo após o timer.
@@ -146,7 +148,7 @@ function executarQuadro(agoraMs: number): void {
 }
 
 function aoMudarVisibilidade(): void {
-  if (documentoOculto()) {
+  if (parado()) {
     cancelarAgendamentos()
   } else {
     const agora = performance.now()
@@ -169,6 +171,19 @@ function sincronizarOuvinteVisibilidade(): void {
     document.removeEventListener('visibilitychange', aoMudarVisibilidade)
     visibilidadeAssinada = false
   }
+}
+
+/** Para todas as tarefas de uma vez, sem mexer em quais estão ativas. */
+export function suspenderRelogio(): void {
+  suspenso = true
+  cancelarAgendamentos()
+}
+
+/** Volta de onde parou: as tarefas ativas pintam no próximo quadro. */
+export function religarRelogio(): void {
+  if (!suspenso) return
+  suspenso = false
+  aoMudarVisibilidade()
 }
 
 /**

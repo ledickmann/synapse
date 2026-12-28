@@ -7,8 +7,10 @@ import { estoque, type Imagem } from './estoque'
 import type { Montagem } from './montagem'
 import { criarEscurecedor, type Quadro, type Recorte, type Recortes } from './recortes'
 import { limiarBayer } from './ruido'
-import { coresDaSinapse, gotasEm, rampaQuente, semearGotas } from './sinapse'
+import { CHUVA_MS, chuvaEm, coresDaSinapse, gotasEm, rampaQuente, semearGotas, type Gota } from './sinapse'
 import { criarTela, revelar } from './tela'
+
+const CHUVA_GOTAS = { poucas: 40, mais: 80 } as const
 
 /** Mancha de luz pontilhada em Bayer, mais densa no meio. */
 function pontilharLuz(ctx: CanvasRenderingContext2D, x: number, y: number, raio: number, forca: number) {
@@ -69,6 +71,7 @@ export function criarFio(tela: HTMLCanvasElement, montagem: Montagem, paleta: Pa
   const quente = rampaQuente(paleta).map(paraCss)
   const acento = paraCss(paleta.acento)
   const sementes = semearGotas(gotas.quantas)
+  let chuva: { readonly desdeMs: number; readonly sementes: ReturnType<typeof semearGotas> } | null = null
   let recortes: readonly Recorte[] = []
   let chaveDosRecortes: string | null = null
 
@@ -106,9 +109,9 @@ export function criarFio(tela: HTMLCanvasElement, montagem: Montagem, paleta: Pa
     return true
   }
 
-  const pingar = (tMs: number) => {
+  const pingar = (caindo: readonly Gota[]) => {
     if (!ctx) return
-    for (const gota of gotasEm(tMs, sementes, gotas.largura, gotas.queda)) {
+    for (const gota of caindo) {
       const [gx, gy] = [gotas.x + gota.x, gotas.y + gota.y]
       if (escondida(gx, gy)) continue
       ctx.fillStyle = quente[gota.tom] ?? acento
@@ -117,6 +120,18 @@ export function criarFio(tela: HTMLCanvasElement, montagem: Montagem, paleta: Pa
       ctx.fillStyle = quente[3] ?? acento
       ctx.fillRect(gx, gy + 1, 2, 1)
     }
+  }
+
+  const chover = (tMs: number) => {
+    if (!chuva || tMs < chuva.desdeMs) return
+    const ms = tMs - chuva.desdeMs
+    if (ms >= CHUVA_MS) {
+      chuva = null
+      delete tela.dataset.chuva
+      return
+    }
+    tela.dataset.chuva = ''
+    pingar(chuvaEm(ms, chuva.sementes, gotas.largura, gotas.queda))
   }
 
   const pulsar = (tMs: number) => {
@@ -144,6 +159,14 @@ export function criarFio(tela: HTMLCanvasElement, montagem: Montagem, paleta: Pa
       const alto = altoNaPagina(rolagem) - rolagem
       return alto < alturaDaTela + 80 && alto + h * k > -80
     },
+    /** Meio da boca do terminal, na janela. */
+    boca(rolagem: number) {
+      return { x: x + gotas.x * k, y: altoNaPagina(rolagem) - rolagem + gotas.y * k }
+    },
+    /** Uma carga chega em `desdeMs`: quanto maior a `forca`, de 0 a 1, mais gotas ela solta. */
+    chover(desdeMs: number, forca: number) {
+      chuva = { desdeMs, sementes: semearGotas(Math.round(CHUVA_GOTAS.poucas + forca * CHUVA_GOTAS.mais)) }
+    },
     /** A página mudou: os recortes são refeitos no próximo desenho. */
     invalidar() {
       chaveDosRecortes = null
@@ -154,7 +177,8 @@ export function criarFio(tela: HTMLCanvasElement, montagem: Montagem, paleta: Pa
       if (!ctx) return
       ctx.clearRect(0, 0, w, h)
       ctx.drawImage(base, 0, 0)
-      pingar(tMs)
+      pingar(gotasEm(tMs, sementes, gotas.largura, gotas.queda))
+      chover(tMs)
       pulsar(tMs)
       if (anel) recortarPeloAnel(ctx, { x, y: altoNaPagina(rolagem) - rolagem, w, h, k }, anel)
     },

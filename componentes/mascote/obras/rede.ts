@@ -167,6 +167,7 @@ export function desenharObraDaRede(
     case 'agrado':
     case 'longe':
     case 'envio':
+    case 'carga':
       desenharGesto(dele, tipo, ms, vira)
       return
     case 'raio':

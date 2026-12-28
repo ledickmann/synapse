@@ -1,11 +1,13 @@
 // Junta tudo o que vive atrás da página: o mundo, a sinapse, o Dendê que voa e a entrada deles.
-import { ouvirReacoes } from '../mascote/agir'
+import { marcarGolpe, ouvirReacoes, type Reacao } from '../mascote/agir'
+import { ehNoDende } from '../mascote/lei'
 import { registrarDendeVisivel } from '../mascote/rede'
-import { VISITA } from '../mascote/trajetos'
+import { SINAL_CHEGA_MS, VISITA } from '../mascote/trajetos'
 import { lerPaletaPixel } from '../pixel/paleta'
 import { registrarTarefaRelogio } from '../pixel/relogio'
 import type { AnelNaTela } from './anel'
-import { ouvirPecas } from './aviso'
+import { ouvirPecas, registrarBoca } from './aviso'
+import { acesosEm, brilhoNaCadeia, CADEIA_MS } from './cadeia'
 import { criarCena, type Janela } from './cena'
 import { ANEL_MINIMO_MS, distanciaAteOCanto, DURACAO_ENTRADA_MS, raioDaEntrada } from './entrada'
 import { criarEncomendas, estoque } from './estoque'
@@ -62,6 +64,8 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   let ultimoQuadroDoAnel = 0
   let espera = 0
   let visitaAteMs = 0
+  /** Os neurônios acendendo um depois do outro, na ordem de cada um. */
+  let cadeia: { readonly desdeMs: number; readonly ordem: readonly number[] } | null = null
   let aoAbrir = () => {}
 
   const larga = () => ehLarga(medidas.largura)
@@ -141,15 +145,35 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
     return algum || voando
   }
 
+  const camera = (rolagem: number) => (movimento ? rolagem / medidas.k : 0)
+
+  /** Quanto cada neurônio está aceso agora. */
+  const brilhosAgora = (): readonly number[] => {
+    if (!cadeia) return []
+    const { desdeMs, ordem } = cadeia
+    const ms = performance.now() - desdeMs
+    if (ms >= CADEIA_MS) {
+      cadeia = null
+      delete tela.dataset.acesos
+      return []
+    }
+    const acesos = String(acesosEm(ms))
+    if (tela.dataset.acesos !== acesos) tela.dataset.acesos = acesos
+    return estoque.neuronios.map((_, i) => brilhoNaCadeia(ms, ordem.indexOf(i)))
+  }
+
   const desenharMundo = (rolagem: number) => {
-    const pronto = cena.desenhar(medidas, movimento ? rolagem / medidas.k : 0, rolagem, recortes, anel)
+    const pronto = cena.desenhar(medidas, camera(rolagem), rolagem, recortes, anel, brilhosAgora())
     if (pronto && mundoPronto()) tela.dataset.mundo = 'pronto'
   }
 
   const relogio = registrarTarefaRelogio({
     intervaloMs: PASSO_MS,
     aoTique: () => {
-      if (fase !== 'aberto' || !desenharVivos(rolagemAtual())) pausarRelogio()
+      const rolagem = rolagemAtual()
+      const acendendo = cadeia !== null
+      if (acendendo) desenharMundo(rolagem)
+      if (fase !== 'aberto' || !(desenharVivos(rolagem) || acendendo)) pausarRelogio()
     },
   })
   const pausarRelogio = () => {
@@ -268,12 +292,38 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
   }
   const olharPagina = new ResizeObserver(medirDepois)
   const largarAviso = ouvirPecas(medirDepois)
-  const largarLista = registrarDendeVisivel({ id: 'voador', obterPosicao: voo.lugar })
-  // Chamado para a frente da página, ele não pode estar nos dois lugares.
-  const largarReacoes = ouvirReacoes(({ quem, acao, origem }) => {
-    if (quem === 'voador' && acao.tipo !== 'dende' && origem !== 'site')
-      visitaAteMs = performance.now() + VISITA.duracaoMs
+  const largarLista = registrarDendeVisivel({
+    id: 'voador',
+    obterPosicao: voo.lugar,
+    aoReagir({ acao, seq }) {
+      if (acao.tipo !== 'repetir') return false
+      voo.piruetar(performance.now())
+      marcarGolpe(seq)
+      return true
+    },
   })
+
+  const bocaAVista = (rolagem: number) =>
+    fios
+      .map((fio) => ({ fio, ...fio.boca(rolagem) }))
+      .find(({ x, y }) => x >= 0 && x <= medidas.largura && y >= cabecalho && y <= medidas.altura) ?? null
+  const largarBoca = registrarBoca(() => {
+    const achada = bocaAVista(rolagemAtual())
+    return achada && { x: achada.x, y: achada.y }
+  })
+
+  const responder = ({ quem, acao, alvo, origem, forca }: Reacao) => {
+    const agora = performance.now()
+    // Chamado para a frente da página, ele não pode estar nos dois lugares.
+    if (quem === 'voador' && !ehNoDende(acao) && origem !== 'site') visitaAteMs = agora + VISITA.duracaoMs
+    if (!movimento || fase !== 'aberto') return
+    if (acao.tipo === 'carga') bocaAVista(rolagemAtual())?.fio.chover(agora + SINAL_CHEGA_MS, forca)
+    // Uma cadeia de cada vez: duas juntas acenderiam clarões demais por segundo (WCAG 2.3.1).
+    if (acao.tipo === 'cadeia' && !cadeia)
+      cadeia = { desdeMs: agora, ordem: cena.ordemDaCadeia(medidas, camera(rolagemAtual()), alvo) }
+    retomarRelogio()
+  }
+  const largarReacoes = ouvirReacoes(responder)
   if (main) olharPagina.observe(main)
   window.addEventListener('scroll', agendar, { passive: true })
 
@@ -298,6 +348,7 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
       olharPagina.disconnect()
       largarAviso()
       largarLista()
+      largarBoca()
       largarReacoes()
       window.removeEventListener('scroll', agendar)
       if (quadro !== 0) cancelAnimationFrame(quadro)

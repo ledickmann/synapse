@@ -176,7 +176,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-voo,
-.sinapse-visita {
+.sinapse-visita,
+.sinapse-carga {
   position: absolute;
   max-width: none;
   image-rendering: pixelated;
@@ -701,6 +702,11 @@ main#conteudo-principal:focus {
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
+  /* Segurar nele não abre o menu do aparelho nem marca texto, e dois toques não aproximam a página. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* O Dendê de uma seção: a obra diz onde ficam o canvas e o botão. As duas ficam por cima das peças da página. */

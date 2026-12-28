@@ -1,0 +1,421 @@
+// A vida dos Dendês: os gestos de quem brinca com eles, a mania de cada um e o sono.
+import { expect, test, type Page } from '@playwright/test'
+import { MANIAS } from '../componentes/mascote/manias.ts'
+import { maniaEm, piscando } from '../componentes/mascote/ritmo.ts'
+import { CARGA_CHEIA_MS, criarContador, forcaDaCarga, ladoDaCarga, SEGURAR_MS } from '../componentes/mascote/toques.ts'
+import { acesosEm, brilhoNaCadeia, CADEIA_MS } from '../componentes/mundo/cadeia.ts'
+import { CHUVA_MS, chuvaEm, semearGotas } from '../componentes/mundo/sinapse.ts'
+import { CELULAR, DESKTOP, esperarEntrada, esperarRevelar, ligar } from './comum.ts'
+
+/* ---------- Contas ---------- */
+
+const SEMENTES = [0, 1, 2, 3, 4, 5, 6, 7]
+
+/** Trechos em que `vale` é verdade, olhando a cada `passo` ms. */
+function trechos(ateMs: number, passo: number, vale: (ms: number) => boolean) {
+  const achados: { de: number; ate: number }[] = []
+  let dentro = false
+  for (let ms = 0; ms < ateMs; ms += passo) {
+    if (vale(ms)) {
+      if (!dentro) achados.push({ de: ms, ate: ms })
+      const ultimo = achados.at(-1)
+      if (ultimo) ultimo.ate = ms + passo
+      dentro = true
+    } else dentro = false
+  }
+  return achados
+}
+
+const intervalos = (achados: readonly { readonly de: number }[]) =>
+  achados.slice(1).map(({ de }, i) => de - (achados[i]?.de ?? 0))
+
+test('X17: cada Dendê pisca por 100 a 170 ms, em intervalos irregulares de 1,5 a 11 s', () => {
+  const comecos = SEMENTES.map((semente) => {
+    const piscadas = trechos(600_000, 4, (ms) => piscando(ms, semente))
+    expect(piscadas.length).toBeGreaterThan(60)
+    for (const { de, ate } of piscadas) {
+      expect(ate - de).toBeGreaterThanOrEqual(100)
+      expect(ate - de).toBeLessThanOrEqual(170)
+    }
+    const entre = intervalos(piscadas)
+    expect(Math.min(...entre)).toBeGreaterThanOrEqual(1496)
+    expect(Math.max(...entre)).toBeLessThanOrEqual(11_004)
+    expect(Math.max(...entre) - Math.min(...entre), 'irregulares').toBeGreaterThan(4000)
+    return piscadas.map(({ de }) => de).join()
+  })
+  expect(new Set(comecos).size, 'cada um no seu ritmo').toBe(SEMENTES.length)
+})
+
+test('X17: parado, cada um faz a mania dele a cada 8 a 14 s', () => {
+  for (const semente of SEMENTES) {
+    for (const { duracaoMs } of Object.values(MANIAS)) {
+      const vezes = trechos(180_000, 20, (ms) => maniaEm(ms, semente, duracaoMs) !== null)
+      expect(vezes[0]?.de ?? 0).toBeGreaterThanOrEqual(8000)
+      expect(vezes[0]?.de ?? 0).toBeLessThanOrEqual(14_000)
+      for (const espera of intervalos(vezes)) {
+        expect(espera).toBeGreaterThanOrEqual(7980)
+        expect(espera).toBeLessThanOrEqual(14_020)
+      }
+      expect(duracaoMs, 'acaba bem antes da próxima').toBeLessThan(4000)
+    }
+  }
+  expect(maniaEm(Number.NaN, 0, 1000)).toBeNull()
+})
+
+test('X17: um toque reage, dois em 300 ms repetem, e o quinto seguido acende os neurônios', () => {
+  const ler = (toques: readonly (readonly [indice: number, ms: number])[]) => {
+    const contar = criarContador()
+    return toques.map(([indice, ms]) => contar(indice, ms))
+  }
+  expect(ler([[0, 1000]])).toEqual(['dende'])
+  expect(
+    ler([
+      [0, 1000],
+      [0, 1300],
+    ]),
+  ).toEqual(['dende', 'repetir'])
+  expect(
+    ler([
+      [0, 1000],
+      [0, 1301],
+    ]),
+    'devagar demais',
+  ).toEqual(['dende', 'dende'])
+  expect(
+    ler([
+      [0, 1000],
+      [1, 1100],
+    ]),
+    'em dois Dendês',
+  ).toEqual(['dende', 'dende'])
+  expect(ler([0, 200, 400, 600, 800, 1000].map((ms) => [3, ms] as const))).toEqual([
+    'dende',
+    'repetir',
+    'dende',
+    'dende',
+    'cadeia',
+    'dende',
+  ])
+  expect(ler([0, 200, 400, 600, 1200].map((ms) => [3, ms] as const)).at(-1), 'parou no meio').toBe('dende')
+})
+
+test('X17: o bloco cresce de 400 a 1600 ms, sempre centrado', () => {
+  expect([0, SEGURAR_MS, 1000, CARGA_CHEIA_MS, 9000].map(forcaDaCarga)).toEqual([0, 0, 0.5, 1, 1])
+  let antes = 0
+  for (let ms = SEGURAR_MS; ms <= CARGA_CHEIA_MS; ms += 10) {
+    const lado = ladoDaCarga(forcaDaCarga(ms))
+    expect(lado % 2, `lado ímpar aos ${ms} ms`).toBe(1)
+    expect(lado).toBeGreaterThanOrEqual(antes)
+    antes = lado
+  }
+  expect([ladoDaCarga(0), ladoDaCarga(1)]).toEqual([3, 13])
+})
+
+test('X17: na cadeia, cada neurônio acende uma vez, com pelo menos 334 ms de um clarão ao outro', () => {
+  const comecos = [0, 1, 2, 3, 4, 5, 6].map((vez) => {
+    const acesos = trechos(CADEIA_MS + 1000, 2, (ms) => brilhoNaCadeia(ms, vez) > 0)
+    expect(acesos.length, `neurônio ${vez}`).toBe(1)
+    const [{ de, ate } = { de: 0, ate: 0 }] = acesos
+    let caiu = false
+    for (let ms = de; ms < ate; ms += 2) {
+      const [agora, depois] = [brilhoNaCadeia(ms, vez), brilhoNaCadeia(ms + 2, vez)]
+      expect(agora).toBeLessThanOrEqual(1)
+      if (depois < agora) caiu = true
+      expect(caiu && depois > agora, 'não pisca: sobe uma vez e desce').toBe(false)
+    }
+    return de
+  })
+  // O relógio desenha de 66 em 66 ms: o intervalo que a pessoa vê é o da grade dele.
+  for (let fase = 0; fase < 66; fase += 3) {
+    const vistos = comecos.map((ms) => Math.ceil((ms - fase) / 66) * 66)
+    for (const [i, ms] of vistos.slice(1).entries()) expect(ms - (vistos[i] ?? 0)).toBeGreaterThanOrEqual(334)
+  }
+  expect(brilhoNaCadeia(CADEIA_MS, 6)).toBe(0)
+  expect([acesosEm(-1), acesosEm(0), acesosEm(CADEIA_MS)]).toEqual([0, 1, 7])
+})
+
+test('X17: a chuva cai dentro do vão da sinapse e acaba', () => {
+  const sementes = semearGotas(120)
+  let maior = 0
+  for (let ms = 0; ms <= CHUVA_MS; ms += 33) {
+    const gotas = chuvaEm(ms, sementes, 20, 90)
+    maior = Math.max(maior, gotas.length)
+    for (const { x, y } of gotas) {
+      expect(y).toBeGreaterThanOrEqual(0)
+      expect(y).toBeLessThanOrEqual(90)
+      expect(Math.abs(x)).toBeLessThanOrEqual(45)
+    }
+  }
+  expect(maior).toBeGreaterThan(40)
+  expect([chuvaEm(-1, sementes, 20, 90).length, chuvaEm(CHUVA_MS, sementes, 20, 90).length]).toEqual([0, 0])
+})
+
+/* ---------- Na página ---------- */
+
+type Modo = 'toque' | 'mouse' | 'teclado'
+
+const DENDES = [
+  { nome: 'topo', botao: '.sinapse-pouso-btn', peca: '#topo', acima: 0, oficio: 'martelar' },
+  { nome: 'rede', botao: '.sinapse-operador-btn', peca: '.sinapse-rede', acima: 120, oficio: 'bater' },
+  {
+    nome: 'Trabalhos',
+    botao: '.sinapse-trabalhos .sinapse-dende-btn',
+    peca: '.sinapse-trabalhos-filtros',
+    acima: 160,
+    oficio: 'martelar',
+  },
+  { nome: 'Quem faz', botao: '.sinapse-ram-mascote-btn', peca: '.sinapse-ram', acima: 300, oficio: 'erguer' },
+  { nome: 'Perguntas', botao: '.sinapse-balancim-btn', peca: '.sinapse-pergunta', acima: 300, oficio: 'apertar' },
+  { nome: 'Contato', botao: '.sinapse-aceno-btn', peca: '.sinapse-contato-cta', acima: 420, oficio: 'carimbar' },
+] as const
+
+async function abrir(page: Page): Promise<void> {
+  await page.goto('/')
+  await esperarEntrada(page)
+  await ligar(page)
+}
+
+async function rolarAte(page: Page, seletor: string, acima: number): Promise<void> {
+  await page
+    .locator(seletor)
+    .first()
+    .evaluate((el, dy) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - dy, behavior: 'instant' }), acima)
+  await esperarRevelar(page)
+}
+
+const marcas = (page: Page) =>
+  page.locator('.sinapse-invol').evaluate(({ dataset }) => ({
+    reacoes: Number(dataset.reacoes ?? 0),
+    golpe: Number(dataset.golpe ?? 0),
+    ato: dataset.ato ?? '',
+    quem: dataset.quem ?? '',
+  }))
+
+const meioDo = async (page: Page, seletor: string) => {
+  const caixa = await page.locator(seletor).boundingBox()
+  if (!caixa) throw new Error(`${seletor} fora da página`)
+  const { width } = page.viewportSize() ?? { width: 0 }
+  // No celular, parte do botão do balancim passa da borda da tela.
+  const [x0, x1] = [Math.max(0, caixa.x), Math.min(width, caixa.x + caixa.width)]
+  return { x: (x0 + x1) / 2, y: caixa.y + caixa.height / 2 }
+}
+
+/** Um jeito de encostar e soltar, igual para o dedo, o mouse e o teclado. */
+async function criarDedo(page: Page, modo: Modo, seletor: string) {
+  const cdp = modo === 'toque' ? await page.context().newCDPSession(page) : null
+  const toque = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', ponto?: { x: number; y: number }) =>
+    cdp?.send('Input.dispatchTouchEvent', { type, touchPoints: ponto ? [ponto] : [] })
+  let onde = { x: 0, y: 0 }
+  return {
+    async encostar() {
+      onde = await meioDo(page, seletor)
+      if (modo === 'toque') await toque('touchStart', onde)
+      else if (modo === 'mouse') {
+        await page.mouse.move(onde.x, onde.y)
+        await page.mouse.down()
+      } else {
+        await page.locator(seletor).focus()
+        await page.keyboard.down(' ')
+      }
+    },
+    async soltar() {
+      if (modo === 'toque') await toque('touchEnd')
+      else if (modo === 'mouse') await page.mouse.up()
+      else await page.keyboard.up(' ')
+    },
+    async arrastar(dx: number) {
+      const ponto = { x: onde.x + dx, y: onde.y }
+      if (modo === 'toque') await toque('touchMove', ponto)
+      else await page.mouse.move(ponto.x, ponto.y)
+    },
+    cancelar: () => toque('touchCancel'),
+  }
+}
+
+/** Encosta e solta `vezes` vezes, sem esperar nada entre uma e outra. */
+async function tocar(page: Page, modo: Modo, seletor: string, vezes: number): Promise<void> {
+  const dedo = await criarDedo(page, modo, seletor)
+  for (let i = 0; i < vezes; i++) {
+    await dedo.encostar()
+    await dedo.soltar()
+  }
+}
+
+const esperarGolpe = (page: Page) =>
+  expect
+    .poll(async () => {
+      const { reacoes, golpe } = await marcas(page)
+      return golpe >= reacoes
+    })
+    .toBe(true)
+
+const carga = '.sinapse-carga:visible'
+
+for (const [tela, opcoes, modos] of [
+  ['390×844', CELULAR, ['toque', 'teclado']],
+  ['1440×900', DESKTOP, ['mouse', 'teclado']],
+] as const) {
+  test.describe(`Brincar com os Dendês (${tela})`, () => {
+    test.use(opcoes)
+
+    for (const modo of modos) {
+      test(`X17 ${tela}, ${modo}: um toque reage, e dois repetem o ofício de cada um`, async ({ page }) => {
+        test.slow()
+        await abrir(page)
+        for (const { nome, botao, peca, acima, oficio } of DENDES) {
+          await rolarAte(page, peca, acima)
+          await expect(page.locator(botao), nome).toBeInViewport()
+          const antes = await marcas(page)
+          await tocar(page, modo, botao, 1)
+          await expect.poll(async () => (await marcas(page)).reacoes, nome).toBe(antes.reacoes + 1)
+          expect((await marcas(page)).ato, nome).toBe('assustar')
+          await esperarGolpe(page)
+          // Mais que o intervalo em que dois toques ainda contam como seguidos.
+          await page.waitForTimeout(600)
+          await tocar(page, modo, botao, 2)
+          await expect.poll(async () => (await marcas(page)).reacoes, `${nome}, dois toques`).toBe(antes.reacoes + 3)
+          expect((await marcas(page)).ato, `${nome}, dois toques`).toBe(oficio)
+          await esperarGolpe(page)
+        }
+      })
+
+      test(`X17 ${tela}, ${modo}: segurar junta um bloco, e soltar o lança na sinapse, que chove`, async ({ page }) => {
+        await abrir(page)
+        const { botao } = DENDES[0]
+        await expect.poll(async () => (await marcas(page)).golpe).toBeGreaterThan(0)
+        const antes = await marcas(page)
+        const dedo = await criarDedo(page, modo, botao)
+        await dedo.encostar()
+        await expect(page.locator(carga)).toHaveCount(1)
+        expect((await marcas(page)).reacoes, 'segurar ainda não é ação').toBe(antes.reacoes)
+        await expect(page.locator(carga)).toHaveAttribute('data-lado', '13')
+        const [bloco, dele] = [await page.locator(carga).boundingBox(), await page.locator(botao).boundingBox()]
+        expect((bloco?.x ?? 0) + (bloco?.width ?? 0) / 2, 'bloco sobre a cabeça').toBeCloseTo(
+          (dele?.x ?? 0) + (dele?.width ?? 0) / 2,
+          -1,
+        )
+        await dedo.soltar()
+        await expect(page.locator(carga)).toHaveCount(0)
+        await expect.poll(async () => (await marcas(page)).reacoes).toBe(antes.reacoes + 1)
+        expect(await marcas(page)).toMatchObject({ ato: 'arremessar', quem: 'pouso' })
+        await expect(page.locator('[data-fio][data-chuva]')).toHaveCount(1)
+        await esperarGolpe(page)
+        await expect(page.locator('[data-fio][data-chuva]')).toHaveCount(0)
+        expect((await marcas(page)).reacoes, 'soltar é uma ação só').toBe(antes.reacoes + 1)
+      })
+
+      test(`X17 ${tela}, ${modo}: carga cancelada não dispara`, async ({ page }) => {
+        await abrir(page)
+        const { botao } = DENDES[0]
+        await expect.poll(async () => (await marcas(page)).golpe).toBeGreaterThan(0)
+        const antes = await marcas(page)
+        const dedo = await criarDedo(page, modo, botao)
+        const desistir = {
+          esc: () => page.keyboard.press('Escape'),
+          arrasto: () => dedo.arrastar(9),
+          interrompido: () => dedo.cancelar(),
+        }
+        const jeitos =
+          modo === 'toque'
+            ? (['arrasto', 'interrompido'] as const)
+            : modo === 'mouse'
+              ? (['esc', 'arrasto'] as const)
+              : (['esc'] as const)
+        for (const jeito of jeitos) {
+          await dedo.encostar()
+          await expect(page.locator(carga), jeito).toHaveCount(1)
+          await desistir[jeito]()
+          await expect(page.locator(carga), jeito).toHaveCount(0)
+          if (jeito !== 'interrompido') await dedo.soltar()
+          await page.waitForTimeout(300)
+          expect((await marcas(page)).reacoes, jeito).toBe(antes.reacoes)
+        }
+        await tocar(page, modo, botao, 1)
+        await expect.poll(async () => (await marcas(page)).reacoes, 'o toque seguinte vale').toBe(antes.reacoes + 1)
+      })
+    }
+
+    test(`X17 ${tela}: cinco toques acendem os sete neurônios, um de cada vez`, async ({ page }) => {
+      await abrir(page)
+      await expect.poll(async () => (await marcas(page)).golpe).toBeGreaterThan(0)
+      await page.evaluate(() => {
+        const mundo = document.querySelector<HTMLElement>('.sinapse-fundo')
+        const quando: number[] = []
+        if (!mundo) return
+        new MutationObserver(() => {
+          if (mundo.dataset.acesos) quando.push(performance.now())
+          mundo.dataset.quando = quando.join()
+        }).observe(mundo, { attributeFilter: ['data-acesos'] })
+      })
+      await tocar(page, modos[0], DENDES[0].botao, 5)
+      expect((await marcas(page)).ato).toBe('comemorar')
+      await expect(page.locator('.sinapse-fundo')).toHaveAttribute('data-acesos', '7')
+      await expect(page.locator('.sinapse-fundo'), 'e apagam').not.toHaveAttribute('data-acesos')
+      const quando = (await page.locator('.sinapse-fundo').getAttribute('data-quando'))?.split(',').map(Number) ?? []
+      expect(quando).toHaveLength(7)
+      for (const espera of quando.slice(1).map((ms, i) => ms - (quando[i] ?? 0)))
+        expect(espera, 'de um clarão ao outro').toBeGreaterThanOrEqual(334)
+    })
+
+    test(`X17 ${tela}: um minuto sem ação e todos dormem, sem pedir quadro; qualquer ação acorda`, async ({ page }) => {
+      await page.clock.install()
+      await abrir(page)
+      await page.evaluate(() => {
+        const janela = window as unknown as { quadros: number }
+        janela.quadros = 0
+        const pedir = window.requestAnimationFrame
+        window.requestAnimationFrame = (aoQuadro) => {
+          janela.quadros++
+          return pedir.call(window, aoQuadro)
+        }
+      })
+      const quadrosEm = async (ms: number) => {
+        const antes = await page.evaluate(() => (window as unknown as { quadros: number }).quadros)
+        await page.clock.runFor(ms)
+        return (await page.evaluate(() => (window as unknown as { quadros: number }).quadros)) - antes
+      }
+      const raiz = page.locator('.sinapse-invol')
+      const desenho = () =>
+        page.locator('.sinapse-pouso canvas').evaluate((el) => (el as HTMLCanvasElement).toDataURL().length)
+      for (const acordar of [
+        () => page.mouse.move(40, 300),
+        () => page.keyboard.press('Shift'),
+        () => page.evaluate(() => scrollBy({ top: 1, behavior: 'instant' })),
+      ]) {
+        await page.clock.fastForward(57_000)
+        await expect(raiz).not.toHaveAttribute('data-sono')
+        expect(await quadrosEm(1000), 'acordados').toBeGreaterThan(2)
+        await page.clock.fastForward(4000)
+        await expect(raiz).toHaveAttribute('data-sono', 'true')
+        await page.clock.runFor(3000)
+        expect(await quadrosEm(2000), 'quadros em 2 s de sono').toBe(0)
+        const dormindo = await desenho()
+        await acordar()
+        await expect(raiz).not.toHaveAttribute('data-sono')
+        expect(await quadrosEm(100), 'acordaram em até 100 ms').toBeGreaterThan(0)
+        expect(await desenho(), 'o desenho mudou').not.toBe(dormindo)
+      }
+    })
+  })
+}
+
+test('X17: com menos movimento, os toques contam na memória, e nada cresce, chove nem dorme', async ({ browser }) => {
+  const contexto = await browser.newContext({ ...DESKTOP, reducedMotion: 'reduce' })
+  const page = await contexto.newPage()
+  await page.clock.install()
+  await abrir(page)
+  const antes = await marcas(page)
+  const { botao } = DENDES[0]
+  const dedo = await criarDedo(page, 'mouse', botao)
+  await dedo.encostar()
+  await page.clock.runFor(1500)
+  await expect(page.locator(carga)).toHaveCount(0)
+  await dedo.soltar()
+  await expect.poll(async () => (await marcas(page)).reacoes).toBe(antes.reacoes + 1)
+  await tocar(page, 'mouse', botao, 4)
+  await expect.poll(async () => (await marcas(page)).reacoes).toBe(antes.reacoes + 5)
+  await expect(page.locator('.sinapse-fundo')).not.toHaveAttribute('data-acesos')
+  await page.clock.fastForward(70_000)
+  await expect(page.locator('.sinapse-invol')).not.toHaveAttribute('data-sono')
+  await contexto.close()
+})

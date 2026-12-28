@@ -7,6 +7,7 @@ import { memoriaDaVisita } from '../../memoria/visita'
 import { lugarNoLayout } from '../../mundo/medidas'
 import type { Ponto } from '../bracos'
 import type { MontarObra } from '../DendeDaSecao'
+import type { TipoAcao } from '../lei'
 import {
   CAMINHADA_MS,
   colunaPara,
@@ -29,6 +30,13 @@ const TOQUE = { minimo: 44, largo: 72 } as const
 const FALA_MS = 2400
 /** Quanto ele leva para andar uma célula. */
 const PASSO_MS = 9
+
+const TAREFA_DE: Partial<Record<TipoAcao, keyof typeof TAREFAS_DA_MEMORIA>> = {
+  chip: 'ler',
+  coordenadas: 'coordenadas',
+  direta: 'encaixar',
+  bastidores: 'apertar',
+}
 
 /** O pente dentro de `raiz`, em pixels CSS a partir do canto dela. */
 function lerPente(raiz: HTMLElement) {
@@ -71,6 +79,7 @@ export const montarMemoria =
     let naTela = false
     let alegre = false
     let falaAteMs = 0
+    let ultima: keyof typeof TAREFAS_DA_MEMORIA = 'ler'
 
     const emDestaque = (): ByteEmVoo => {
       const { foco, bytes, janela } = placa.estado()
@@ -138,21 +147,11 @@ export const montarMemoria =
           return [x, medida.chao - 28]
         },
         tarefaDe({ acao: { tipo } }, agoraMs) {
-          switch (tipo) {
-            case 'dende':
-              falaAteMs = agoraMs + FALA_MS
-              return null
-            case 'chip':
-              return 'ler'
-            case 'coordenadas':
-              return 'coordenadas'
-            case 'direta':
-              return 'encaixar'
-            case 'bastidores':
-              return 'apertar'
-            default:
-              return null
-          }
+          if (tipo === 'dende' || tipo === 'repetir') falaAteMs = agoraMs + FALA_MS
+          if (tipo === 'repetir') return ultima
+          const tarefa = TAREFA_DE[tipo] ?? null
+          if (tarefa) ultima = tarefa
+          return tarefa
         },
         desenhar({ p, dele, momento, agoraMs, livre }) {
           if (!medida) return

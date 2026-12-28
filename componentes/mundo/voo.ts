@@ -1,4 +1,7 @@
 // Leva o Dendê que voa de um vão livre ao outro, conforme a parte da página que está na tela.
+import { IDS_DENDE } from '../mascote/rede'
+import { maniaEm } from '../mascote/ritmo'
+import { dormindoHa } from '../mascote/sono'
 import { descarregarQuadro } from '../pixel/buffer'
 import type { PaletaPixel } from '../pixel/paleta'
 import { apagarRecortes, type Quadro, type Recortes } from './recortes'
@@ -7,6 +10,8 @@ import {
   CAIXA_VOADOR,
   criarQuadroVoador,
   desenharVoador,
+  ladoNaPirueta,
+  PIRUETA_MS,
   QUADRO_VOADOR,
   rotaDoVoador,
   type Retangulo,
@@ -19,6 +24,8 @@ const BALANCO_ESTREITO = { ax: 26, ay: 9 } as const
 /** Quanto do caminho até o vão novo ele faz a cada passo do relógio. */
 const APROXIMACAO = 0.09
 const APROXIMACAO_NA_ENTRADA = 0.14
+
+const SEMENTE = IDS_DENDE.indexOf('voador')
 
 export type TelaDoVoo = {
   readonly largura: number
@@ -56,6 +63,7 @@ export function criarVoo(tela: HTMLCanvasElement, paleta: PaletaPixel) {
   const pixels = new ImageData(quadro.w, quadro.h)
   let agora: ZonaDeVoo | null = null
   let lugar: Quadro | null = null
+  let piruetaMs = Number.NEGATIVE_INFINITY
   tela.width = quadro.w
   tela.height = quadro.h
   // Pousado, ele fica preso à página; voando, à tela.
@@ -71,8 +79,17 @@ export function criarVoo(tela: HTMLCanvasElement, paleta: PaletaPixel) {
     return { x: esquerda, y: alto, w: quadro.w, h: quadro.h, k }
   }
 
-  const pintar = (tMs: number, lado: -1 | 1, alturaDaCaixa: number) => {
-    desenharVoador(quadro, paleta, tMs, lado, alturaDaCaixa)
+  /** Há quanto tempo ele gira: porque pediram ou por mania. */
+  const girandoHa = (tMs: number) => {
+    const pedida = tMs - piruetaMs
+    return pedida >= 0 && pedida < PIRUETA_MS ? pedida : maniaEm(tMs, SEMENTE, PIRUETA_MS)
+  }
+
+  const pintar = (tMs: number, rumo: -1 | 1, alturaDaCaixa: number) => {
+    const dormindo = dormindoHa(tMs) !== null
+    const giro = dormindo ? null : girandoHa(tMs)
+    const lado = giro === null ? rumo : ladoNaPirueta(giro, rumo)
+    desenharVoador(quadro, paleta, tMs, lado, alturaDaCaixa, dormindo)
     descarregarQuadro(quadro, pixels.data)
     ctx?.putImageData(pixels, 0, 0)
   }
@@ -94,6 +111,10 @@ export function criarVoo(tela: HTMLCanvasElement, paleta: PaletaPixel) {
   return {
     acompanhar,
     sumir,
+    /** Gira a partir de `tMs`. */
+    piruetar(tMs: number) {
+      piruetaMs = tMs
+    },
     /** Meio do corpo dele na tela, ou `null` fora de cena. */
     lugar() {
       if (!lugar) return null

@@ -209,8 +209,8 @@ export type CenaDaMemoria = {
 }
 
 /** Parado, com o ferro de solda na mão. */
-export function descansarComOFerro(dele: Pincel, tMs: number, corpo: OpcoesCorpo): void {
-  desenharParado(dele, tMs, { ...corpo, semBracoD: true })
+export function descansarComOFerro(dele: Pincel, tMs: number, corpo: OpcoesCorpo, semente = 0): void {
+  desenharParado(dele, tMs, { ...corpo, semBracoD: true }, semente)
   dele.ferramenta('ferro', [29, 17], 10)
   dele.braco([29, 17])
 }

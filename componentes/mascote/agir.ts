@@ -4,11 +4,11 @@ import type { Escrita } from '../memoria/memoria'
 import { memoriaDaVisita } from '../memoria/visita'
 import { temMoldura } from '../mundo/medidas'
 import type { Ato } from './atos'
-import { atoDe, escolherQuem, LEI, lerAcao, type Acao, type TipoAcao } from './lei'
+import { atoDe, ehNoDende, escolherQuem, LEI, lerAcao, type Acao, type TipoAcao } from './lei'
 import { dendesNaTela, type IdDende, type LugarDoDende } from './rede'
 
 /** Ponto da janela, em pixels. */
-type PontoNaTela = { readonly x: number; readonly y: number }
+export type PontoNaTela = { readonly x: number; readonly y: number }
 
 /** `clique` conta nos cliques; `gesto` é o que a pessoa faz sem clicar; `site` é o que a página faz sozinha. */
 type Origem = 'clique' | 'gesto' | 'site'
@@ -22,6 +22,8 @@ export type Reacao = {
   readonly ato: Ato
   readonly alvo: PontoNaTela
   readonly escritas: readonly Escrita[]
+  /** Numa carga, quanto o bloco cresceu, de 0 a 1. */
+  readonly forca: number
 }
 
 type Palco = {
@@ -88,7 +90,7 @@ function lerPagina(raiz: HTMLElement): EstadoDaPagina {
 }
 
 /** Uma ação aconteceu em `alvo`. No calmo não há quem reaja, e devolve `null`. */
-export function agir(acao: Acao, alvo: PontoNaTela, origem: Origem): Reacao | null {
+export function agir(acao: Acao, alvo: PontoNaTela, origem: Origem, forca = 0): Reacao | null {
   if (!palco) return null
   const { raiz, movimento, voar } = palco
   if (acao.tipo === 'secao') secaoAtual = acao.indice
@@ -104,6 +106,7 @@ export function agir(acao: Acao, alvo: PontoNaTela, origem: Origem): Reacao | nu
     ato: atoDe(acao, quem),
     alvo,
     escritas,
+    forca,
   }
   // O que o site faz sozinho só interessa a quem cuida daquilo: ninguém entra em cena porque a página rolou.
   if (doSite && quem !== LEI[acao.tipo].quem) return reacao
@@ -114,7 +117,7 @@ export function agir(acao: Acao, alvo: PontoNaTela, origem: Origem): Reacao | nu
     raiz.dataset.alvo = `${Math.round(alvo.x)},${Math.round(alvo.y)}`
   }
   // Chamado para lançar, o que voa vem para a frente da página, mesmo que já esteja passando lá atrás.
-  const visita = quem === 'voador' && acao.tipo !== 'dende'
+  const visita = quem === 'voador' && !ehNoDende(acao)
   const dele = visita ? undefined : naTela.find(({ id }) => id === quem)
   if (!movimento) {
     dele?.aoReagir?.(reacao)

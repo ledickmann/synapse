@@ -1,7 +1,16 @@
 // X10: toda ação tem um Dendê. As contas primeiro; a página, no fim.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ATOS } from '../componentes/mascote/atos.ts'
-import { atoDe, escolherQuem, LEI, lerAcao, VALORES, type Acao, type TipoAcao } from '../componentes/mascote/lei.ts'
+import {
+  atoDe,
+  escolherQuem,
+  LEI,
+  lerAcao,
+  OFICIO,
+  VALORES,
+  type Acao,
+  type TipoAcao,
+} from '../componentes/mascote/lei.ts'
 import { IDS_DENDE } from '../componentes/mascote/rede.ts'
 import { focoDaEscrita } from '../componentes/memoria/foco.ts'
 import { campoDe, type CampoMemoria } from '../componentes/memoria/mapa.ts'
@@ -33,7 +42,8 @@ test.describe('X10: a lei da reação (componentes/mascote/lei.ts)', () => {
   test('X10: cada ação tem quem reaja e um ato que existe', () => {
     for (const tipo of TIPOS) {
       const { quem, ato } = LEI[tipo]
-      expect(Object.keys(ATOS), tipo).toContain(ato)
+      for (const cada of ato === 'oficio' ? Object.values(OFICIO) : [ato])
+        expect(Object.keys(ATOS), tipo).toContain(cada)
       expect([...IDS_DENDE, 'mais-perto', 'ele-mesmo'], tipo).toContain(quem)
     }
   })
@@ -78,6 +88,9 @@ test.describe('X10: a lei da reação (componentes/mascote/lei.ts)', () => {
     expect(atoDe(acao('whatsapp'), 'leitor')).toBe('arremessar')
     expect(atoDe(acao('whatsapp'), 'voador')).toBe('lancar')
     expect(atoDe(acao('dende:voador'), 'voador')).toBe('assustar')
+    expect(atoDe(acao('repetir:leitor'), 'leitor'), 'dois toques: o ofício de cada um').toBe('erguer')
+    expect(atoDe(acao('repetir:leitor'), 'operador')).toBe('lancar')
+    expect(atoDe(acao('carga:voador'), 'voador')).toBe('arremessar')
   })
 
   test('X10: a memória muda como a lei diz: só o campo da ação, e as contas de cliques e ações', () => {

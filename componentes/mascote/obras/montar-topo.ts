@@ -2,17 +2,21 @@
 import { HERO_DENDE_FALAS } from '@/lib/texto'
 import { lugarNoLayout } from '../../mundo/medidas'
 import { letraEm } from '../../Decodificar'
-import { descansarArmado } from '../acoes-vida'
+import { descansarArmado, dormir } from '../acoes-vida'
 import { marcarGolpe } from '../agir'
 import { criarLetras } from '../letras'
+import { MANIAS } from '../manias'
 import type { Obra } from '../ObraDende'
 import type { Pincel } from '../pincel'
 import { assinarPonteiro, calcularOlhar } from '../ponteiro'
-import { notificarReacaoDende, type EcoRedeDende } from '../rede'
+import { IDS_DENDE, notificarReacaoDende, type EcoRedeDende } from '../rede'
+import { maniaEm } from '../ritmo'
+import { dormindoHa } from '../sono'
 import { ADIANTADO_MS } from '../trajetos'
 import { acenarAoVizinho } from './gestos'
-import { criarAgenda, desenharTopo, falaDaVolta, golpeDado, medirTopo, type MedidaDoTopo } from './topo'
+import { criarAgenda, desenharTopo, falaDaVolta, golpeDado, medirTopo, type Letra, type MedidaDoTopo } from './topo'
 
+const SEMENTE = IDS_DENDE.indexOf('pouso')
 const FALA_DO_TOQUE_MS = 2600
 const FALA_DO_WHATSAPP = 2
 
@@ -42,6 +46,7 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
   let fala = 0
   let falaAteMs = 0
   let eco: EcoRedeDende | null = null
+  let ultima: Letra | null = null
 
   const falar = (qual: number | null) => {
     const aberto = String(qual !== null)
@@ -51,10 +56,15 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
   }
 
   const descansar = (p: Pincel, agoraMs: number) => {
-    descansarArmado(p, movimento ? agoraMs : 0, {
-      ...(movimento ? calcularOlhar(botao) : { blink: false }),
-      estado: sinais.sobre || sinais.chamando ? 'happy' : 'idle',
-    })
+    descansarArmado(
+      p,
+      movimento ? agoraMs : 0,
+      {
+        ...(movimento ? calcularOlhar(botao) : { blink: false }),
+        estado: sinais.sobre || sinais.chamando ? 'happy' : 'idle',
+      },
+      SEMENTE,
+    )
   }
 
   const tocarNele = () => {
@@ -99,7 +109,17 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
         desenharTopo(pincel, momento, medida)
         return true
       }
+      const sono = dormindoHa(agoraMs)
+      if (sono !== null) {
+        dormir(pincel, sono, {})
+        return false
+      }
       if (acenarAoVizinho(pincel, eco, agoraMs)) return true
+      const naMania = maniaEm(momento.ms, SEMENTE, MANIAS.pouso.duracaoMs)
+      if (naMania !== null) {
+        MANIAS.pouso.desenhar(pincel, naMania)
+        return true
+      }
       descansar(pincel, agoraMs)
       return momento.letras.length > 0
     },
@@ -117,16 +137,21 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
       }
       if (movimento) notificarReacaoDende({ origemId: 'pouso', ...alvo, cor: 'acento' })
       const palavra = nome.querySelectorAll<HTMLElement>('.sinapse-palavra-btn')[indice]
-      if (tipo === 'letra' && palavra) {
-        agenda?.tocarLetra({ palavra: indice, letra: letraEm(palavra, alvo.x) }, agoraMs, seq)
+      if (tipo === 'letra' && palavra) ultima = { palavra: indice, letra: letraEm(palavra, alvo.x) }
+      if (agenda && ((tipo === 'letra' && palavra) || tipo === 'repetir')) {
+        agenda.tocarLetra(ultima ?? agenda.casa, agoraMs, seq)
         return true
       }
-      if (tipo === 'dende') tocarNele()
+      if (tipo === 'dende' || tipo === 'cadeia') tocarNele()
       else {
         const { left, width } = botao.getBoundingClientRect()
         agenda?.gesticular(envia ? 'envio' : 'longe', alvo.x < left + width / 2 ? -1 : 1, agoraMs)
       }
       return false
+    },
+    aoCarregar(segurando) {
+      if (segurando) agenda?.gesticular('carga', 1, performance.now())
+      else agenda?.largar(performance.now())
     },
     aoEco(novo) {
       if (movimento) eco = novo

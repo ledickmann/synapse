@@ -15,6 +15,9 @@ export const VALORES = {
   ponto: null,
   letra: numeros(NOME_GIGANTE.length),
   dende: IDS_DENDE,
+  repetir: IDS_DENDE,
+  carga: IDS_DENDE,
+  cadeia: IDS_DENDE,
   secao: ['topo', 'servicos', 'trabalhos', 'quem', 'perguntas', 'contato'],
   servico: idsDe(SERVICOS),
   pratica: null,
@@ -45,7 +48,19 @@ export type TipoAcao = keyof typeof VALORES
 /** Uma ação. `indice` é a posição do valor em `VALORES`, ou zero nas que não têm valor. */
 export type Acao = { readonly tipo: TipoAcao; readonly indice: number }
 
-type Regra = { readonly quem: IdDende | 'mais-perto' | 'ele-mesmo'; readonly ato: Ato }
+type Regra = { readonly quem: IdDende | 'mais-perto' | 'ele-mesmo'; readonly ato: Ato | 'oficio' }
+
+/** O que cada um repete com dois toques. */
+export const OFICIO: Readonly<Record<IdDende, Ato>> = {
+  pouso: 'martelar',
+  passeio: 'arremessar',
+  operador: 'bater',
+  trabalhos: 'martelar',
+  leitor: 'erguer',
+  perguntas: 'apertar',
+  aceno: 'carimbar',
+  voador: 'voar',
+}
 
 /** Ação sem linha aqui não compila. */
 export const LEI = {
@@ -53,6 +68,9 @@ export const LEI = {
   ponto: { quem: 'mais-perto', ato: 'lancar' },
   letra: { quem: 'pouso', ato: 'lancar' },
   dende: { quem: 'ele-mesmo', ato: 'assustar' },
+  repetir: { quem: 'ele-mesmo', ato: 'oficio' },
+  carga: { quem: 'ele-mesmo', ato: 'arremessar' },
+  cadeia: { quem: 'ele-mesmo', ato: 'comemorar' },
   secao: { quem: 'passeio', ato: 'arremessar' },
   servico: { quem: 'operador', ato: 'assentar' },
   pratica: { quem: 'operador', ato: 'puxar' },
@@ -112,7 +130,11 @@ export function escolherQuem(
 /** O que ele faz: o ato da regra, se a ação é dele ou de qualquer um. Quem só substitui lança a marreta. */
 export function atoDe({ tipo, indice }: Acao, quem: IdDende): Ato {
   const regra: Regra = LEI[tipo]
-  if (regra.quem === 'ele-mesmo') return IDS_DENDE[indice] === quem ? regra.ato : 'lancar'
+  const ato = regra.ato === 'oficio' ? OFICIO[quem] : regra.ato
+  if (regra.quem === 'ele-mesmo') return IDS_DENDE[indice] === quem ? ato : 'lancar'
   if (quem === 'voador') return 'lancar'
-  return regra.quem === 'mais-perto' || regra.quem === quem ? regra.ato : 'lancar'
+  return regra.quem === 'mais-perto' || regra.quem === quem ? ato : 'lancar'
 }
+
+/** Se a ação é um toque no próprio Dendê, e não um pedido em outro lugar da página. */
+export const ehNoDende = ({ tipo }: Acao): boolean => LEI[tipo].quem === 'ele-mesmo'

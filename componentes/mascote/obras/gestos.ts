@@ -4,14 +4,16 @@ import { ARREMESSO, arremessar } from '../acoes-enviar'
 import { assustar, COMEMORACAO_MS, comemorar, SUSTO_MS } from '../acoes-vida'
 import type { Pincel } from '../pincel'
 import type { EcoRedeDende } from '../rede'
+import { CARGA_CHEIA_MS, SEGURAR_MS } from '../toques'
 
-/** `longe` e `envio` são só o corpo: a marreta e o sinal atravessam a página em outra tela. */
-export type GestoComum = 'agrado' | 'longe' | 'envio'
+/** Só o corpo: a marreta de `longe`, o sinal de `envio` e o bloco que cresce em `carga` ficam em outra tela. */
+export type GestoComum = 'agrado' | 'longe' | 'envio' | 'carga'
 
 export const DURACAO_DO_GESTO: Readonly<Record<GestoComum, number>> = {
   agrado: SUSTO_MS + 2 * COMEMORACAO_MS,
   longe: LANCE.duracaoMs,
   envio: ARREMESSO.duracaoMs,
+  carga: Number.POSITIVE_INFINITY,
 }
 
 export const DURACAO_DO_ACENO_MS = 920
@@ -20,7 +22,19 @@ export const DURACAO_DO_ACENO_MS = 920
 export function desenharGesto(p: Pincel, gesto: GestoComum, ms: number, vira: -1 | 1): void {
   if (gesto === 'longe') corpoDoLance(p, ms, vira)
   else if (gesto === 'envio') arremessar(p, ms, { semPeca: true })
-  else if (ms < SUSTO_MS) assustar(p, ms, {})
+  else if (gesto === 'carga') {
+    // Mais pesado a cada instante, até tremer com o bloco cheio.
+    const cheio = ms >= CARGA_CHEIA_MS - SEGURAR_MS
+    p.corpo({
+      estado: 'charging',
+      expr: 'focus',
+      pose: 'espreguicar',
+      crouch: cheio && Math.floor(ms / 66) % 2 === 1 ? 1 : 0,
+      crownLag: Math.floor(ms / 198) % 2 === 1 ? 1 : 0,
+      spark: Math.min(1, ms / (CARGA_CHEIA_MS - SEGURAR_MS)),
+      groundShadow: true,
+    })
+  } else if (ms < SUSTO_MS) assustar(p, ms, {})
   else comemorar(p, ms - SUSTO_MS, {})
 }
 
