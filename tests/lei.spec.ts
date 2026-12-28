@@ -474,6 +474,21 @@ test('X10: o link do WhatsApp abre na hora, e a lei não segura a navegação', 
   await page.waitForURL('https://wa.me/**', { timeout: 3000 })
 })
 
+test('X10: o que voa some da tela quando acaba', async ({ page }) => {
+  await page.goto('/')
+  await ligar(page)
+  await expect.poll(() => lerMarca(page, 'golpe')).toBe(1)
+  // O que se vê, e não só o atributo `hidden`: uma regra de estilo pode anulá-lo.
+  const noAr = page.locator('.sinapse-voos canvas:visible')
+  await expect(noAr, 'antes').toHaveCount(0)
+  await page.locator('.sinapse-pouso-btn').click()
+  await expect(noAr, 'os bits').toHaveCount(1)
+  await expect(noAr, 'depois dos bits').toHaveCount(0)
+  await page.mouse.click(1200, 640)
+  await expect(noAr.first(), 'a marreta').toBeVisible()
+  await expect(noAr, 'depois da marreta').toHaveCount(0)
+})
+
 test('X10: rolar no meio de um voo não o tira do lugar da página', async ({ page }) => {
   await page.goto('/')
   await ligar(page)
