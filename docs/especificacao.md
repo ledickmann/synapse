@@ -110,7 +110,7 @@ Cada critério tem a verificação que o prova, agrupado aqui pelo comando que r
 - **G7.** Com movimento reduzido e a arte ligada, a página marca `data-motion="reduzido"`, e duas capturas com 3 s de intervalo diferem em menos de 0,5 % dos pixels em toda a tela, sem mascarar os mascotes (X4 / D-05).
 - **G10.** Transferência e JS dentro dos limites do §4, no site calmo e com a arte ligada, somando o `transferSize` das respostas em 390×844.
 - **G12.** Foco visível e não encoberto: depois de `Tab` repetido, cada um de 5 elementos focados mostra contorno de pelo menos 3 px em 1440; navegar com `Tab` e `Shift+Tab` em `390×844` e `1440×900`, no calmo e com a arte ligada, mantém 0 elementos fora de `<header>` encobertos total ou parcialmente pelo cabeçalho fixo (WCAG 2.4.11).
-- **G13.** Prévia social `1200×630` em `/opengraph-image.png` (gerada por `pnpm gerar:og`, `Content-Type: image/png`, assinatura PNG e dimensões IHDR exatas `1200×630`, peso `< 600 kB` para WhatsApp), referenciada por `og:image`, `og:image:width`, `og:image:height`, `og:image:type`, `og:image:alt` e `twitter:image` absolutos, com `</head>` nos primeiros `300 kB` do HTML de `/`.
+- **G13.** Prévia social `1200×630` em `/opengraph-image.png` (gerada por `pnpm gerar:og` com os textos do site e as mesmas contas do mundo e dos Dendês, `scripts/mundo-og.ts`, `Content-Type: image/png`, assinatura PNG e dimensões IHDR exatas `1200×630`, peso `< 600 kB` para WhatsApp), referenciada por `og:image`, `og:image:width`, `og:image:height`, `og:image:type`, `og:image:alt` e `twitter:image` absolutos, com `</head>` nos primeiros `300 kB` do HTML de `/`.
 - **G14.** Nenhuma requisição a `fonts.googleapis.com` ou `fonts.gstatic.com`.
 - **G15.** `mouse.wheel(0, 600)` altera `window.scrollY`; nenhum listener de `wheel` ou `touchmove` chama `preventDefault`; o `body` não tem `overflow: hidden`.
 - **G19.** `html[lang="pt-BR"]`. Que todo o texto visível está em português se confere nas capturas.
@@ -170,6 +170,8 @@ Dado pendente é `null` em `lib/`, e o texto que depende dele não é renderizad
 ## 7. Direção visual: Sinapse
 
 Criada em 2026-10-10. O foco é layout, design, UI e UX, com micro-interações no centro.
+
+**O mundo dos Dendês.** O site abre calmo: fundo azul liso, nome grande, textos e botões, para quem chega pelo WhatsApp ler e chamar sem esperar por nada. A tecla ao lado do nome liga o planeta dos Dendês, uma inteligência artificial de outro universo que está construindo esta página. Do topo ao fim, cada um tem um ofício, com ferramenta: o laranja martela o nome, o azul monta a rede neural bloco a bloco, o dourado endireita os quadros, o rosa solda a memória, o azul do balancim abre as perguntas e o creme liga o cabo da sinapse no botão do WhatsApp. Duas regras valem sempre: tudo o que o visitante ou o site faz tem um Dendê que reage (X10), com conta de verdade por trás (X13), e a arte nunca compete com o texto nem com os botões (X14, X16).
 
 **Modelo.** [meesverberne.com](https://meesverberne.com/): nome gigante, marquee e bloco "sobre" com coordenadas e contato (aqui, sem o telefone à mostra); títulos de Trabalhos e Contato em leitura contínua (`D-09 Opção A`), sem fatiamento de sílabas. No lugar dos pássaros do modelo entra o Dendê, um neurônio piramidal em pixel art, junto com trechos de script, binários e redes neurais.
 
