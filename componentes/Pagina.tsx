@@ -57,6 +57,14 @@ function lerToque(alvo: EventTarget): Toque {
   return { x: left + width / 2, y: top + height / 2, quandoMs: performance.now() }
 }
 
+/** Guarda no invólucro onde o Contato começa: enquanto o mundo não o cobre, ele continua na cor calma dele. */
+function medirContato(invol: HTMLElement): void {
+  const contato = invol.querySelector<HTMLElement>('#contato')
+  if (!contato) return
+  const alto = invol.getBoundingClientRect().bottom - contato.getBoundingClientRect().top
+  invol.style.setProperty('--alto-do-contato', `${Math.round(alto)}px`)
+}
+
 function assinarMovimento(aoMudar: () => void): () => void {
   const consulta = window.matchMedia('(prefers-reduced-motion: reduce)')
   consulta.addEventListener('change', aoMudar)
@@ -129,7 +137,9 @@ export function Pagina({
       data-servico-externo={servicoExterno?.servico}
       onClickCapture={(evento) => {
         // Um clique enquanto o mundo ainda nasce não muda o ponto de onde ele sai.
-        if (!ligado || abertura === aberturaSeq) toqueRef.current = lerToque(evento.target)
+        if (ligado && abertura !== aberturaSeq) return
+        toqueRef.current = lerToque(evento.target)
+        medirContato(evento.currentTarget)
       }}
     >
       {montada && <Mundo movimento={movimento} sequencia={aberturaSeq} toqueRef={toqueRef} aoAbrir={setAbertura} />}

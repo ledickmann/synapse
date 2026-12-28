@@ -112,7 +112,15 @@ main#conteudo-principal:focus {
   background: var(--color-sinapse-fundo);
 }
 
-/* Até o mundo cobrir a tela, por trás dele ainda está a página calma. */
+/* Até o mundo cobrir a tela, por trás dele ainda está a página calma, com o Contato na cor dele. */
+.sinapse-invol[data-entrada="tocando"] {
+  background: linear-gradient(
+    to top,
+    var(--color-sinapse-marrom) var(--alto-do-contato, 0px),
+    var(--color-sinapse-fundo) 0
+  );
+}
+
 .sinapse-invol[data-entrada="fim"] {
   background: var(--color-sinapse-marrom);
 }
