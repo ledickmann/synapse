@@ -434,6 +434,15 @@ for (const [tela, opcoes] of [
         ICONES.site,
       )
       expect(await lerRedeNaPlaca(page)).toEqual(bytesDe(grade, 'site'))
+      if (tela !== '390×844') return
+
+      // Sem mouse, ninguém tira o destaque do último quadradinho: ele sai com o dedo.
+      const quadro = () => page.locator('canvas.sinapse-rede').evaluate((el) => (el as HTMLCanvasElement).toDataURL())
+      const depois = await quadro()
+      await page.locator('canvas.sinapse-rede').dispatchEvent('pointerleave', { pointerType: 'mouse' })
+      await page.locator('canvas.sinapse-rede').dispatchEvent('pointerout', { pointerType: 'mouse' })
+      await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
+      expect((await quadro()) === depois, 'nada em destaque depois do arrasto').toBe(true)
     })
 
     test(`X13 ${tela}: pintar a linha 4, coluna 6 mostra a conta 01, 40 e 41 em 0x4015`, async ({ page }) => {

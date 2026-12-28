@@ -77,10 +77,12 @@ export function Rede({
 
   // O dedo pode soltar fora do quadriculado: quem fecha o traço é a janela.
   useEffect(() => {
-    const terminar = ({ pointerId }: globalThis.PointerEvent) => {
+    const terminar = ({ pointerId, pointerType }: globalThis.PointerEvent) => {
       const traco = tracoRef.current
       if (traco?.pointerId !== pointerId) return
       tracoRef.current = null
+      // O dedo que sai da tela não aponta para mais nada.
+      if (pointerType !== 'mouse') motorRef.current?.deixarDeOlhar()
       if (traco.arrastou) motorRef.current?.terminarTraco()
     }
     window.addEventListener('pointerup', terminar, { passive: true })
