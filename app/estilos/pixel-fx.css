@@ -11,10 +11,6 @@
   image-rendering: pixelated;
 }
 
-.sinapse-mascote-canvas {
-  image-rendering: pixelated;
-}
-
 /* Chips técnicos do Modo Raio-X: só aparecem quando [data-xray="true"] está ativo na página. */
 .sinapse-xray-chip {
   display: none;

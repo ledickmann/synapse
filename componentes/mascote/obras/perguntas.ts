@@ -1,7 +1,6 @@
 // A obra de Perguntas: o azul num balancim, que desce até a pergunta e gira o "+" dela. Contas e desenho, sem página.
 import { ALVO_DO_APERTO, apertar } from '../acoes-montar'
 import { COMEMORACAO_MS, comemorar } from '../acoes-vida'
-import type { Ponto } from '../bracos'
 import type { Pincel } from '../pincel'
 import type { LugarDaTela } from '../tela-da-obra'
 import { desenharCorda, desenharPrancha, desenharRoldana } from './pecas'
@@ -88,6 +87,3 @@ export function desenharAzulDoBalancim(dele: Pincel, { tipo, ms }: MomentoDoBala
 }
 
 export const desenharPiso = (dele: Pincel) => desenharPrancha(dele, -7, 28, 35)
-
-/** Meio da boca da chave, em células do canvas, com o corpo na linha `y`. */
-export const bocaDaChave = ({ x }: MedidaDoBalancim, y: number): Ponto => [x + ALVO_DO_APERTO[0], y + ALVO_DO_APERTO[1]]

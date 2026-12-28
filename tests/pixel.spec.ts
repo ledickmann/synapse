@@ -19,7 +19,6 @@ import {
   dividirTrechoAlterado,
   indiceQuadroEstado,
 } from '../componentes/pixel/estados.ts'
-import { CONTRATOS_PASSAGENS_LOTE4, desenharPassagemLote4 } from '../componentes/pixel/passagens.ts'
 import {
   aleatorioSemente,
   aplicarContorno1px,
@@ -1067,66 +1066,11 @@ test.describe('Dendês da página', () => {
   })
 })
 
-test.describe('Passagem entre seções — Lote 4 (P-01 a P-03)', () => {
-  test('contratos P-01..P-03 têm dimensões inteiras, 0 vazamento em col, determinismo, assento one-shot e toleram degeneradas', () => {
-    const margem = 6
-    for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
-      const { id, largura, altura, fps, fasesMs } = contrato
-      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
-      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
-      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
-      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
-
-      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
-      let vazamento: string | null = null
-      for (let k = 0; k <= 10 && vazamento === null; k++) {
-        const p = k / 10
-        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
-        desenharPassagemLote4(id, qMaior, margem, margem, p, PALETA_TESTE, 1337)
-        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
-          const foraY = y < margem || y >= margem + altura
-          for (let x = 0; x < qMaior.w; x++) {
-            const foraX = x < margem || x >= margem + largura
-            if (!foraX && !foraY) continue
-            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
-            if (a !== 0) {
-              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p}`
-              break
-            }
-          }
-        }
-      }
-      expect(vazamento, `${id} sem vazamento col`).toBeNull()
-
-      const q1 = criarQuadro(largura, altura)
-      const q1b = criarQuadro(largura, altura)
-      const qA = criarQuadro(largura, altura)
-      const qB = criarQuadro(largura, altura)
-      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qA, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qB, PALETA_TESTE.fundoBaixo, 0)
-      desenharPassagemLote4(id, q1, 0, 0, 1, PALETA_TESTE, 42)
-      desenharPassagemLote4(id, q1b, 0, 0, 1.1, PALETA_TESTE, 42)
-      desenharPassagemLote4(id, qA, 0, 0, 0.4, PALETA_TESTE, 42)
-      desenharPassagemLote4(id, qB, 0, 0, 0.4, PALETA_TESTE, 42)
-
-      expect(qA.col, `${id} determinismo col`).toEqual(qB.col)
-      expect(qA.lit, `${id} determinismo lit`).toEqual(qB.lit)
-      expect(q1.col, `${id} assento one-shot col`).toEqual(q1b.col)
-      expect(q1.lit, `${id} assento one-shot lit`).toEqual(q1b.lit)
-      expect(contarPixelsVisiveis(qA.col), `${id} pixels visíveis`).toBeGreaterThan(80)
-
-      const qDeg = criarQuadro(largura, altura)
-      desenharPassagemLote4(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE, Number.NaN)
-      desenharPassagemLote4(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE, 42)
-    }
-  })
-
-  test('X4: passagens do Lote 4 (P-01..P-03) não rodam com menos movimento nem no calmo, e os títulos seguem 100% visíveis', async ({
+test.describe('Passagem entre seções', () => {
+  test('X4: a passagem entre seções não se mexe com menos movimento nem no calmo, e os títulos seguem 100% visíveis', async ({
     browser,
   }) => {
-    const seletoresLote4 = [
+    const seletores = [
       '.sinapse-dither-pulso',
       '.sinapse-crista-brasas',
       '.sinapse-rodape-placa-chao',
@@ -1146,7 +1090,7 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-03)', () => {
         return el ? Number.parseFloat(getComputedStyle(el).opacity) : 0
       })
       return { anims, titulos }
-    }, seletoresLote4)
+    }, seletores)
     expect(red.anims).toBe(0)
     expect(red.titulos.every((op) => op >= 0.99)).toBe(true)
     await ctxRed.close()
@@ -1162,7 +1106,7 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-03)', () => {
     await pDesligado.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const animsDesligado = await pDesligado.evaluate((sel) => {
       return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
-    }, seletoresLote4)
+    }, seletores)
     expect(animsDesligado).toBe(0)
     await ctxDesligado.close()
   })

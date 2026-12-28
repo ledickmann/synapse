@@ -773,21 +773,6 @@
   --cor-etapa: var(--color-sinapse-whatsapp);
 }
 
-.sinapse-processo-indicador {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.sinapse-processo-indicador i {
-  width: 6px;
-  height: 6px;
-  background: var(--cor-etapa);
-}
-
-.sinapse-processo-indicador i:last-child {
-  background: var(--color-sinapse-linha);
-}
-
 .sinapse-processo-etapa-titulo {
   margin: 0;
   font-size: 16px;
