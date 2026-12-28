@@ -16,6 +16,7 @@ import {
   DESKTOP,
   esperarEntrada,
   esperarMundo,
+  esperarRevelar,
   ligar,
   textoDoMain,
   type TextoDoMain,
@@ -2918,6 +2919,8 @@ test.describe('Fase 7: Perguntas (filtros + ponte), Montador em 2 toques, Farol 
 
     // "Quanto custa?" detalha orçamento sob consulta e proposta individual sem preços, prazos nem NFS-e (D-02/D-03).
     const perguntaPreco = perguntas.locator('.sinapse-pergunta', { hasText: 'Quanto custa?' })
+    // A de cima abre em degraus: entre um e outro a lista parece parada, e o clique cairia fora desta.
+    await esperarRevelar(page)
     await perguntaPreco.locator('summary').click()
     await expect(perguntaPreco).toHaveAttribute('open', '')
     await expect(perguntaPreco).toContainText('proposta individual, com o que vai ser feito e em que condições')
