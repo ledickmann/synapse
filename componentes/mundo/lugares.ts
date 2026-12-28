@@ -35,7 +35,7 @@ export function medirMontagens({ largura, altura, k }: Janela, alturaDaPagina: n
   ]
 }
 
-/** Parte de cada seção em que o voo fica bem: acima da faixa, dos quadros e do botão, e na margem de Perguntas. */
+/** Parte de cada seção em que o voo fica bem: acima da faixa, da rede, dos quadros e do botão, e na margem de Perguntas. */
 function medirParte(secao: string, largura: number, cabecalho: number): Retangulo | null {
   const limite = medirElemento(`#${secao}`)
   const acimaDe = (seletor: string): Retangulo | null => {
@@ -47,6 +47,8 @@ function medirParte(secao: string, largura: number, cabecalho: number): Retangul
       const parte = acimaDe('.sinapse-marquee')
       return parte && { ...parte, y0: cabecalho }
     }
+    case 'servicos':
+      return acimaDe('.sinapse-rede-moldura')
     case 'trabalhos':
       return acimaDe('.sinapse-trabalho')
     case 'contato':
@@ -71,7 +73,7 @@ export function criarVaos({ largura, altura, k }: Janela, cabecalho: number, mon
   const larga = ehLarga(largura)
   const tamanhos = ALTURAS_VOADOR.map((h) => ({ w: CAIXA_VOADOR.w * k, h: h * k }))
   const daSinapse = montagens.filter(({ nome }) => nome !== 'contato').map(areaDaSinapse)
-  const partes = (larga ? ['topo', 'trabalhos', 'perguntas', 'contato'] : ['topo']).flatMap((secao) => {
+  const partes = (larga ? ['topo', 'servicos', 'trabalhos', 'perguntas', 'contato'] : ['topo']).flatMap((secao) => {
     const elemento = document.getElementById(secao)
     const parte = medirParte(secao, largura, cabecalho)
     return elemento && parte ? [{ secao, elemento, parte }] : []

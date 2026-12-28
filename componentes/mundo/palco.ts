@@ -105,7 +105,17 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
     if (!movimento) voo.pousar(larga() ? (vaosEm(0)[0] ?? null) : null, telaDoVoo(), larga())
   }
 
-  /** O vão mais à mostra. Nas partes sem vão, no computador, ele passa atrás das molduras, perto da sinapse. */
+  /** Um texto sem moldura apagaria pedaços dele (X14). */
+  const cruzaTexto = ({ x, y, ax, ay, altura }: ZonaDeVoo, rolagem: number) => {
+    const { k } = medidas
+    const [w, h] = [CAIXA_VOADOR.w + (ax * 2) / k, altura + (ay * 2) / k]
+    return recortes.em({ x: x - (w * k) / 2, y: rolagem + y - (h * k) / 2, w, h, k }).length > 0
+  }
+
+  /**
+   * O vão mais à mostra. Nas partes sem vão, no computador, ele passa atrás das molduras, perto da sinapse, ou sai de cena
+   * se ali houver texto solto.
+   */
   const zonaAgora = (rolagem: number): ZonaDeVoo | null => {
     if (!larga() && falando()) return null
     const [melhor] = vaosEm(rolagem)
@@ -119,7 +129,8 @@ export function montarPalco({ janela, tela, fio, voador }: Lugares, movimento: b
     const [montagem] = montagens
     if (!montagem?.presa) return null
     const { x, k, terminal, presa } = montagem
-    return { x: x + (terminal.x - 85) * k, y: presa.alto + 149 * k, ax: 60, ay: 26, altura: CAIXA_VOADOR.h }
+    const atras = { x: x + (terminal.x - 85) * k, y: presa.alto + 149 * k, ax: 60, ay: 26, altura: CAIXA_VOADOR.h }
+    return cruzaTexto(atras, rolagem) ? null : atras
   }
 
   /** No celular, o balão do Dendê do topo ocupa o vão do voo enquanto está aberto. */

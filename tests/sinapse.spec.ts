@@ -4,7 +4,7 @@ import { calcularCabo, comprimentoDoCabo, pintarCabo, posicoesDosPulsos } from '
 import { DURACAO_ENTRADA_MS, linhaDoAnel, raioDaEntrada } from '../componentes/mundo/entrada.ts'
 import { gotasEm, pintarReceptor, pintarTerminal, semearGotas } from '../componentes/mundo/sinapse.ts'
 import { CAIXA_VOADOR, rotaDoVoador, VOLTA_MS, zonaLivre, type Retangulo } from '../componentes/mundo/voador.ts'
-import { esperarMundo, esperarRevelar, ligar } from './comum.ts'
+import { esperarEntrada, esperarMundo, esperarRevelar, ligar } from './comum.ts'
 
 test.describe('Sinapse: desenho (componentes/mundo/sinapse.ts)', () => {
   test('o terminal e o receptor são iguais em toda visita e cabem na caixa', () => {
@@ -376,6 +376,86 @@ test.describe('Entrada na página', () => {
     })
     expect(visto).toEqual({ naTecla: Array(5).fill(255), nosCantos: Array(4).fill(0), voador: 'hidden' })
   })
+
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 800],
+    [1440, 900],
+  ] as const) {
+    test(`X16: do topo ao rodapé, em ${width} px, o voador nunca voa por trás de texto sem moldura`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await ligar(page)
+      await esperarMundo(page)
+      const voador = page.locator('.sinapse-voador')
+      const fim = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+      const batidas: string[] = []
+      for (let y = 0; y <= fim; y += 160) {
+        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y)
+        // Dois passos do relógio dele: a zona nova já está escolhida.
+        await page.waitForTimeout(150)
+        const zona = (await voador.getAttribute('data-zona')) ?? ''
+        if (zona === '') continue
+        const [x = 0, meio = 0, ax = 0, ay = 0, h = 0] = zona.split(',').map(Number)
+        const [w2, h2] = [ax + (CAIXA_VOADOR.w * 3) / 2, ay + (h * 3) / 2]
+        const { textos } = await pecasDaTela(page, 'main')
+        for (const { nome, x0, y0, x1, y1 } of textos)
+          if (x + w2 > x0 + 1 && x - w2 < x1 - 1 && meio + h2 > y0 + 1 && meio - h2 < y1 - 1)
+            batidas.push(`rolagem ${y}: ${nome}`)
+      }
+      expect(batidas).toEqual([])
+      if (width < 1280) return
+      await rolarAte(page, '#servicos', 40)
+      await expect(voador, 'ao lado do título de Serviços').toHaveAttribute('data-zona', /^[-\d]+(,\d+){4}$/)
+    })
+  }
+
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`X16: enquanto o anel não chega, o Contato continua marrom, em ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await esperarEntrada(page)
+      const rever = page.getByRole('button', { name: 'Rever abertura' })
+      await rever.scrollIntoViewIfNeeded()
+      const { y = 0 } = (await page.locator('#contato .sinapse-botao-grande').boundingBox()) ?? {}
+      /** Cor de um ponto da margem esquerda, longe de onde o anel nasce. */
+      const cor = async () => {
+        const png = await page.screenshot({ clip: { x: 2, y, width: 1, height: 1 } })
+        return `data:image/png;base64,${png.toString('base64')}`
+      }
+      const lerCor = (url: string) =>
+        page.evaluate(async (src) => {
+          const imagem = new Image()
+          imagem.src = src
+          await imagem.decode()
+          const ctx = document.createElement('canvas').getContext('2d')
+          ctx?.drawImage(imagem, 0, 0)
+          return Array.from(ctx?.getImageData(0, 0, 1, 1).data ?? [])
+        }, url)
+      const calma = await cor()
+      // Parado no meio da entrada, o quadro não depende da velocidade da máquina.
+      await page.evaluate(() => {
+        const pagina = document.querySelector<HTMLElement>('.sinapse-invol')
+        const visto = { feito: false }
+        Object.assign(window, { visto })
+        const orig = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = (cb) =>
+          orig((ms) => {
+            if (pagina?.dataset.entrada !== 'tocando') cb(ms)
+            else visto.feito = true
+          })
+      })
+      await rever.click()
+      await page.waitForFunction(() => (window as unknown as { visto: { feito: boolean } }).visto.feito)
+      const entrando = await cor()
+      expect(await lerCor(entrando)).toEqual(await lerCor(calma))
+    })
+  }
 
   test('X16: Rever abertura tira o voador de cena até o anel passar', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })

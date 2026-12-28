@@ -1,5 +1,6 @@
 // Onde ficam as peças da página, pelo layout: a revelação das seções as desloca com `transform`, e a medida ficaria no
 // meio do caminho.
+import { medirTexto } from './leitura'
 import type { Retangulo } from './voador'
 
 type Lugar = { readonly x: number; readonly y: number }
@@ -52,6 +53,13 @@ export function medirPecas(raiz: HTMLElement, ignorar: string): readonly Retangu
   const pecas: Retangulo[] = []
   const andar = (elemento: HTMLElement) => {
     if (elemento.matches(ignorar)) return
+    // As letras deste título se afastam com a rolagem: conta o caminho inteiro delas.
+    const titulo = elemento.style.getPropertyValue('--p') === '' ? null : medirTexto(elemento)
+    if (titulo) {
+      const { x, y, w, h } = titulo
+      pecas.push({ x0: x, y0: y, x1: x + w, y1: y + h })
+      return
+    }
     const estilo = getComputedStyle(elemento)
     if (estilo.display === 'none' || estilo.visibility === 'hidden') return
     const lugar = lugarNoLayout(elemento)
