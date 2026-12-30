@@ -2,8 +2,8 @@
 import { easeInOutQuad } from '../pixel/tempo'
 import { limiarBayer } from './ruido'
 
-/** Do clique ao fim do anel. */
-export const DURACAO_ENTRADA_MS = 1150
+/** Do clique ao fim do anel. Sobra tempo até o prazo porque o último quadro atrasa numa máquina ocupada. */
+export const DURACAO_ENTRADA_MS = 1000
 /** Num aparelho lento, o mundo fica pronto tarde: o anel ainda leva pelo menos isto. */
 export const ANEL_MINIMO_MS = 600
 /** Células em que a borda do anel se desfaz. */
