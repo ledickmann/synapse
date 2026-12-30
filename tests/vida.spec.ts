@@ -407,27 +407,45 @@ async function gravarTela(page: Page, seletor: string, marca = '') {
 const carga = '.sinapse-carga:visible'
 const MENU = { nome: 'menu', botao: '.sinapse-passeio-btn' } as const
 
-/** O que se vê de quem segura: o bloco pintado, e as mãos erguidas do Dendê logo abaixo dele. */
-const verCarga = (page: Page) =>
-  page.evaluate((maos) => {
-    const bloco = document.querySelector<HTMLCanvasElement>('.sinapse-carga')
-    const pintado = (tela: HTMLCanvasElement, x: number, y: number) =>
-      (tela.getContext('2d')?.getImageData(Math.round(x), Math.round(y), 1, 1).data[3] ?? 0) > 200
-    if (!bloco || bloco.hidden) return null
-    const { left, bottom, width } = bloco.getBoundingClientRect()
-    const k = width / bloco.width
-    const dados = bloco.getContext('2d')?.getImageData(0, 0, bloco.width, bloco.height).data ?? []
-    const [x0, y0] = [left + width / 2 - 13 * k, bottom]
-    const erguidas = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-mascote]')].map((tela) => {
-      const canto = tela.getBoundingClientRect()
-      return maos.filter(([x, y]) => pintado(tela, (x0 - canto.left) / k + x, (y0 - canto.top) / k + y)).length
-    })
-    return {
-      lado: Number(bloco.dataset.lado),
-      cheias: Array.from(dados).filter((alfa, i) => i % 4 === 3 && alfa === 255).length,
-      maos: Math.max(...erguidas),
-    }
-  }, maosErguidas())
+/**
+ * Espera o bloco crescer até `lado` e diz o que se vê de quem o segura: o bloco pintado, e as mãos erguidas do Dendê logo
+ * abaixo dele. O prazo das mãos corre na página: contado de fora, uma máquina ocupada o gasta sozinha.
+ */
+const verCarga = (page: Page, lado: number) =>
+  page.evaluate(
+    async ([maos, ladoPedido]) => {
+      const pintado = (tela: HTMLCanvasElement, x: number, y: number) =>
+        (tela.getContext('2d')?.getImageData(Math.round(x), Math.round(y), 1, 1).data[3] ?? 0) > 200
+      const ler = () => {
+        const bloco = document.querySelector<HTMLCanvasElement>('.sinapse-carga')
+        if (!bloco || bloco.hidden) return null
+        const { left, bottom, width } = bloco.getBoundingClientRect()
+        const k = width / bloco.width
+        const dados = bloco.getContext('2d')?.getImageData(0, 0, bloco.width, bloco.height).data ?? []
+        const [x0, y0] = [left + width / 2 - 13 * k, bottom]
+        const erguidas = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-mascote]')].map((tela) => {
+          const canto = tela.getBoundingClientRect()
+          return maos.filter(([x, y]) => pintado(tela, (x0 - canto.left) / k + x, (y0 - canto.top) / k + y)).length
+        })
+        return {
+          lado: Number(bloco.dataset.lado),
+          cheias: Array.from(dados).filter((alfa, i) => i % 4 === 3 && alfa === 255).length,
+          maos: Math.max(...erguidas),
+        }
+      }
+      const inicio = performance.now()
+      let cresceuMs = Number.POSITIVE_INFINITY
+      for (;;) {
+        const visto = ler()
+        const agora = performance.now()
+        if (visto && visto.lado >= ladoPedido) cresceuMs = Math.min(cresceuMs, agora)
+        const ergueu = agora >= cresceuMs && visto?.maos === maos.length
+        if (ergueu || agora - cresceuMs > 300 || agora - inicio > 5000) return visto
+        await new Promise(requestAnimationFrame)
+      }
+    },
+    [maosErguidas(), lado] as const,
+  )
 
 for (const [tela, opcoes, modos] of [
   ['390×844', CELULAR, ['toque', 'teclado']],
@@ -499,11 +517,10 @@ for (const [tela, opcoes, modos] of [
           const dedo = await criarDedo(page, modo, dende.botao)
           await dedo.encostar()
           for (const lado of [5, 11]) {
-            await expect.poll(async () => (await verCarga(page))?.lado ?? 0, dende.nome).toBeGreaterThanOrEqual(lado)
-            await expect
-              .poll(async () => (await verCarga(page))?.maos, { message: `${dende.nome}, mãos`, timeout: 300 })
-              .toBe(maosErguidas().length)
-            expect((await verCarga(page))?.cheias, `${dende.nome}, bloco`).toBeGreaterThanOrEqual(lado * lado)
+            const visto = await verCarga(page, lado)
+            expect(visto?.lado ?? 0, dende.nome).toBeGreaterThanOrEqual(lado)
+            expect(visto?.maos, `${dende.nome}, mãos`).toBe(maosErguidas().length)
+            expect(visto?.cheias, `${dende.nome}, bloco`).toBeGreaterThanOrEqual(lado * lado)
           }
           await dedo.soltar()
           await expect(page.locator(carga), dende.nome).toHaveCount(0)
