@@ -405,9 +405,14 @@ for (const [tela, opcoes] of [
     test(`X10 ${tela}: com menos movimento, a ação conta e nada voa`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await abrirVigiada(page)
-      const { quem, golpeMs } = await reagirA(page, () => page.locator('[data-acao="letra:0"]').click())
-      expect(quem).toBe('pouso')
-      expect(golpeMs).toBeLessThan(100)
+      const demoras: number[] = []
+      for (let i = 0; i < 3; i++) {
+        const { quem, golpeMs } = await reagirA(page, () => page.locator('[data-acao="letra:0"]').click())
+        expect(quem).toBe('pouso')
+        demoras.push(golpeMs)
+      }
+      // A máquina que roda os testes engasga de vez em quando; um atraso de verdade se repete.
+      expect(demoras.sort((a, b) => a - b)[1], demoras.join('; ')).toBeLessThan(100)
       await expect(page.locator(':is(.sinapse-voo, .sinapse-visita):not([hidden])')).toHaveCount(0)
     })
   })

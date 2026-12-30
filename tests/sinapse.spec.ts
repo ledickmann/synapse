@@ -394,9 +394,20 @@ test.describe('Entrada na página', () => {
       const fim = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
       const batidas: string[] = []
       for (let y = 0; y <= fim; y += 160) {
-        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y)
-        // Dois passos do relógio dele: a zona nova já está escolhida.
-        await page.waitForTimeout(150)
+        // A cada passo ele escreve a zona, mesmo igual: a primeira escrita depois da rolagem já é a do lugar novo.
+        await voador.evaluate(
+          (el, top) =>
+            new Promise<void>((pronto) => {
+              const olhar = new MutationObserver(() => {
+                olhar.disconnect()
+                pronto()
+              })
+              olhar.observe(el, { attributeFilter: ['data-zona'] })
+              scrollTo({ top, behavior: 'instant' })
+            }),
+          y,
+        )
+        await esperarRevelar(page)
         const zona = (await voador.getAttribute('data-zona')) ?? ''
         if (zona === '') continue
         const [x = 0, meio = 0, ax = 0, ay = 0, h = 0] = zona.split(',').map(Number)
