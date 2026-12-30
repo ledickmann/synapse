@@ -332,6 +332,12 @@
   white-space: nowrap;
 }
 
+/* Os números têm todos a mesma largura, mas as letras do hexadecimal não: sem isto, a caixa muda com o valor. */
+.sinapse-conta-linha b::before {
+  display: inline-block;
+  width: 1.45em;
+}
+
 .sinapse-conta-linha b::after {
   margin-left: 6px;
   content: attr(data-rotulo);

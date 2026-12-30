@@ -506,6 +506,10 @@ test('X11: nada da rede sai do lugar, seja qual for a ação, em 12 larguras', a
     const { x, y } = await meioDaCelula(page, 3, 5)
     await page.mouse.click(x, y)
     await conferir('pintar')
+    // O byte vai de FF a 7F: as letras do hexadecimal não têm a largura dos números.
+    const canto = await meioDaCelula(page, 0, 0)
+    await page.mouse.click(canto.x, canto.y)
+    await conferir('valor com letra')
     await page.locator('.sinapse-rede-acao').click()
     await conferir('bagunçar')
     await responder(page)
