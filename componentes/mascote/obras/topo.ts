@@ -44,8 +44,11 @@ export type MedidaDoTopo = {
 
 const LARGURA_DE_TABLET = 768
 const TOQUE_MINIMO = 44
-/** No celular mais estreito, o alvo inteiro não cabe entre o cabeçalho e o nome: ele desce um pouco sobre a letra. */
-const DESCE_DO_CABECALHO = 2
+/**
+ * No celular mais estreito, o alvo inteiro não cabe entre o cabeçalho e o nome: ele desce um pouco sobre a letra. Sobra
+ * folga porque a altura da letra vem arredondada, e cada sistema arredonda do seu jeito.
+ */
+const DESCE_DO_CABECALHO = 4
 const CORPO = { w: 26, h: 28 } as const
 /** Espaço em volta do nome para o pulo, as faíscas e a marreta. */
 const MARGEM = { esquerda: 70, direita: 190, alto: 60, baixo: 16 } as const

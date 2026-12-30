@@ -295,7 +295,7 @@ test('X11: pelo teclado, a marreta vai à letra do meio da palavra, e com menos 
 })
 
 test('X11: em tela estreita, o alvo do Dendê tem 44 px livres do cabeçalho', async ({ page }) => {
-  for (const width of [320, 340, 360, 390]) {
+  for (const width of [320, 330, 340, 360, 390]) {
     await page.setViewportSize({ width, height: 700 })
     await page.goto('/')
     await ligar(page)
@@ -304,9 +304,12 @@ test('X11: em tela estreita, o alvo do Dendê tem 44 px livres do cabeçalho', a
       const meio = (left + right) / 2
       let livres = 0
       for (let y = top + 0.5; y < bottom; y++) if (document.elementFromPoint(meio, y) === botao) livres += 1
-      return [Math.round(right - left), livres]
+      const cabecalho = document.querySelector('.sinapse-cabecalho')?.getBoundingClientRect().bottom ?? Infinity
+      return { medida: [Math.round(right - left), livres], folga: top - cabecalho }
     })
-    expect(alcance, `${width} px`).toEqual([44, 44])
+    expect(alcance.medida, `${width} px`).toEqual([44, 44])
+    // Cada sistema arredonda a altura das letras do seu jeito: sem folga, o alvo perde 1 px no Linux.
+    expect(alcance.folga, `folga em ${width} px`).toBeGreaterThanOrEqual(2)
   }
 })
 
