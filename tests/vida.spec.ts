@@ -321,17 +321,22 @@ async function criarDedo(page: Page, modo: Modo, seletor: string) {
   const toque = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', ponto?: { x: number; y: number }) =>
     cdp?.send('Input.dispatchTouchEvent', { type, touchPoints: ponto ? [ponto] : [] })
   let onde = { x: 0, y: 0 }
+  const mirar = async () => {
+    onde = await meioDo(page, seletor)
+    if (modo === 'mouse') await page.mouse.move(onde.x, onde.y)
+    else if (modo === 'teclado') await page.locator(seletor).focus()
+  }
+  const apertar = async () => {
+    if (modo === 'toque') await toque('touchStart', onde)
+    else if (modo === 'mouse') await page.mouse.down()
+    else await page.keyboard.down(' ')
+  }
   return {
+    mirar,
+    apertar,
     async encostar() {
-      onde = await meioDo(page, seletor)
-      if (modo === 'toque') await toque('touchStart', onde)
-      else if (modo === 'mouse') {
-        await page.mouse.move(onde.x, onde.y)
-        await page.mouse.down()
-      } else {
-        await page.locator(seletor).focus()
-        await page.keyboard.down(' ')
-      }
+      await mirar()
+      await apertar()
     },
     async soltar() {
       if (modo === 'toque') await toque('touchEnd')
@@ -347,13 +352,11 @@ async function criarDedo(page: Page, modo: Modo, seletor: string) {
   }
 }
 
-/** Encosta e solta `vezes` vezes, sem esperar nada entre uma e outra. */
+/** Encosta e solta `vezes` vezes. Vai tudo junto: um a um, com a máquina ocupada, dois toques já não são seguidos. */
 async function tocar(page: Page, modo: Modo, seletor: string, vezes: number): Promise<void> {
   const dedo = await criarDedo(page, modo, seletor)
-  for (let i = 0; i < vezes; i++) {
-    await dedo.encostar()
-    await dedo.soltar()
-  }
+  await dedo.mirar()
+  await Promise.all(Array.from({ length: vezes }, () => [dedo.apertar(), dedo.soltar()]).flat())
 }
 
 const esperarGolpe = (page: Page) =>
@@ -616,7 +619,7 @@ for (const [tela, opcoes, modos] of [
       await esperarMundo(page)
       const ler = await gravarTela(page, '.sinapse-fundo', 'data-acesos')
       await tocar(page, modos[0], DENDES[0].botao, 5)
-      expect((await marcas(page)).ato).toBe('comemorar')
+      await expect.poll(async () => (await marcas(page)).ato).toBe('comemorar')
       await expect(page.locator('.sinapse-fundo')).toHaveAttribute('data-acesos', '7')
       await expect(page.locator('.sinapse-fundo'), 'e apagam').not.toHaveAttribute('data-acesos')
       const quando = (await page.locator('.sinapse-fundo').getAttribute('data-quando'))?.split(',').map(Number) ?? []
