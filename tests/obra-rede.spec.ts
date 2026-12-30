@@ -7,7 +7,7 @@ import { comPixel, trocadosDe } from '../componentes/rede/edicao.ts'
 import { calcularGeometria } from '../componentes/rede/geometria.ts'
 import { ICONES, passadaGrade } from '../componentes/rede/modelo.ts'
 import { criarAgendaDaRede, REGRAVACAO_MS } from '../componentes/rede/obra.ts'
-import { CELULAR, DESKTOP, esperarEntrada, ligar } from './comum.ts'
+import { CELULAR, DESKTOP, esperarEntrada, esperarRolagem, ligar } from './comum.ts'
 import { lerPlaca } from './placa.ts'
 
 /* ---------- A agenda do azul (contas puras) ---------- */
@@ -217,10 +217,15 @@ for (const [tela, opcoes] of [
       /** Com o azul à vista, é ele quem age; sem ele, outro lança a marreta. */
       const conferir = async (acao: string, alvo: { x: number; y: number } | null, acionar: () => Promise<void>) => {
         const { reacoes: antes } = await marcas(page)
-        const aVista = await page.locator('.sinapse-operador-btn').evaluate((el) => {
-          const { top, bottom } = el.getBoundingClientRect()
-          return (top + bottom) / 2 >= 0 && (top + bottom) / 2 <= innerHeight
-        })
+        const [aVista, noFimDaDescida] = await page.locator('.sinapse-operador-btn').evaluate(
+          (el, meioCorpo) => {
+            const { top, bottom } = el.getBoundingClientRect()
+            return [top + meioCorpo, bottom - meioCorpo].map((y) => y >= 0 && y <= innerHeight)
+          },
+          tela === '390×844' ? 14 : 28,
+        )
+        // Com o elevador cortado pela borda, a vez dele dependeria da linha em que ele está neste instante.
+        expect(aVista, `${acao}: elevador inteiro à vista, ou inteiro fora`).toBe(noFimDaDescida)
         await acionar()
         await expect.poll(async () => (await marcas(page)).reacoes, { intervals: [30] }).toBeGreaterThan(antes)
         const visto = await marcas(page)
@@ -257,6 +262,7 @@ for (const [tela, opcoes] of [
 
       for (const [i, id] of (['site', 'sistema', 'manutencao'] as const).entries()) {
         await page.locator('.sinapse-rede').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
+        await esperarRolagem(page)
         const rede = await caixaDe(page, '.sinapse-rede')
         const x =
           tela === '390×844'
@@ -266,16 +272,21 @@ for (const [tela, opcoes] of [
         await conferirDesenho(`saída de ${id}`, ICONES[id])
       }
 
+      // Com os cartões à vista, só uma janela mais alta ainda mostra o elevador inteiro.
+      const janela = page.viewportSize()
+      if (janela && tela === '1440×900') await page.setViewportSize({ ...janela, height: 1100 })
       for (const por of tela === '390×844' ? (['Tab'] as const) : (['mouse', 'Tab'] as const)) {
         // Uma tecla antes: sem ela, o navegador trata o foco como vindo do toque, e o cartão não acende.
         if (por === 'Tab') await page.keyboard.press('Shift')
         for (const id of ['sistema', 'manutencao', 'site'] as const) {
           const cartao = page.locator(`.sinapse-servico[data-servico="${id}"]`)
           await cartao.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
+          await esperarRolagem(page)
           await conferir(`servico:${id}`, null, () => (por === 'mouse' ? cartao.hover() : cartao.focus()))
         }
         await page.mouse.move(4, 400)
       }
+      if (janela) await page.setViewportSize(janela)
 
       for (const k of [0, 1, 2] as const) {
         const no = geo.posicoes[k][5]
@@ -287,6 +298,7 @@ for (const [tela, opcoes] of [
               scrollTo({ top: el.getBoundingClientRect().top + scrollY + y - innerHeight * 0.7, behavior: 'instant' }),
             no.y,
           )
+        await esperarRolagem(page)
         const rede = await caixaDe(page, '.sinapse-rede')
         const alvo = { x: rede.x + no.x, y: rede.y + no.y }
         await conferir('neuronio', alvo, () => clicar(alvo.x, alvo.y))

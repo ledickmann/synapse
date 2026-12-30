@@ -505,15 +505,24 @@ test('X10: o que voa some da tela quando acaba', async ({ page }) => {
 test('X10: rolar no meio de um voo não o tira do lugar da página', async ({ page }) => {
   await page.goto('/')
   await ligar(page)
-  await page.mouse.click(1200, 640)
   const voo = page.locator('.sinapse-voo:not([hidden])')
-  // Na mesma tarefa: de um pedido ao outro, a marreta já teria andado.
-  const subiu = await voo.first().evaluate((el) => {
-    const antes = el.getBoundingClientRect().top
-    scrollTo({ top: 120, behavior: 'instant' })
-    return antes - el.getBoundingClientRect().top
-  })
-  expect(subiu).toBeCloseTo(120, 0)
+  await expect(voo).toHaveCount(0)
+  // Dentro da página e antes do clique: o voo dura menos de um segundo, e um pedido do teste pode chegar depois dele.
+  const subiu = page.evaluate(
+    () =>
+      new Promise<number>((pronto) => {
+        const olhar = () => {
+          const noAr = document.querySelector('.sinapse-voo:not([hidden])')
+          if (!noAr) return void requestAnimationFrame(olhar)
+          const antes = noAr.getBoundingClientRect().top
+          scrollTo({ top: 120, behavior: 'instant' })
+          pronto(antes - noAr.getBoundingClientRect().top)
+        }
+        requestAnimationFrame(olhar)
+      }),
+  )
+  await page.mouse.click(1200, 640)
+  expect(await subiu).toBeCloseTo(120, 0)
   await expect(voo).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'X1').toBeLessThanOrEqual(0)
 })

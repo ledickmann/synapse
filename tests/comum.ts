@@ -55,6 +55,11 @@ export async function esperarMundo(page: Page): Promise<void> {
   await page.locator('canvas.sinapse-fundo[data-mundo="pronto"]').waitFor({ state: 'attached' })
 }
 
+/** Espera dois quadros: a rolagem já foi pintada, e cada Dendê já sabe se entrou na tela ou saiu dela. */
+export async function esperarRolagem(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
+}
+
 /** Espera a revelação das seções à vista: por alguns quadros, ela desloca textos e botões. */
 export async function esperarRevelar(page: Page): Promise<void> {
   await page.waitForFunction(() =>

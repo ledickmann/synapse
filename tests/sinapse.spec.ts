@@ -354,23 +354,24 @@ test.describe('Entrada na página', () => {
     const visto = await page.evaluate(async () => {
       const tecla = document.querySelector<HTMLElement>('[data-testid="ligar-animacoes"]')
       const caixa = tecla?.getBoundingClientRect()
-      tecla?.click()
-      const inicio = performance.now()
-      let tela = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
-      while (performance.now() - inicio < 350 || !tela) {
-        await new Promise(requestAnimationFrame)
-        tela = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
-      }
       if (!caixa) return null
-      const k = tela.getBoundingClientRect().width / tela.width
-      const pixels = tela.getContext('2d')?.getImageData(0, 0, tela.width, tela.height).data
-      const alfa = (x: number, y: number) =>
-        pixels?.[(Math.floor(y / k) * (tela?.width ?? 0) + Math.floor(x / k)) * 4 + 3]
       const [cx, cy] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]
+      const alfas = (...pontos: readonly (readonly [x: number, y: number])[]) => {
+        const tela = document.querySelector<HTMLCanvasElement>('canvas.sinapse-fundo')
+        const k = tela ? tela.getBoundingClientRect().width / tela.width : 1
+        const ctx = tela?.getContext('2d')
+        return pontos.map(([x, y]) => ctx?.getImageData(Math.floor(x / k), Math.floor(y / k), 1, 1).data[3] ?? 0)
+      }
+      const naTecla = () => alfas([cx, cy], [cx - 24, cy], [cx + 24, cy], [cx, cy - 24], [cx, cy + 24])
+      tecla?.click()
+      // O anel só sai quando o mundo fica pronto, e isso depende da máquina.
+      const limite = performance.now() + 10_000
+      do await new Promise(requestAnimationFrame)
+      while (performance.now() < limite && naTecla().some((alfa) => alfa < 255))
       const voador = document.querySelector('.sinapse-voador')
       return {
-        naTecla: [alfa(cx, cy), alfa(cx - 24, cy), alfa(cx + 24, cy), alfa(cx, cy - 24), alfa(cx, cy + 24)],
-        nosCantos: [alfa(4, 4), alfa(1276, 4), alfa(4, 790), alfa(1276, 790)],
+        naTecla: naTecla(),
+        nosCantos: alfas([4, 4], [1276, 4], [4, 790], [1276, 790]),
         voador: voador && getComputedStyle(voador).visibility,
       }
     })
@@ -452,6 +453,8 @@ test.describe('Entrada na página', () => {
       })
       await rever.click()
       await page.waitForFunction(() => (window as unknown as { visto: { feito: boolean } }).visto.feito)
+      // As camadas aumentam a página, e a captura lê a rolagem antes de fotografar: no meio disso, sai outra seção.
+      await page.locator('[data-entrada="tocando"][data-camadas="todas"]').waitFor({ state: 'attached' })
       const entrando = await cor()
       expect(await lerCor(entrando)).toEqual(await lerCor(calma))
     })

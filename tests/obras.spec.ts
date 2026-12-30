@@ -370,6 +370,8 @@ for (const [tela, opcoes] of [
       await expect.poll(async () => (await giros()).some((giro) => giro !== 'none')).toBe(true)
       const detalhes = page.locator('.sinapse-trabalho summary').first()
       await rolarAte(page, '.sinapse-trabalho summary', 90)
+      // Se ele ainda se endireita no clique, o Playwright erra o alvo e rola o quadro de volta para a tela.
+      await expect.poll(giros).toEqual(['none', 'none', 'none'])
       await detalhes.click()
       await expect(detalhes.locator('xpath=..')).toHaveAttribute('open', '')
       for (let i = 0; i < 10; i++) {
