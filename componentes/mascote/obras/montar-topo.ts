@@ -14,7 +14,7 @@ import { maniaEm } from '../ritmo'
 import { dormindoHa } from '../sono'
 import { ADIANTADO_MS } from '../trajetos'
 import { acenarAoVizinho } from './gestos'
-import { criarAgenda, desenharTopo, falaDaVolta, golpeDado, medirTopo, type Letra, type MedidaDoTopo } from './topo'
+import { criarAgenda, desenharTopo, falaDaVolta, medirTopo, type Letra, type MedidaDoTopo } from './topo'
 
 const SEMENTE = IDS_DENDE.indexOf('pouso')
 const FALA_DO_TOQUE_MS = 2600
@@ -102,7 +102,7 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
       }
       const momento = agenda.em(agoraMs)
       letras.posar(momento.letras)
-      marcarGolpe(golpeDado(momento))
+      marcarGolpe(agenda.golpeDado())
       if (sinais.chamando) falar(FALA_DO_WHATSAPP)
       else falar(sinais.sobre || agoraMs < falaAteMs ? fala : falaDaVolta(momento))
       if (momento.vez.tipo !== 'descanso') {

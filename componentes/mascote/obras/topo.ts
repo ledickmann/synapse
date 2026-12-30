@@ -163,13 +163,26 @@ function fimDa({ tipo, desdeMs }: Vez): number {
   return desdeMs + dura
 }
 
+/** Quando a marreta acerta, na vez em curso. */
+function impactoDa({ tipo, desdeMs }: Vez): number {
+  if (tipo === 'obra') return desdeMs + SUSTO_DA_LETRA_MS + MARTELADA.impactoMs
+  return desdeMs + (tipo === 'golpe' ? MARTELADA.impactoMs : LANCE.impactoMs)
+}
+
 /** A agenda do laranja: uma coisa por vez, e o toque da pessoa passa na frente da obra. */
 export function criarAgenda(casa: Letra) {
   let vez: Vez = { tipo: 'descanso', desdeMs: 0, seq: 0 }
   let proxima: { readonly letra: Letra; readonly seq: number } | null = null
   let pulos: readonly Pulo[] = []
+  let golpe = 0
+
+  /** Conta pela hora: se a página travar, nenhum quadro cai entre o impacto e o fim da vez. */
+  const anotarGolpe = (agoraMs: number) => {
+    if (agoraMs >= impactoDa(vez)) golpe = Math.max(golpe, vez.seq)
+  }
 
   const irPara = (letra: Letra, seq: number, agoraMs: number) => {
+    anotarGolpe(agoraMs)
     proxima = null
     if (mesma(letra, casa)) {
       vez = { tipo: 'golpe', desdeMs: agoraMs, seq }
@@ -190,6 +203,7 @@ export function criarAgenda(casa: Letra) {
     casa,
     /** Fora da tela ninguém pergunta o que ele faz: a vez que venceu por lá também dá lugar a uma obra nova. */
     entrar(agoraMs: number, seq = 0) {
+      anotarGolpe(agoraMs)
       if (vez.tipo === 'descanso' || agoraMs >= fimDa(vez)) vez = { tipo: 'obra', desdeMs: agoraMs, seq }
       else if (vez.tipo === 'obra') vez = { ...vez, seq }
     },
@@ -199,6 +213,7 @@ export function criarAgenda(casa: Letra) {
     },
     /** Leva susto e comemora, ou lança a marreta ou o sinal para fora do nome. */
     gesticular(tipo: GestoComum, vira: -1 | 1, agoraMs: number) {
+      anotarGolpe(agoraMs)
       if (agoraMs >= livreEm()) vez = { tipo, desdeMs: agoraMs, seq: 0, vira }
     },
     /** A pessoa parou de segurar sem soltar o bloco. */
@@ -207,6 +222,7 @@ export function criarAgenda(casa: Letra) {
     },
     /** O que ele faz agora, há quanto tempo, e as letras fora do lugar. */
     em(agoraMs: number) {
+      anotarGolpe(agoraMs)
       pulos = pulos.filter(({ desdeMs }) => agoraMs < desdeMs + PULO_MS)
       if (proxima && agoraMs >= livreEm()) irPara(proxima.letra, proxima.seq, agoraMs)
       else if (agoraMs >= fimDa(vez)) vez = { tipo: 'descanso', desdeMs: agoraMs, seq: 0 }
@@ -218,21 +234,12 @@ export function criarAgenda(casa: Letra) {
       ]
       return { vez, ms, letras: letras.filter(({ pose }) => pose.sobe !== 0 || pose.gira !== 0) }
     },
+    /** A última reação cujo golpe já foi dado, ou zero. */
+    golpeDado: () => golpe,
   }
 }
 
 export type MomentoDoTopo = ReturnType<ReturnType<typeof criarAgenda>['em']>
-
-/** A reação cujo golpe já foi dado, ou zero. */
-export function golpeDado({ vez, ms }: MomentoDoTopo): number {
-  const impactoMs =
-    vez.tipo === 'obra'
-      ? SUSTO_DA_LETRA_MS + MARTELADA.impactoMs
-      : vez.tipo === 'golpe'
-        ? MARTELADA.impactoMs
-        : LANCE.impactoMs
-  return ms >= impactoMs ? vez.seq : 0
-}
 
 /** Volta em que ele está, contada de zero, se for a hora de falar: enquanto limpa o suor e comemora. */
 export function falaDaVolta({ vez, ms }: MomentoDoTopo): number | null {

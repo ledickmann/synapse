@@ -80,6 +80,18 @@ test.describe('Obra do topo (componentes/mascote/obras/topo.ts)', () => {
     expect(agenda.em(3000 + 300).letras.map(({ letra }) => letra)).toEqual([CASA])
   })
 
+  test('X10: uma travada que pula o quadro do golpe não deixa a reação sem resposta', () => {
+    const agenda = criarAgenda(CASA)
+    agenda.tocarLetra({ palavra: 0, letra: 0 }, 1000, 5)
+    agenda.em(1399)
+    expect(agenda.golpeDado()).toBe(0)
+    agenda.em(9000)
+    expect(agenda.golpeDado(), 'nenhum quadro caiu entre o impacto e o fim do lance').toBe(5)
+    agenda.tocarLetra(CASA, 10_000, 6)
+    agenda.entrar(20_000)
+    expect(agenda.golpeDado(), 'a vez que venceu fora da tela também conta').toBe(6)
+  })
+
   test('o canvas não alarga a página, e sem letras medidas não há obra', () => {
     const linha = (y: number, letras: number) =>
       Array.from({ length: letras }, (_, i) => ({ x0: i * 24, x1: i * 24 + 24, alto: y, base: y + 26 }))
