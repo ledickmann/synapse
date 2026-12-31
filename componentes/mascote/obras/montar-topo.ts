@@ -123,6 +123,7 @@ export function criarObraDoTopo({ nome, raiz, botao, balao }: PecasDoTopo, movim
       descansar(pincel, agoraMs)
       return momento.letras.length > 0
     },
+    golpeEm: () => agenda?.golpeEm() ?? Number.POSITIVE_INFINITY,
     aoMudarDeTela(visivel, agoraMs) {
       naTela = visivel
       if (visivel) agenda?.entrar(agoraMs)

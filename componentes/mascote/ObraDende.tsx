@@ -24,6 +24,8 @@ export type Obra = {
   readonly corpo: () => Ponto | null
   /** Desenha um quadro, com a origem do pincel no canto do canvas, e diz se ele ainda age. */
   readonly desenhar: (p: Pincel, agoraMs: number) => boolean
+  /** Hora do golpe que falta, ou `Infinity`: ele ganha um quadro só dele. */
+  readonly golpeEm?: () => number
   readonly aoMudarDeTela?: (visivel: boolean, agoraMs: number) => void
   /** É a vez dele. `true` diz que a obra desenha tudo, até o golpe; senão, o que sai da mão dele voa por `Voos`. */
   readonly aoReagir?: (reacao: Reacao) => boolean
@@ -56,8 +58,12 @@ function montarObra(canvas: HTMLCanvasElement, obra: Obra, movimento: boolean) {
   const relogio = registrarTarefaRelogio({
     intervaloMs: PASSO_AGINDO_MS,
     aoTique: (agoraMs) => {
-      if (visivel) relogio.definirIntervalo(pintar(agoraMs) ? PASSO_AGINDO_MS : PASSO_PARADO_MS)
-      else relogio.pausar()
+      if (!visivel) {
+        relogio.pausar()
+        return
+      }
+      relogio.definirIntervalo(pintar(agoraMs) ? PASSO_AGINDO_MS : PASSO_PARADO_MS)
+      if (obra.golpeEm) relogio.marcar(obra.golpeEm())
     },
   })
 

@@ -80,6 +80,7 @@ export function Voos({
       aoTique: (agoraMs) => {
         const voando = pistas.filter((pista) => pista.passo(agoraMs))
         if (voando.length === 0) relogio.pausar()
+        else relogio.marcar(Math.min(...voando.map((pista) => pista.golpeEm())))
       },
     })
     /** O cabeçalho não rola com a página: o que vai até ele também não pode rolar. */

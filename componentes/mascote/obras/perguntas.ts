@@ -53,8 +53,8 @@ export function medirBalancim(
 
 export const VIAGEM_MS = 380
 const GIRO_MS = 440
-/** A chave começa a girar ainda na descida, para o "+" virar no prazo. */
-const GIRA_AOS_MS = 240
+/** A chave começa a girar ainda na descida: o golpe sai assim que o balancim chega. */
+const GIRA_AOS_MS = 140
 const APERTO_MS = 260
 const GIROS = 3
 

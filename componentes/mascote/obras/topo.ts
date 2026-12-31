@@ -236,6 +236,8 @@ export function criarAgenda(casa: Letra) {
     },
     /** A última reação cujo golpe já foi dado, ou zero. */
     golpeDado: () => golpe,
+    /** Hora do golpe que falta, ou `Infinity`. */
+    golpeEm: () => (vez.seq > golpe ? impactoDa(vez) : Number.POSITIVE_INFINITY),
   }
 }
 

@@ -66,6 +66,22 @@ test('X11: uma coisa por vez: a obra dá três voltas e descansa, e o pedido pas
   expect(turnos.em(5800).tipo).toBe('descanso')
 })
 
+test('X10: a obra diz a hora do golpe que falta, também no que o site pede sozinho, e nenhuma depois dele', () => {
+  const turnos = criarTurnos({ pregar: { duracaoMs: 500, impactoMs: 200 } }, 1000)
+  turnos.em(1000)
+  expect(turnos.golpeEm(), 'descansando').toBe(Infinity)
+  for (const seq of [7, 0]) {
+    turnos.pedir('pregar', 2000, seq)
+    turnos.em(2010)
+    expect(turnos.golpeEm(), `pedido ${seq}`).toBe(2200)
+    turnos.em(2200)
+    expect(turnos.golpeEm(), `pedido ${seq}, com o golpe dado`).toBe(Infinity)
+  }
+  turnos.pedir('agrado', 3000)
+  turnos.em(3010)
+  expect(turnos.golpeEm(), 'gesto sem golpe').toBe(Infinity)
+})
+
 test('X13: o valor só muda quando pousa o bit trocado, e a legenda diz "recebendo" até o oitavo', () => {
   expect([0, 1, 2, 3, 8].map((bits) => noMeioDaTroca(0x01, 0x41, bits))).toEqual([0x01, 0x01, 0x41, 0x41, 0x41])
   const memoria = criarMemoria()

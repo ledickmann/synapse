@@ -31,6 +31,7 @@ export function criarTurnos<T extends string>(
   const fimDa = ({ tipo, desdeMs }: Vez) => desdeMs + (duracoes[tipo] ?? Number.POSITIVE_INFINITY)
   let vez: Vez = { tipo: 'descanso', desdeMs: 0, seq: 0 }
   let golpe = 0
+  let vistoMs = 0
 
   const anotarGolpe = (agoraMs: number) => {
     if (agoraMs >= vez.desdeMs + impactoDe(vez.tipo)) golpe = Math.max(golpe, vez.seq)
@@ -53,6 +54,7 @@ export function criarTurnos<T extends string>(
       if (vez.tipo === 'carga') vez = { tipo: 'descanso', desdeMs: agoraMs, seq: 0 }
     },
     em(agoraMs: number): Momento<T> {
+      vistoMs = agoraMs
       anotarGolpe(agoraMs)
       if (agoraMs >= fimDa(vez)) vez = { tipo: 'descanso', desdeMs: agoraMs, seq: 0 }
       const ms = Math.max(0, agoraMs - vez.desdeMs)
@@ -63,5 +65,10 @@ export function criarTurnos<T extends string>(
     },
     /** A última reação cujo golpe já apareceu. */
     golpeDado: () => golpe,
+    /** Hora do golpe que falta, ou `Infinity`. Vale também para o que o site pede sozinho, que não tem número. */
+    golpeEm() {
+      const quandoMs = vez.desdeMs + impactoDe(vez.tipo)
+      return quandoMs > vistoMs ? quandoMs : Number.POSITIVE_INFINITY
+    },
   }
 }

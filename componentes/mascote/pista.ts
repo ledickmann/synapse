@@ -63,6 +63,8 @@ export function criarPista(canvases: readonly HTMLCanvasElement[], corpo: HTMLCa
     encerrar,
     livre: () => voo === null,
     desdeMs: () => voo?.inicioMs ?? 0,
+    /** Hora do golpe que falta, ou `Infinity`. */
+    golpeEm: () => (voo && !golpe ? voo.inicioMs + voo.trajeto.impactoMs : Number.POSITIVE_INFINITY),
     /** Começa um voo. `pagina` é a área a que ele fica preso, medida na janela. */
     comecar(reacao: Reacao, lugar: LugarDoDende | null, pagina: DOMRect, agoraMs: number, presoATela: boolean) {
       encerrar()

@@ -19,6 +19,11 @@ export type ControleTarefaRelogio = {
   readonly retomar: (imediato?: boolean) => void
   /** Atualiza dinamicamente o intervalo alvo entre quadros (ex.: repouso vs. atuação). */
   readonly definirIntervalo: (ms: number) => void
+  /**
+   * Pede um quadro naquele instante, sem esperar o próximo passo da grade: é a hora do golpe. `Infinity` desmarca, e a
+   * marca vale uma vez.
+   */
+  readonly marcar: (quandoMs: number) => void
   /** Remove a tarefa definitivamente (seguro sob dupla chamada no React StrictMode). */
   readonly destruir: () => void
 }
@@ -26,6 +31,7 @@ export type ControleTarefaRelogio = {
 type TarefaInterna = {
   intervaloMs: number
   proximoMs: number
+  marcadoMs: number
   ativa: boolean
   readonly aoTique: (agoraMs: number) => void
 }
@@ -97,7 +103,7 @@ function agendarProximo(agoraBase?: number): void {
   let menorProximo = Number.POSITIVE_INFINITY
   for (const tarefa of tarefas) {
     if (!tarefa.ativa) continue
-    if (tarefa.proximoMs < menorProximo) menorProximo = tarefa.proximoMs
+    menorProximo = Math.min(menorProximo, tarefa.proximoMs, tarefa.marcadoMs)
   }
   if (!Number.isFinite(menorProximo)) {
     ancoraFaseMs = null
@@ -130,17 +136,22 @@ function agendarProximo(agoraBase?: number): void {
   }
 }
 
-function executarQuadro(agoraMs: number): void {
+function executarQuadro(quadroMs: number): void {
   rafId = 0
   if (parado()) return
+  // Numa página ocupada, o quadro roda bem depois da hora que o navegador dá a ele.
+  const agoraMs = Math.max(quadroMs, performance.now())
 
   // Copia a lista antes de iterar para permitir pausar/destruir tarefas dentro do próprio callback.
   // TOLERANCIA_VSYNC_MS coalesces tarefas que vencem na mesma janela de VSync, evitando um rAF extra logo após o timer.
   const lista = Array.from(tarefas)
   for (const tarefa of lista) {
     if (!tarefa.ativa) continue
-    if (agoraMs + TOLERANCIA_VSYNC_MS < tarefa.proximoMs) continue
-    tarefa.proximoMs = proximoNaGrade(agoraMs, tarefa.intervaloMs)
+    const naGrade = agoraMs + TOLERANCIA_VSYNC_MS >= tarefa.proximoMs
+    const naHora = agoraMs >= tarefa.marcadoMs
+    if (!naGrade && !naHora) continue
+    if (naGrade) tarefa.proximoMs = proximoNaGrade(agoraMs, tarefa.intervaloMs)
+    if (naHora) tarefa.marcadoMs = Number.POSITIVE_INFINITY
     tarefa.aoTique(agoraMs)
   }
 
@@ -194,6 +205,7 @@ export function registrarTarefaRelogio(opcoes: OpcoesTarefaRelogio): ControleTar
   const tarefa: TarefaInterna = {
     intervaloMs: normalizarIntervalo(opcoes.intervaloMs),
     proximoMs: 0,
+    marcadoMs: Number.POSITIVE_INFINITY,
     ativa: false,
     aoTique: opcoes.aoTique,
   }
@@ -229,6 +241,12 @@ export function registrarTarefaRelogio(opcoes: OpcoesTarefaRelogio): ControleTar
         }
         agendarProximo(agora)
       }
+    },
+    marcar(quandoMs) {
+      const novo = Number.isNaN(quandoMs) ? Number.POSITIVE_INFINITY : quandoMs
+      if (destruida || novo === tarefa.marcadoMs) return
+      tarefa.marcadoMs = novo
+      if (tarefa.ativa) agendarProximo()
     },
     destruir() {
       if (destruida) return

@@ -125,6 +125,7 @@ export function criarObraDaSecao<T extends string>(oficio: Oficio<T>, movimento:
       if (movimento) marcarGolpe(turnos.golpeDado())
       return momento.tipo !== 'descanso'
     },
+    golpeEm: turnos.golpeEm,
     aoMudarDeTela(visivel, agoraMs) {
       naTela = visivel
       const doZero = oficio.aoMudarDeTela?.(visivel) ?? false
