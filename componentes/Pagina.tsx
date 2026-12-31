@@ -6,28 +6,63 @@ import { prefereMovimentoReduzido } from '@/lib/capacidades'
 import type { AssuntoWhatsApp } from '@/lib/contato'
 import type { Servico } from '@/lib/oferta'
 import { PULAR_CONTEUDO } from '@/lib/texto'
+import { adiantarPrimeiraTela, baixarArte } from './baixar-arte'
 import { Cabecalho } from './Cabecalho'
-import { Carregamento } from './Carregamento'
 import { Contato, Rodape } from './Contato'
 import { Hero } from './Hero'
 import { useLigar } from './ligar'
+import type { Toque } from './mundo/palco'
 import { Perguntas } from './Perguntas'
 import { DitherDivider } from './pixel/DitherDivider'
-import { adiantarPrimeiraTela, baixarEfeitos, baixarFundo } from './primeira-tela'
 import { Servicos } from './Servicos'
 import { Sobre } from './Sobre'
 import { comReserva } from './tardio'
 import { TeclaLigar } from './TeclaLigar'
 import { Trabalhos } from './Trabalhos'
 
-// Ficam fora do JS inicial (G10): baixam quando a pessoa chega na tecla e nem montam se o aparelho pede menos movimento.
-const Fundo = dynamic(() => comReserva(baixarFundo().then((m) => m.Fundo)), { ssr: false })
-const CamadaFx = dynamic(() => comReserva(baixarEfeitos().then((m) => m.CamadaFx)), { ssr: false })
+/** Se o script do mundo não chega, a página não espera por ele: fica o fundo liso, com tudo legível (X9). */
+function SemMundo({
+  sequencia,
+  aoAbrir,
+}: {
+  readonly sequencia: number
+  readonly aoAbrir: (sequencia: number) => void
+}) {
+  useEffect(() => aoAbrir(sequencia), [sequencia, aoAbrir])
+  return null
+}
+
+// Ficam fora do JS inicial (G10): baixam quando a pessoa chega na tecla.
+const Mundo = dynamic(
+  () =>
+    comReserva(
+      baixarArte().then((m) => m.Mundo),
+      SemMundo,
+    ),
+  { ssr: false },
+)
+const Voos = dynamic(() => comReserva(baixarArte().then((m) => m.Voos)), { ssr: false })
+const CamadaFx = dynamic(() => comReserva(baixarArte().then((m) => m.CamadaFx)), { ssr: false })
 
 /** Pedido externo para pré-selecionar e disparar um serviço específico na rede neural. */
 export type PedidoServicoExterno = {
   readonly id: number
   readonly servico: Servico
+}
+
+/** Meio do botão ou link acionado, por mouse, dedo ou teclado: é de lá que o mundo nasce. */
+function lerToque(alvo: EventTarget): Toque {
+  const elemento = alvo instanceof Element ? (alvo.closest('button, a') ?? alvo) : document.documentElement
+  const { left, top, width, height } = elemento.getBoundingClientRect()
+  return { x: left + width / 2, y: top + height / 2, quandoMs: performance.now() }
+}
+
+/** Guarda no invólucro onde o Contato começa: enquanto o mundo não o cobre, ele continua na cor calma dele. */
+function medirContato(invol: HTMLElement): void {
+  const contato = invol.querySelector<HTMLElement>('#contato')
+  if (!contato) return
+  const alto = invol.getBoundingClientRect().bottom - contato.getBoundingClientRect().top
+  invol.style.setProperty('--alto-do-contato', `${Math.round(alto)}px`)
 }
 
 function assinarMovimento(aoMudar: () => void): () => void {
@@ -62,11 +97,12 @@ export function Pagina({
   }, [])
   const [raioX, setRaioX] = useState(false)
   const [aberturaSeq, setAberturaSeq] = useState(0)
+  const [abertura, setAbertura] = useState<number | null>(null)
+  const toqueRef = useRef<Toque>({ x: 0, y: 0, quandoMs: 0 })
   const [secaoAtiva, setSecaoAtiva] = useState('topo')
   const [secoesVistas, setSecoesVistas] = useState<Readonly<Record<string, boolean>>>({})
   const [servicoExterno, setServicoExterno] = useState<PedidoServicoExterno | null>(null)
   const [assuntoContato, setAssuntoContato] = useState<AssuntoWhatsApp>('site')
-  const [pulsoContato, setPulsoContato] = useState(0)
   const seqServicoRef = useRef(0)
 
   const aoMudarSecao = useCallback((id: string) => {
@@ -88,11 +124,6 @@ export function Pagina({
     [ligado],
   )
 
-  const escolherAssuntoContato = useCallback((assunto: AssuntoWhatsApp) => {
-    setAssuntoContato(assunto)
-    setPulsoContato((n) => n + 1)
-  }, [])
-
   return (
     <div
       className="sinapse-invol"
@@ -102,12 +133,19 @@ export function Pagina({
       data-pronto={pronto ? 'true' : 'false'}
       data-xray={raioX ? 'true' : 'false'}
       data-abertura-seq={aberturaSeq}
+      data-entrada={ligado ? (abertura === aberturaSeq ? 'fim' : 'tocando') : undefined}
       data-servico-externo={servicoExterno?.servico}
+      onClickCapture={(evento) => {
+        // Um clique enquanto o mundo ainda nasce não muda o ponto de onde ele sai.
+        if (ligado && abertura !== aberturaSeq) return
+        toqueRef.current = lerToque(evento.target)
+        medirContato(evento.currentTarget)
+      }}
     >
-      {ligado && <Carregamento sequencia={aberturaSeq} movimento={!reduzido} />}
-      {movimento && <Fundo ativo={movimento} secaoAtiva={secaoAtiva} />}
+      {montada && <Mundo movimento={movimento} sequencia={aberturaSeq} toqueRef={toqueRef} aoAbrir={setAbertura} />}
       {movimento && <CamadaFx ativo={movimento} />}
-      <a href="#conteudo-principal" className="sinapse-pular-conteudo">
+      {montada && <Voos movimento={movimento} aberta={abertura === aberturaSeq} secao={secaoAtiva} />}
+      <a href="#conteudo-principal" className="sinapse-pular-conteudo" data-acao="outro">
         {PULAR_CONTEUDO}
       </a>
       <Cabecalho arte={montada} movimento={movimento} secaoAtiva={secaoAtiva} aoMudarSecao={aoMudarSecao} />
@@ -121,8 +159,11 @@ export function Pagina({
             <TeclaLigar
               ligado={ligado}
               menosMovimento={reduzido}
-              aoAlternar={() => alternar(secaoAtiva)}
-              aoAproximar={() => adiantarPrimeiraTela(reduzido)}
+              aoAlternar={() => {
+                setAbertura(null)
+                alternar(secaoAtiva)
+              }}
+              aoAproximar={adiantarPrimeiraTela}
             />
           }
         />
@@ -133,7 +174,7 @@ export function Pagina({
           raioX={raioX}
           aoLigar={() => ligar('servicos')}
           servicoExterno={servicoExterno}
-          aoEscolherContato={escolherAssuntoContato}
+          aoEscolherContato={setAssuntoContato}
           blocoProcesso={blocoProcesso}
         />
         <DitherDivider variante="ceu" passagem={Boolean(secoesVistas.trabalhos)} />
@@ -147,8 +188,7 @@ export function Pagina({
           movimento={movimento}
           raioX={raioX}
           assunto={assuntoContato}
-          pulsoAssuntoExterno={pulsoContato}
-          aoMudarAssunto={escolherAssuntoContato}
+          aoMudarAssunto={setAssuntoContato}
         />
       </main>
       <Rodape

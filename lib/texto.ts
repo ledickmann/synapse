@@ -103,9 +103,9 @@ export const SOBRE_ROTAS = {
 export const SOBRE_TRAJETORIA_TITULO = 'De onde vem a experiência'
 export const SOBRE_LINKEDIN_ROTULO = 'Ver perfil no LinkedIn'
 export const AVISO_NOVA_ABA = '(abre em nova aba)'
-export const SOBRE_DENDE_ROTULO = 'Acionar Dendê leitor nos chips da RAM'
-export const SOBRE_DENDE_FALA_LEITURA = 'lendo DLK'
-export const SOBRE_DENDE_FALA_ESCRITA = 'gravando DLK'
+export const SOBRE_DENDE_ROTULO = 'Dendê rosa, que grava na memória: toque para ele ler o próximo byte'
+export const SOBRE_DENDE_FALA_LEITURA = 'lendo a memória'
+export const SOBRE_DENDE_FALA_ESCRITA = 'gravando na memória'
 /** Placa de Quem faz: o telefone nunca entra aqui, só no `href` do link (X7). */
 export const SOBRE_LINHA_DIRETA = {
   rotulo: 'WhatsApp',
@@ -116,7 +116,7 @@ export const SOBRE_LINHA_DIRETA = {
 export const SOBRE_DIP_RAIO_X = 'Bastidores técnicos'
 export const SOBRE_DIP_DESCRICAO = 'Para quem avalia o código: mostra como cada seção foi construída.'
 export const SOBRE_XRAY_TEXTO =
-  'Quem faz: placa PCB em CSS, RAM DIMM 128b com holograma 32-bit, Dendê leitor com laser e chave DIP'
+  'Quem faz: placa PCB em CSS, RAM com os 64 bytes desta visita (chip, batida e linha), Dendê leitor e chave DIP'
 
 /** Blumenau, SC: as coordenadas mostradas na placa de Quem faz. */
 export const COORDENADAS = { lat: '-26.9189', lon: '-49.0658' } as const
@@ -154,9 +154,19 @@ export const SERVICOS_PROCESSO_SUBTITULO = 'Quatro etapas, todas direto comigo p
 export const REDE_DEMONSTRACAO_ROTULO = 'Demonstração interativa: a rede neural reconhece cada serviço pelo desenho.'
 export const REDE_BOTAO_RUIDO = 'Bagunçar'
 export const REDE_BOTAO_RESTAURAR = 'Restaurar'
+export const TRABALHOS_DENDE_ROTULO = 'Dendê dourado, que prega os quadros: toque para ele reagir'
+export const PERGUNTAS_DENDE_ROTULO = 'Dendê azul no balancim, que abre as perguntas: toque para ele reagir'
+export const REDE_DENDE_ROTULO = 'Dendê azul, que põe os blocos na rede: toque para ele reagir'
+export const REDE_CONTA = {
+  titulo: 'memória',
+  antes: 'antes',
+  troca: 'troca',
+  gravado: 'gravado',
+  vira: 'vira',
+} as const
 export const REDE_TELEMETRIA_PADRAO = 'Toque num serviço: a rede tenta reconhecer o desenho dele.'
 export const SERVICOS_XRAY_TEXTO =
-  'Rede 16-28-28-3: pintura contínua 12×12, Operador 32-bit com acting e Escada de Jacó dual-buffer'
+  'Rede 16-28-28-3: pintura contínua 12×12, uma agenda só para a rede e o Dendê e Escada de Jacó dual-buffer'
 
 /** Rótulos curtos compartilhados pelas chaves táteis e pelas saídas da rede neural. */
 export const ROTULOS_SERVICOS_CURTOS: Readonly<Record<Servico, string>> = {
@@ -275,10 +285,10 @@ export const CONTATO_MONTADOR_ASSUNTO = 'Escolha o assunto (opcional):'
 export const CONTATO_MONTADOR_FORMATO = 'Como prefere conversar:'
 export const CONTATO_MONTADOR_PREVIA_ROTULO = 'Sua mensagem sai pronta:'
 export const CONTATO_CARGA_DICA = `Respondo de ${DIAS_ATENDIMENTO}, ${HORAS_ATENDIMENTO.split(' e ').map(semQuebra).join(' e ')}.`
-export const CONTATO_DENDE_ROTULO = 'Dendê acenando no contato: toque para reagir'
+export const CONTATO_DENDE_ROTULO = 'Dendê creme, que liga o cabo no botão: toque para ele reagir'
 export const CONTATO_DENDE_FALAS: readonly string[] = ['chama aí', 'mensagem pronta', 'vamos conversar']
 export const CONTATO_XRAY_TEXTO =
-  'Contato: montador em 2 toques com link dinâmico wa.me, Farol WhatsApp e Dendê acenando 32-bit'
+  'Contato: montador em 2 toques com link dinâmico wa.me, Farol WhatsApp e Dendê que encaixa o cabo no botão'
 export const RODAPE_TOPO = 'Voltar ao topo'
 export const RODAPE_REVER_ABERTURA = 'Rever abertura'
 

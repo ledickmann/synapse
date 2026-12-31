@@ -24,13 +24,13 @@ import {
   fraseEstadoRede,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
-import type { PedidoOperador } from './Operador'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
-import type { AcaoRede, TelemetriaRede } from './Rede'
+import type { AcaoRede, TelemetriaRede } from './rede/motor'
 import { useProgresso, useRevelar } from './revelar'
 import { comReserva } from './tardio'
 
@@ -50,26 +50,26 @@ function RedeReservada() {
   )
 }
 
-function OperadorReservado() {
-  return (
-    <span className="sinapse-operador" data-estado="parado" data-mascote="" aria-hidden="true">
-      <canvas
-        className="sinapse-mascote sinapse-operador-canvas"
-        width={76}
-        height={46}
-        data-mascote=""
-        aria-hidden="true"
-      />
-    </span>
-  )
+/** Sem o script da rede, a chave ainda leva ao serviço escolhido, e nada fica preso em "lendo" (X9). */
+function RedeAusente({
+  acao,
+  aoVencer,
+  aoLendo,
+}: {
+  readonly acao: AcaoRede | null
+  readonly aoVencer: (servico: Servico) => void
+  readonly aoLendo: (servico: Servico | null) => void
+}) {
+  useEffect(() => {
+    if (!acao) return
+    if (acao.tipo === 'servico') aoVencer(acao.servico)
+    aoLendo(null)
+  }, [acao, aoVencer, aoLendo])
+  return <RedeReservada />
 }
 
-/** Sem o Dendê para encostar no conector, a reserva responde ao pedido: a rede só solta a onda depois disso. */
-function OperadorAusente({ pedido }: { readonly pedido: PedidoOperador | null }) {
-  useEffect(() => {
-    pedido?.aoEncostar()
-  }, [pedido])
-  return <OperadorReservado />
+function AzulReservado() {
+  return <span className="sinapse-operador" aria-hidden="true" />
 }
 
 function TrilhosReservados() {
@@ -85,23 +85,25 @@ function TrilhosReservados() {
 const Rede = dynamic(
   () =>
     comReserva(
-      import('./Rede').then((m) => m.Rede),
-      RedeReservada,
+      baixarSecoes().then((m) => m.Rede),
+      RedeAusente,
     ),
   { ssr: false, loading: RedeReservada },
 )
-const Operador = dynamic(
+const RedeDende = dynamic(
   () =>
     comReserva(
-      import('./Operador').then((m) => m.Operador),
-      OperadorAusente,
+      baixarSecoes().then((m) => m.RedeDende),
+      AzulReservado,
     ),
-  { ssr: false, loading: OperadorReservado },
+  { ssr: false, loading: AzulReservado },
 )
+const PainelConta = dynamic(() => comReserva(baixarSecoes().then((m) => m.PainelConta)), { ssr: false })
+const LinhaDaConta = dynamic(() => comReserva(baixarSecoes().then((m) => m.LinhaDaConta)), { ssr: false })
 const TrilhosEscadaJaco = dynamic(
   () =>
     comReserva(
-      import('./rede/TrilhosEscadaJaco').then((m) => m.TrilhosEscadaJaco),
+      baixarSecoes().then((m) => m.TrilhosEscadaJaco),
       TrilhosReservados,
     ),
   { ssr: false, loading: TrilhosReservados },
@@ -144,6 +146,7 @@ function ChaveServico({
     <button
       type="button"
       className="sinapse-rede-chave sinapse-chave-tactil"
+      data-acao={`servico:${id}`}
       data-servico={id}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -176,6 +179,7 @@ function BotaoRuido({ aoClicar }: { aoClicar: () => void }) {
     <button
       type="button"
       className="sinapse-rede-acao sinapse-chave-tactil"
+      data-acao="baguncar"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
@@ -193,12 +197,15 @@ function BotaoRuido({ aoClicar }: { aoClicar: () => void }) {
   )
 }
 
-function BotaoRestaurar({ aoClicar }: { aoClicar: () => void }) {
+/** Sempre no lugar, para não empurrar os vizinhos: apagado até haver o que restaurar. */
+function BotaoRestaurar({ apagado, aoClicar }: { apagado: boolean; aoClicar: () => void }) {
   const { ativo, props } = useAtivo()
   return (
     <button
       type="button"
       className="sinapse-rede-restaurar sinapse-chave-tactil"
+      data-acao="restaurar"
+      aria-disabled={apagado}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       onClick={aoClicar}
@@ -259,6 +266,7 @@ function CartaoServico({
       <a
         href="#contato"
         className="sinapse-servico"
+        data-acao={`assunto:${id}`}
         data-servico={id}
         data-vencedora={vencedora ? 'true' : 'false'}
         data-efeito=""
@@ -282,6 +290,7 @@ function CartaoServico({
       <details className="sinapse-servico-pratica" onToggle={aoAlternarPratica}>
         <summary
           className="sinapse-servico-pratica-resumo"
+          data-acao="pratica"
           data-efeito=""
           data-ativo={praticaAtiva ? 'true' : 'false'}
           {...praticaProps}
@@ -326,13 +335,11 @@ export function Servicos({
   const [lendo, setLendo] = useState<Servico | null>(null)
   const [vencedora, setVencedora] = useState<Servico>('site')
   const [acao, setAcao] = useState<AcaoRede | null>(null)
-  const [pedidoOperador, setPedidoOperador] = useState<PedidoOperador | null>(null)
   const [ligada, setLigada] = useState(false)
   const [telemetria, setTelemetria] = useState<TelemetriaRede | null>(null)
   const [pulsoTrilhos, setPulsoTrilhos] = useState(0)
   const [ruidoAtivo, setRuidoAtivo] = useState(false)
   const seqAcao = useRef(0)
-  const seqOperador = useRef(0)
   const ultimoExternoRef = useRef(0)
   const timerRuidoRef = useRef(0)
   const palcoRef = useRef<HTMLDivElement>(null)
@@ -350,23 +357,22 @@ export function Servicos({
       setLendo(null)
       setVencedora('site')
       setAcao(null)
-      setPedidoOperador(null)
       setTelemetria(null)
       setPulsoTrilhos(0)
       setRuidoAtivo(false)
     }
   }
 
-  const dispararServico = useCallback((servico: Servico) => {
+  const dispararServico = useCallback((servico: Servico, clicado = false) => {
     setLendo(servico)
-    setAcao({ id: ++seqAcao.current, tipo: 'servico', servico })
+    setAcao({ id: ++seqAcao.current, tipo: 'servico', servico, clicado })
   }, [])
 
   useEffect(() => {
     if (!servicoExterno || servicoExterno.id === ultimoExternoRef.current) return
     ultimoExternoRef.current = servicoExterno.id
     const rafId = requestAnimationFrame(() => {
-      dispararServico(servicoExterno.servico)
+      dispararServico(servicoExterno.servico, true)
     })
     return () => cancelAnimationFrame(rafId)
   }, [servicoExterno, dispararServico])
@@ -407,7 +413,7 @@ export function Servicos({
   }, [movimento])
 
   const escolherServico = (servico: Servico) => {
-    dispararServico(servico)
+    dispararServico(servico, true)
     aoLigar()
   }
 
@@ -416,9 +422,10 @@ export function Servicos({
     aoLigar()
   }
 
-  const pedirOperador = useCallback((rapido: boolean, servico: Servico, aoEncostar: () => void) => {
-    setPedidoOperador({ id: ++seqOperador.current, rapido, servico, aoEncostar })
-  }, [])
+  /** Apagado, ele não troca nada, e o azul varre o chão limpo: toda ação tem resposta (X10). */
+  const restaurar = () => {
+    if (!calmo) dispararRestaurar()
+  }
 
   const aoTelemetriaMudar = useCallback((dados: TelemetriaRede) => {
     // O ciclo automático inicial preserva o texto padrão para manter paridade estrita em X3/X4.
@@ -445,7 +452,7 @@ export function Servicos({
       data-visto={visto ? 'true' : 'false'}
     >
       <div className="sinapse-conteudo">
-        <h2 id="sinapse-servicos-titulo" ref={titulo} className="sinapse-titulo-gigante">
+        <h2 id="sinapse-servicos-titulo" ref={titulo} className="sinapse-titulo-gigante" data-solto="">
           {LETRAS_TITULO.map((letra, i) => (
             <span key={i} className="sinapse-letra" style={{ '--i': i } as React.CSSProperties}>
               {letra}
@@ -475,7 +482,7 @@ export function Servicos({
                 ))}
               </div>
               <div className="sinapse-rede-acoes">
-                {trocados > 0 && <BotaoRestaurar aoClicar={dispararRestaurar} />}
+                <BotaoRestaurar apagado={trocados === 0} aoClicar={restaurar} />
                 <BotaoRuido aoClicar={baguncar} />
               </div>
             </div>
@@ -491,7 +498,6 @@ export function Servicos({
                     acao={acao}
                     palcoRef={palcoRef}
                     gradeRef={gradeRef}
-                    aoPedirOperador={pedirOperador}
                     aoLendo={setLendo}
                     aoVencer={setVencedora}
                     aoLigadaMudar={setLigada}
@@ -500,8 +506,9 @@ export function Servicos({
                   />
                 </Camada>
                 {movimento && ruidoAtivo && <span className="sinapse-rede-chuvisco" aria-hidden="true" />}
-                <Camada arte={arte} reserva={<OperadorReservado />}>
-                  <Operador movimento={movimento} pedido={pedidoOperador} />
+                <Camada arte={arte} reserva={<AzulReservado />}>
+                  <RedeDende movimento={movimento} />
+                  <PainelConta />
                 </Camada>
               </div>
             )}
@@ -513,6 +520,13 @@ export function Servicos({
             >
               {textoTelemetria}
             </p>
+            {!calmo && (
+              <p className="sinapse-conta-faixa" aria-hidden="true">
+                <Camada arte={arte}>
+                  <LinhaDaConta />
+                </Camada>
+              </p>
+            )}
           </div>
           <Camada arte={arte} reserva={<TrilhosReservados />}>
             <TrilhosEscadaJaco ativo={movimento} vencedora={vencedora} disparoId={pulsoTrilhos} gradeRef={gradeRef} />
@@ -532,7 +546,7 @@ export function Servicos({
           </div>
         </div>
         {blocoProcesso}
-        <p ref={frase} className="sinapse-frase">
+        <p ref={frase} className="sinapse-frase" data-solto="">
           {PALAVRAS_FRASE.map((palavra, i) => (
             <span
               key={i}

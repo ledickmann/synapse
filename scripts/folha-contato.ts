@@ -2,7 +2,7 @@
 // Lê tokens reais de `app/tokens.css` (G26), renderiza sprites/mascotes/efeitos sobre os fundos da Carina
 // em 5 colunas (`1X`, `2X`, `4X` nearest-neighbor, `SIL` 1-bit e `GRAY` luminância Rec. 709) para crítica visual.
 // Uso: pnpm verificar:folhas
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { PaletaPixel, Rgb } from '../componentes/pixel/paleta.ts'
 import { carregarPaleta, codificarPngRgba, registrarResolvedorProjeto } from './imagem.ts'
@@ -13,16 +13,14 @@ const PASTA_SAIDA = path.join(RAIZ, 'verificacao', 'folhas-contato')
 registrarResolvedorProjeto(RAIZ)
 
 const { desenharDende } = await import('../componentes/mascote/dende.ts')
-const { CONTRATOS_CENAS_DENDE, desenharCenaDendeLote3 } = await import('../componentes/mascote/cenas.ts')
+const { montarFolhaDeManias, montarFolhasDeAcoes } = await import('./folha-acoes.ts')
 const { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao } = await import('../componentes/pixel/botoes.ts')
 const { CONTRATOS_ESTADOS_LOTE2, desenharAnimacaoEstado } = await import('../componentes/pixel/estados.ts')
-const { CONTRATOS_PASSAGENS_LOTE4, desenharPassagemLote4 } = await import('../componentes/pixel/passagens.ts')
 const { criarQuadro, descarregarQuadro, limparQuadro } = await import('../componentes/pixel/buffer.ts')
 const { criarInstanciaFx, desenharInstanciaFx } = await import('../componentes/pixel/efeitos.ts')
 const { desenharFendaPrisma } = await import('../componentes/pixel/fenda.ts')
 const { criarRampaPixel } = await import('../componentes/pixel/paleta.ts')
 const { desenharSpriteNoQuadro } = await import('../componentes/pixel/spriteQuadro.ts')
-const { ALTURA_OPERADOR, desenharAtuacaoOperador, LARGURA_OPERADOR } = await import('../componentes/rede/atuacao.ts')
 const { CATALOGO_SPRITES } = await import('../lib/sprites/extras.ts')
 
 type Paleta = PaletaPixel
@@ -272,30 +270,6 @@ const itensSprites: ItemFolha[] = CATALOGO_SPRITES.map((sprite) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'sprites-catalogo.png'), montarFolha5Colunas(itensSprites, paleta))
 
-// 3. Folha do Operador 32-bit cobrindo carregando + hit-stop congelado (0 e 45 ms) + arco ativo.
-const quadrosOperador = [
-  { estagio: 'carregando' as const, progresso: 0.7, tempoMs: 120 },
-  { estagio: 'disparando' as const, progresso: 0.05, tempoMs: 10 },
-  { estagio: 'disparando' as const, progresso: 0.2, tempoMs: 65 },
-  { estagio: 'disparando' as const, progresso: 0.55, tempoMs: 190 },
-]
-const itensOperador: ItemFolha[] = quadrosOperador.map((cfg) => {
-  const q = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-  desenharAtuacaoOperador(q, paleta, {
-    estagio: cfg.estagio,
-    progresso: cfg.progresso,
-    tempoMs: cfg.tempoMs,
-    servico: 'site',
-    lookX: 1,
-    lookY: 0,
-    movimento: true,
-  })
-  const rgba = new Uint8ClampedArray(q.col.length)
-  descarregarQuadro(q, rgba)
-  return { w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo }
-})
-writeFileSync(path.join(PASTA_SAIDA, 'operador-act.png'), montarFolha5Colunas(itensOperador, paleta))
-
 // 4. Folha dos PixelFX (incluindo os refatorados `feixe` R-01=A e `varredura` R-03=A, mais `mira`, `ondas` e `faisca`).
 const amostrasFx = [
   criarInstanciaFx({ tipo: 'mira', rect: { left: 24, top: 20, width: 72, height: 32 }, cor: 'dourado' }, 0, 1),
@@ -347,37 +321,7 @@ for (const contrato of CONTRATOS_ESTADOS_LOTE2) {
 }
 writeFileSync(path.join(PASTA_SAIDA, 'estados-retorno.png'), montarFolha5Colunas(itensEstados, paleta))
 
-// 7. Folha das cenas vencedoras do Dendê no Lote 3 (D-01..D-04 em antecipação, pico, pausa e queda).
-const pontosDende = [0.1, 0.35, 0.56, 0.8] as const
-const itensCenasDende: ItemFolha[] = []
-for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
-  for (const p of pontosDende) {
-    const q = criarQuadro(contrato.largura, contrato.altura)
-    limparQuadro(q, paleta.fundoBaixo, 0)
-    desenharCenaDendeLote3(contrato.id, q, 0, 0, p, paleta)
-    const rgba = new Uint8ClampedArray(q.col.length)
-    descarregarQuadro(q, rgba)
-    itensCenasDende.push({ w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo })
-  }
-}
-writeFileSync(path.join(PASTA_SAIDA, 'dende-cenas.png'), montarFolha5Colunas(itensCenasDende, paleta))
-
-// 8. Folha das passagens entre seções do Lote 4 (P-01..P-04 em antecipação, pico, pausa e queda).
-const pontosPassagem = [0.1, 0.36, 0.56, 0.8] as const
-const itensPassagens: ItemFolha[] = []
-for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
-  for (const p of pontosPassagem) {
-    const q = criarQuadro(contrato.largura, contrato.altura)
-    limparQuadro(q, paleta.fundoBaixo, 0)
-    desenharPassagemLote4(contrato.id, q, 0, 0, p, paleta, 1337)
-    const rgba = new Uint8ClampedArray(q.col.length)
-    descarregarQuadro(q, rgba)
-    itensPassagens.push({ w: q.w, h: q.h, rgba, fundo: paleta.fundoBaixo })
-  }
-}
-writeFileSync(path.join(PASTA_SAIDA, 'passagens-secoes.png'), montarFolha5Colunas(itensPassagens, paleta))
-
-// 9. Folha da Fenda de Prisma 32-bit refatorada (Lâmina Facetada R-02=A em azul, dourado e pêssego).
+// 7. Folha da Fenda de Prisma 32-bit refatorada (Lâmina Facetada R-02=A em azul, dourado e pêssego).
 const amostrasFenda = [
   { cor: 'azul' as const, progressoX: 0.25, progressoY: 0.48, intensidade: 0.85, tempoMs: 120 },
   { cor: 'azul' as const, progressoX: 0.55, progressoY: 0.44, intensidade: 1, tempoMs: 360 },
@@ -394,4 +338,18 @@ const itensFenda: ItemFolha[] = amostrasFenda.map((estado) => {
 })
 writeFileSync(path.join(PASTA_SAIDA, 'fenda-prisma.png'), montarFolha5Colunas(itensFenda, paleta))
 
-console.log(`Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (9 arquivos).`)
+// 8. As 24 ações, em duas folhas, para pôr ao lado das da maquete, e as manias.
+const folhasDosDendes = {
+  ...Object.fromEntries(montarFolhasDeAcoes(paleta).map((folha, i) => [`acoes-${i + 1}`, folha])),
+  manias: montarFolhaDeManias(paleta),
+}
+for (const [nome, folha] of Object.entries(folhasDosDendes)) {
+  const escala = 3
+  const tela = criarTela(folha.w * escala, folha.h * escala, folha.fundo)
+  colarRgbaAmpliado(tela, folha.rgba, folha.w, folha.h, 0, 0, escala, folha.fundo, 'normal', paleta.estrela)
+  writeFileSync(path.join(PASTA_SAIDA, `${nome}.png`), codificarPngRgba(tela.dados, tela.w, tela.h))
+}
+
+console.log(
+  `Folhas de contato PNG gravadas em ${path.relative(RAIZ, PASTA_SAIDA)} (${readdirSync(PASTA_SAIDA).filter((nome) => nome.endsWith('.png')).length} arquivos).`,
+)

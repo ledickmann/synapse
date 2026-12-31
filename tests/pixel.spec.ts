@@ -1,4 +1,4 @@
-// Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit, PixelFX, cortina e nebulosa.
+// Testes unitários puros do motor pixel dual-buffer, paleta, Dendê 32-bit e PixelFX.
 // Uso: pnpm verificar:testes tests/pixel.spec.ts
 import { expect, test, type Page } from '@playwright/test'
 import {
@@ -11,12 +11,6 @@ import {
   type OpcoesDende,
   type PoseExtraDende,
 } from '../componentes/mascote/dende.ts'
-import {
-  CONTRATOS_CENAS_DENDE,
-  desenharCenaDendeLote3,
-  MICROACOES_POUSO,
-  sortearMicroacaoPouso,
-} from '../componentes/mascote/cenas.ts'
 import { limparRedeDende, notificarReacaoDende, registrarDendeVisivel } from '../componentes/mascote/rede.ts'
 import { CONTRATOS_BOTOES_LOTE1, desenharAnimacaoBotao, indiceQuadroBotao } from '../componentes/pixel/botoes.ts'
 import {
@@ -25,11 +19,6 @@ import {
   dividirTrechoAlterado,
   indiceQuadroEstado,
 } from '../componentes/pixel/estados.ts'
-import {
-  CONTRATOS_PASSAGENS_LOTE4,
-  desenharPassagemLote4,
-  gerarChuvaSinapsesSecao,
-} from '../componentes/pixel/passagens.ts'
 import {
   aleatorioSemente,
   aplicarContorno1px,
@@ -50,12 +39,6 @@ import {
   somarLuz,
 } from '../componentes/pixel/buffer.ts'
 import {
-  ALTURA_CORTINA,
-  desenharCortinaAbertura,
-  DURACAO_CORTINA_MS,
-  LARGURA_CORTINA,
-} from '../componentes/pixel/cortina.ts'
-import {
   calcularCaixaSujaFx,
   criarInstanciaFx,
   desenharInstanciaFx,
@@ -63,13 +46,6 @@ import {
 } from '../componentes/pixel/efeitos.ts'
 import { ALTURA_FENDA, desenharFendaPrisma, LARGURA_FENDA, type CorFendaPrisma } from '../componentes/pixel/fenda.ts'
 import { assinarFx, emitirFx, type EventoFx } from '../componentes/pixel/fx.ts'
-import {
-  ALTURA_HOLOGRAMA,
-  desenharHologramaRam,
-  LARGURA_HOLOGRAMA,
-  type LetraHolograma,
-} from '../componentes/pixel/holograma.ts'
-import { comporFaiscasNebulosa, gerarNebulosaBase } from '../componentes/pixel/nebulosa.ts'
 import { registrarTarefaRelogio } from '../componentes/pixel/relogio.ts'
 import {
   criarRampaPixel,
@@ -83,7 +59,6 @@ import {
   razaoContraste,
   rgbParaHsv,
   sombrearRgb,
-  type PaletaPixel,
   type Rgb,
 } from '../componentes/pixel/paleta.ts'
 import { desenharSpriteNoQuadro } from '../componentes/pixel/spriteQuadro.ts'
@@ -97,12 +72,6 @@ import {
 } from '../componentes/pixel/tempo.ts'
 import { CATALOGO_SPRITES } from '../lib/sprites/extras.ts'
 import { compilarSprite } from '../lib/sprites/compilar.ts'
-import {
-  ALTURA_OPERADOR,
-  desenharAtuacaoOperador,
-  LARGURA_OPERADOR,
-  type EstagioOperador,
-} from '../componentes/rede/atuacao.ts'
 import {
   ALTURA_ESCADA,
   desenharTrilhosEscadaJaco,
@@ -119,6 +88,7 @@ import {
 } from '../lib/contato.ts'
 import { HORARIO_ATENDIMENTO, PERGUNTAS, PROCESSO_ATENDIMENTO } from '../lib/oferta.ts'
 import { ligar } from './comum.ts'
+import { PALETA_TESTE } from './paleta.ts'
 
 /** Desligar tira a arte da página: nenhum canvas fica, nem parado (X12). */
 async function ligarEDesligar(page: Page): Promise<void> {
@@ -127,56 +97,6 @@ async function ligarEDesligar(page: Page): Promise<void> {
   await expect(page.locator('[data-modo="calmo"]')).toBeAttached()
   await expect(page.locator('canvas')).toHaveCount(0)
 }
-
-const PALETA_TESTE: PaletaPixel = (() => {
-  const rgb = {
-    fundoBaixo: hexParaRgb('#04101d'),
-    fundo: hexParaRgb('#071a30'),
-    fundoAlto: hexParaRgb('#0f3a5c'),
-    ceu: hexParaRgb('#1f7fb0'),
-    azul: hexParaRgb('#5ad2f0'),
-    linha: hexParaRgb('#1d5a85'),
-    poeira: hexParaRgb('#8aa0b8'),
-    acento: hexParaRgb('#ff8a2a'),
-    brasa: hexParaRgb('#d9471a'),
-    pessego: hexParaRgb('#ffb37a'),
-    dourado: hexParaRgb('#ffd166'),
-    rosa: hexParaRgb('#ff6b9d'),
-    estrela: hexParaRgb('#fff6e0'),
-    ferrugem: hexParaRgb('#7a2e18'),
-    marrom: hexParaRgb('#2e1912'),
-    texto: hexParaRgb('#fff1d6'),
-    textoSuave: hexParaRgb('#d9b88a'),
-    logoLetra: hexParaRgb('#fbfbfb'),
-    logoAcento: hexParaRgb('#bcef40'),
-    whatsapp: hexParaRgb('#25d366'),
-    whatsappEscuro: hexParaRgb('#128c7e'),
-  }
-  const hex = {
-    fundoBaixo: '#04101d',
-    fundo: '#071a30',
-    fundoAlto: '#0f3a5c',
-    ceu: '#1f7fb0',
-    azul: '#5ad2f0',
-    linha: '#1d5a85',
-    poeira: '#8aa0b8',
-    acento: '#ff8a2a',
-    brasa: '#d9471a',
-    pessego: '#ffb37a',
-    dourado: '#ffd166',
-    rosa: '#ff6b9d',
-    estrela: '#fff6e0',
-    ferrugem: '#7a2e18',
-    marrom: '#2e1912',
-    texto: '#fff1d6',
-    textoSuave: '#d9b88a',
-    logoLetra: '#fbfbfb',
-    logoAcento: '#bcef40',
-    whatsapp: '#25d366',
-    whatsappEscuro: '#128c7e',
-  }
-  return { ...rgb, rgb, hex }
-})()
 
 function contarPixelsVisiveis(dados: Uint8ClampedArray): number {
   let total = 0
@@ -492,126 +412,6 @@ test.describe('Barramento e renderização de PixelFX 32-bit (fx.ts e efeitos.ts
   })
 })
 
-test.describe('Cortina de abertura suave em losangos 32-bit (componentes/pixel/cortina.ts)', () => {
-  test('opera em 240x135 com duração ≤ 400 ms, cobre 100% em p=0, abre em losangos no meio e zera em p=1', () => {
-    expect(LARGURA_CORTINA).toBe(240)
-    expect(ALTURA_CORTINA).toBe(135)
-    expect(DURACAO_CORTINA_MS, 'duração da cortina ≤ 400 ms (D-04 Opção B)').toBeLessThanOrEqual(400)
-
-    const q = criarQuadro(LARGURA_CORTINA, ALTURA_CORTINA)
-    const dest = new Uint8ClampedArray(q.col.length)
-    const totalPixels = LARGURA_CORTINA * ALTURA_CORTINA
-
-    desenharCortinaAbertura(q, 0, PALETA_TESTE, 7919)
-    descarregarQuadro(q, dest)
-    expect(contarPixelsVisiveis(dest), 'cortina opaca no quadro inicial').toBe(totalPixels)
-
-    desenharCortinaAbertura(q, 0.56, PALETA_TESTE, 7919)
-    descarregarQuadro(q, dest)
-    const meioVisiveis = contarPixelsVisiveis(dest)
-    expect(meioVisiveis, 'cortina parcialmente aberta no meio').toBeGreaterThan(0)
-    expect(meioVisiveis, 'abertura já liberou parte significativa da viewport').toBeLessThan(totalPixels * 0.65)
-
-    desenharCortinaAbertura(q, 1, PALETA_TESTE, 7919)
-    descarregarQuadro(q, dest)
-    expect(contarPixelsVisiveis(dest), 'cortina totalmente transparente ao encerrar').toBe(0)
-  })
-})
-
-test.describe('Nebulosa Carina 32-bit e sinapses em anel (componentes/pixel/nebulosa.ts)', () => {
-  test('gerarNebulosaBase é determinístico e comporFaiscasNebulosa soma brilho em anel sem mutar a base', () => {
-    const baseA = gerarNebulosaBase(40, 28, PALETA_TESTE)
-    const baseB = gerarNebulosaBase(40, 28, PALETA_TESTE)
-    expect(baseA).toEqual(baseB)
-    expect(baseA.length).toBe(40 * 28 * 4)
-
-    const copiaBase = new Uint8ClampedArray(baseA)
-    const saida = new Uint8ClampedArray(baseA.length)
-    comporFaiscasNebulosa(
-      saida,
-      baseA,
-      40,
-      28,
-      [{ c: 20, l: 10, vida: 0.5, cor: PALETA_TESTE.azul }],
-      PALETA_TESTE.estrela,
-    )
-
-    expect(baseA, 'buffer base não foi mutado').toEqual(copiaBase)
-    const idxCentro = (10 * 40 + 20) * 4
-    const idxAnel1 = (10 * 40 + 21) * 4
-    const idxAnel2 = (10 * 40 + 22) * 4
-    expect((saida[idxCentro + 2] ?? 0) > (baseA[idxCentro + 2] ?? 0), 'núcleo da sinapse iluminado').toBe(true)
-    expect((saida[idxAnel1 + 2] ?? 0) > (baseA[idxAnel1 + 2] ?? 0), 'anel 1 da sinapse iluminado').toBe(true)
-    expect((saida[idxAnel2 + 2] ?? 0) > (baseA[idxAnel2 + 2] ?? 0), 'anel 2 da sinapse iluminado').toBe(true)
-  })
-})
-
-test.describe('Dendê Operador 32-bit com acting (componentes/rede/atuacao.ts)', () => {
-  test('renderiza os 5 estágios em 76x46, dispara arco elétrico até o conector e suprime arco em movimento reduzido', () => {
-    expect(LARGURA_OPERADOR).toBe(76)
-    expect(ALTURA_OPERADOR).toBe(46)
-
-    const estagios: readonly EstagioOperador[] = ['parado', 'andando', 'carregando', 'disparando', 'voltando']
-    const quadros: Uint8ClampedArray[] = []
-    for (const estagio of estagios) {
-      const q = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-      const dest = new Uint8ClampedArray(q.col.length)
-      desenharAtuacaoOperador(q, PALETA_TESTE, {
-        estagio,
-        progresso: 0.45,
-        tempoMs: 1200,
-        servico: 'sistema',
-        lookX: 1,
-        lookY: 0,
-        movimento: true,
-      })
-      descarregarQuadro(q, dest)
-      expect(contarPixelsVisiveis(dest), `pixels visíveis no estágio ${estagio}`).toBeGreaterThan(220)
-      quadros.push(dest)
-    }
-
-    // Estágios produzem quadros distintos.
-    expect(quadros[0]).not.toEqual(quadros[2])
-    expect(quadros[2]).not.toEqual(quadros[3])
-    expect(quadros[1]).not.toEqual(quadros[4])
-
-    // Em `disparando`, o arco bifurcado ilumina o conector de 3 pinos em x=51 (y=31, 35, 39).
-    const qDisparo = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    desenharAtuacaoOperador(qDisparo, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: 0.35,
-      tempoMs: 900,
-      servico: 'site',
-      lookX: 1,
-      lookY: 0,
-      movimento: true,
-    })
-    for (const py of [31, 35, 39]) {
-      const idx = (py * qDisparo.w + 51) * 4
-      expect((qDisparo.col[idx + 3] ?? 0) + (qDisparo.lit[idx] ?? 0), `pino (${51}, ${py}) iluminado`).toBeGreaterThan(
-        0,
-      )
-    }
-
-    // Movimento reduzido (X4/G7): suprime arco no conector e trata NaN com segurança.
-    const qRed = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    const destRed = new Uint8ClampedArray(qRed.col.length)
-    desenharAtuacaoOperador(qRed, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: Number.NaN,
-      tempoMs: Number.NaN,
-      servico: 'manutencao',
-      lookX: 0,
-      lookY: 0,
-      movimento: false,
-      quadroDiscreto: 1,
-    })
-    descarregarQuadro(qRed, destRed)
-    expect(contarPixelsVisiveis(destRed), 'Operador visível em movimento reduzido').toBeGreaterThan(220)
-    expect(destRed[(35 * qRed.w + 51) * 4 + 3], 'sem arco no conector em movimento reduzido').toBe(0)
-  })
-})
-
 test.describe('Trilhos 32-bit de Escada de Jacó (componentes/rede/escada.ts)', () => {
   test('desenha 3 pares de trilhos estáticos e soma luz aditiva no arco da saída vencedora', () => {
     expect(LARGURA_ESCADA).toBe(320)
@@ -702,64 +502,6 @@ test.describe('Fenda de Prisma 32-bit (componentes/pixel/fenda.ts)', () => {
     })
     descarregarQuadro(qLimpo, destLimpo)
     expect(contarPixelsVisiveis(destLimpo), 'fenda inativa deixa o quadro transparente').toBe(0)
-  })
-})
-
-test.describe('Holograma RAM 32-bit (componentes/pixel/holograma.ts)', () => {
-  test('opera em 120x27, diferencia D/L/K e leitura/escrita, anima varredura e tolera entradas degeneradas', () => {
-    expect(LARGURA_HOLOGRAMA).toBe(120)
-    expect(ALTURA_HOLOGRAMA).toBe(27)
-
-    const letras: readonly LetraHolograma[] = ['D', 'L', 'K']
-    const quadrosLeitura: Uint8ClampedArray[] = []
-    for (const letra of letras) {
-      const q = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-      const dest = new Uint8ClampedArray(q.col.length)
-      desenharHologramaRam(q, PALETA_TESTE, { letra, modo: 'leitura' })
-      descarregarQuadro(q, dest)
-      expect(contarPixelsVisiveis(dest), `pixels visíveis do holograma ${letra}`).toBeGreaterThan(250)
-      quadrosLeitura.push(dest)
-    }
-    expect(quadrosLeitura[0], 'glifo ativo D difere de L').not.toEqual(quadrosLeitura[1])
-    expect(quadrosLeitura[1], 'glifo ativo L difere de K').not.toEqual(quadrosLeitura[2])
-
-    // Modo escrita (rosa) difere do modo leitura (azul) para a mesma letra.
-    const qEscrita = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-    const destEscrita = new Uint8ClampedArray(qEscrita.col.length)
-    desenharHologramaRam(qEscrita, PALETA_TESTE, { letra: 'D', modo: 'escrita' })
-    descarregarQuadro(qEscrita, destEscrita)
-    expect(destEscrita, 'modo escrita difere do modo leitura').not.toEqual(quadrosLeitura[0])
-
-    // Linha de varredura ativa altera o quadro em relação ao quadro estático assentado.
-    const qVarredura = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-    const destVarredura = new Uint8ClampedArray(qVarredura.col.length)
-    desenharHologramaRam(qVarredura, PALETA_TESTE, {
-      letra: 'D',
-      modo: 'leitura',
-      varredura: 0.45,
-      tempoMs: 320,
-    })
-    descarregarQuadro(qVarredura, destVarredura)
-    expect(destVarredura, 'quadro com linha de varredura difere do estático').not.toEqual(quadrosLeitura[0])
-
-    // Entradas degeneradas não lançam exceção e intensidade 0 zera o quadro.
-    const qDeg = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-    desenharHologramaRam(qDeg, PALETA_TESTE, {
-      letra: 'K',
-      modo: 'escrita',
-      varredura: Number.NaN,
-      intensidade: Number.POSITIVE_INFINITY,
-      tempoMs: Number.NaN,
-    })
-    const destDeg = new Uint8ClampedArray(qDeg.col.length)
-    descarregarQuadro(qDeg, destDeg)
-    expect(contarPixelsVisiveis(destDeg)).toBeGreaterThan(250)
-
-    const qVazio = criarQuadro(LARGURA_HOLOGRAMA, ALTURA_HOLOGRAMA)
-    desenharHologramaRam(qVazio, PALETA_TESTE, { letra: 'L', modo: 'leitura', intensidade: 0 })
-    const destVazio = new Uint8ClampedArray(qVazio.col.length)
-    descarregarQuadro(qVazio, destVazio)
-    expect(contarPixelsVisiveis(destVazio), 'intensidade 0 limpa o holograma').toBe(0)
   })
 })
 
@@ -872,7 +614,7 @@ test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit
     expect(contarPixelsVisiveis(dest)).toBeGreaterThan(60)
   })
 
-  test('curvaAcao, faisca, varredura, dirty-rect de PixelFX, hit-stop congelado do Operador e wave=3 sob flip', () => {
+  test('curvaAcao, faisca, varredura, dirty-rect de PixelFX e wave=3 sob flip', () => {
     expect(curvaAcao(0, { subida: 0.2, pico: 0.3, pausa: 0.4 }).fase).toBe('subida')
     expect(curvaAcao(0.25, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emPico).toBe(true)
     expect(curvaAcao(0.35, { subida: 0.2, pico: 0.3, pausa: 0.4 }).emHitStop).toBe(true)
@@ -937,30 +679,6 @@ test.describe('Primitivas avançadas de buffer.ts, tempo.ts, novos PixelFX e hit
       expect(caixa).not.toBeNull()
       expect(unirCaixasSujas(caixa, null)).toEqual(caixa)
     }
-
-    // Durante o hit-stop (progresso < 90/340), a geometria do arco do Operador permanece congelada mesmo mudando tempoMs.
-    const qA = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    const qB = criarQuadro(LARGURA_OPERADOR, ALTURA_OPERADOR)
-    desenharAtuacaoOperador(qA, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: 0.1,
-      tempoMs: 10,
-      servico: 'site',
-      lookX: 1,
-      lookY: 0,
-      movimento: true,
-    })
-    desenharAtuacaoOperador(qB, PALETA_TESTE, {
-      estagio: 'disparando',
-      progresso: 0.1,
-      tempoMs: 65,
-      servico: 'site',
-      lookX: 1,
-      lookY: 0,
-      movimento: true,
-    })
-    expect(qA.col).toEqual(qB.col)
-    expect(qA.lit).toEqual(qB.lit)
 
     // Dendê wave=3 com flip=true nunca escreve fora de [ox..ox+LARGURA_DENDE_32-1].
     const qFlip = criarQuadro(LARGURA_DENDE_32 + 4, ALTURA_DENDE_32 + 4)
@@ -1221,7 +939,6 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () =
     const seletoresLote2 = [
       '.sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta',
       '.sinapse-rede-chuvisco',
-      '.sinapse-rede-restaurar',
       '.sinapse-404-tira',
     ].join(', ')
 
@@ -1266,112 +983,25 @@ test.describe('Animações de estados sem retorno do Lote 2 (E-02 a E-07)', () =
   })
 })
 
-test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
-  test('contratos D-01..D-04 têm dimensões inteiras, 0 vazamento em col, determinismo, fechamento de laço e toleram degeneradas', () => {
-    const margem = 8
-    for (const contrato of Object.values(CONTRATOS_CENAS_DENDE)) {
-      const { id, largura, altura, loop, fps, fasesMs } = contrato
-      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
-      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
-      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
-      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
-
-      // Sem vazamento fora da caixa lógica em `col` ao longo de p em 0..1 (passos de 0,1).
-      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
-      let vazamento: string | null = null
-      for (let k = 0; k <= 10 && vazamento === null; k++) {
-        const p = k / 10
-        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
-        desenharCenaDendeLote3(id, qMaior, margem, margem, p, PALETA_TESTE)
-        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
-          const foraY = y < margem || y >= margem + altura
-          for (let x = 0; x < qMaior.w; x++) {
-            const foraX = x < margem || x >= margem + largura
-            if (!foraX && !foraY) continue
-            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
-            if (a !== 0) {
-              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p} a=${a}`
-              break
-            }
-          }
-        }
-      }
-      expect(vazamento, `${id} sem vazamento col`).toBeNull()
-
-      // Fechamento de laço (ciclico: p=0 == p=1; one-shot: p=1 == p=1.1) e determinismo.
-      const q0 = criarQuadro(largura, altura)
-      const q1 = criarQuadro(largura, altura)
-      const q1b = criarQuadro(largura, altura)
-      const qPicoA = criarQuadro(largura, altura)
-      const qPicoB = criarQuadro(largura, altura)
-      limparQuadro(q0, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qPicoA, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qPicoB, PALETA_TESTE.fundoBaixo, 0)
-      desenharCenaDendeLote3(id, q0, 0, 0, 0, PALETA_TESTE)
-      desenharCenaDendeLote3(id, q1, 0, 0, 1, PALETA_TESTE)
-      desenharCenaDendeLote3(id, q1b, 0, 0, 1.1, PALETA_TESTE)
-      desenharCenaDendeLote3(id, qPicoA, 0, 0, 0.38, PALETA_TESTE)
-      desenharCenaDendeLote3(id, qPicoB, 0, 0, 0.38, PALETA_TESTE)
-
-      expect(qPicoA.col, `${id} determinismo col`).toEqual(qPicoB.col)
-      expect(qPicoA.lit, `${id} determinismo lit`).toEqual(qPicoB.lit)
-      expect(contarPixelsVisiveis(qPicoA.col), `${id} pixels visíveis no pico`).toBeGreaterThan(180)
-      if (loop === 'ciclico') {
-        expect(q0.col, `${id} cíclico fecha col`).toEqual(q1.col)
-        expect(q0.lit, `${id} cíclico fecha lit`).toEqual(q1.lit)
-      } else {
-        expect(q1.col, `${id} one-shot assenta col`).toEqual(q1b.col)
-        expect(q1.lit, `${id} one-shot assenta lit`).toEqual(q1b.lit)
-      }
-
-      // Entradas degeneradas não lançam erro.
-      const qDeg = criarQuadro(largura, altura)
-      desenharCenaDendeLote3(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE)
-      desenharCenaDendeLote3(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE)
-    }
-  })
-
-  test('sortearMicroacaoPouso (D-03=A) é determinístico, cobre as 4 microações e nunca repete em seguida', () => {
-    expect(sortearMicroacaoPouso(0)).toBeNull()
-    expect(sortearMicroacaoPouso(-2)).toBeNull()
-    expect(sortearMicroacaoPouso(Number.NaN)).toBeNull()
-    expect(sortearMicroacaoPouso(1)).toBeNull()
-    expect(sortearMicroacaoPouso(3)).toBeNull()
-
-    const vistas = new Set<string>()
-    let anterior: string | null = null
-    for (let ciclo = 2; ciclo <= 60; ciclo += 2) {
-      const a = sortearMicroacaoPouso(ciclo, 1337)
-      const b = sortearMicroacaoPouso(ciclo, 1337)
-      expect(a).toBe(b)
-      expect(a).not.toBeNull()
-      expect(a, `não repetir no ciclo ${ciclo}`).not.toBe(anterior)
-      if (a !== null) vistas.add(a)
-      anterior = a
-    }
-    expect(vistas.size).toBe(MICROACOES_POUSO.length)
-  })
-
+test.describe('Dendês da página', () => {
   test('Rede de Dendês (D-01=A) aciona apenas o próximo mascote visível mais próximo e limpa no StrictMode', () => {
     limparRedeDende()
     const recebidos: Array<{ readonly alvo: string; readonly dx: number; readonly dy: number }> = []
-    const limparPouso = registrarDendeVisivel(
-      'pouso',
-      () => ({ x: 100, y: 200 }),
-      () => recebidos.push({ alvo: 'pouso', dx: 0, dy: 0 }),
-    )
-    const limparPasseio = registrarDendeVisivel(
-      'passeio',
-      () => ({ x: 260, y: 40 }),
-      (eco) => recebidos.push({ alvo: 'passeio', dx: eco.direcaoX, dy: eco.direcaoY }),
-    )
-    const limparAceno = registrarDendeVisivel(
-      'aceno',
-      () => ({ x: 900, y: 2200 }),
-      (eco) => recebidos.push({ alvo: 'aceno', dx: eco.direcaoX, dy: eco.direcaoY }),
-    )
+    const limparPouso = registrarDendeVisivel({
+      id: 'pouso',
+      obterPosicao: () => ({ x: 100, y: 200, k: 1 }),
+      aoEco: () => recebidos.push({ alvo: 'pouso', dx: 0, dy: 0 }),
+    })
+    const limparPasseio = registrarDendeVisivel({
+      id: 'passeio',
+      obterPosicao: () => ({ x: 260, y: 40, k: 1 }),
+      aoEco: (eco) => recebidos.push({ alvo: 'passeio', dx: eco.direcaoX, dy: eco.direcaoY }),
+    })
+    const limparAceno = registrarDendeVisivel({
+      id: 'aceno',
+      obterPosicao: () => ({ x: 900, y: 2200, k: 1 }),
+      aoEco: (eco) => recebidos.push({ alvo: 'aceno', dx: eco.direcaoX, dy: eco.direcaoY }),
+    })
 
     const escolhido = notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 500)
     expect(escolhido).toBe('passeio')
@@ -1386,7 +1016,7 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
     expect(notificarReacaoDende({ origemId: 'pouso', x: 100, y: 200, cor: 'acento' }, 700)).toBeNull()
   })
 
-  test('X4: mascotes do Lote 3 congelam com hash de pixels idêntico com menos movimento e somem ao desligar', async ({
+  test('X4: mascotes congelam com hash de pixels idêntico com menos movimento e somem ao desligar', async ({
     browser,
   }) => {
     const lerHashesMascotes = () =>
@@ -1436,83 +1066,11 @@ test.describe('Cenas do Dendê — Lote 3 (D-01 a D-04)', () => {
   })
 })
 
-test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
-  test('contratos P-01..P-04 têm dimensões inteiras, 0 vazamento em col, determinismo, assento one-shot e toleram degeneradas', () => {
-    const margem = 6
-    for (const contrato of Object.values(CONTRATOS_PASSAGENS_LOTE4)) {
-      const { id, largura, altura, fps, fasesMs } = contrato
-      expect(Number.isInteger(largura) && largura > 0, `${id} largura`).toBe(true)
-      expect(Number.isInteger(altura) && altura > 0, `${id} altura`).toBe(true)
-      expect(fps >= 8 && fps <= 15, `${id} fps`).toBe(true)
-      expect(fasesMs.subida + fasesMs.pico + fasesMs.pausa + fasesMs.queda, `${id} duração`).toBeGreaterThan(0)
-
-      const qMaior = criarQuadro(largura + margem * 2, altura + margem * 2)
-      let vazamento: string | null = null
-      for (let k = 0; k <= 10 && vazamento === null; k++) {
-        const p = k / 10
-        limparQuadro(qMaior, PALETA_TESTE.fundoBaixo, 0)
-        desenharPassagemLote4(id, qMaior, margem, margem, p, PALETA_TESTE, 1337)
-        for (let y = 0; y < qMaior.h && vazamento === null; y++) {
-          const foraY = y < margem || y >= margem + altura
-          for (let x = 0; x < qMaior.w; x++) {
-            const foraX = x < margem || x >= margem + largura
-            if (!foraX && !foraY) continue
-            const a = qMaior.col[(y * qMaior.w + x) * 4 + 3] ?? 0
-            if (a !== 0) {
-              vazamento = `${id} vazamento col em (${x - margem},${y - margem}) p=${p}`
-              break
-            }
-          }
-        }
-      }
-      expect(vazamento, `${id} sem vazamento col`).toBeNull()
-
-      const q1 = criarQuadro(largura, altura)
-      const q1b = criarQuadro(largura, altura)
-      const qA = criarQuadro(largura, altura)
-      const qB = criarQuadro(largura, altura)
-      limparQuadro(q1, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(q1b, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qA, PALETA_TESTE.fundoBaixo, 0)
-      limparQuadro(qB, PALETA_TESTE.fundoBaixo, 0)
-      desenharPassagemLote4(id, q1, 0, 0, 1, PALETA_TESTE, 42)
-      desenharPassagemLote4(id, q1b, 0, 0, 1.1, PALETA_TESTE, 42)
-      desenharPassagemLote4(id, qA, 0, 0, 0.4, PALETA_TESTE, 42)
-      desenharPassagemLote4(id, qB, 0, 0, 0.4, PALETA_TESTE, 42)
-
-      expect(qA.col, `${id} determinismo col`).toEqual(qB.col)
-      expect(qA.lit, `${id} determinismo lit`).toEqual(qB.lit)
-      expect(q1.col, `${id} assento one-shot col`).toEqual(q1b.col)
-      expect(q1.lit, `${id} assento one-shot lit`).toEqual(q1b.lit)
-      expect(contarPixelsVisiveis(qA.col), `${id} pixels visíveis`).toBeGreaterThan(80)
-
-      const qDeg = criarQuadro(largura, altura)
-      desenharPassagemLote4(id, qDeg, Number.NaN, 0, 0.5, PALETA_TESTE, Number.NaN)
-      desenharPassagemLote4(id, qDeg, 0, Number.POSITIVE_INFINITY, Number.NaN, PALETA_TESTE, 42)
-    }
-  })
-
-  test('gerarChuvaSinapsesSecao (P-04=A) é determinístico, fica na faixa do céu e diferencia seções', () => {
-    expect(gerarChuvaSinapsesSecao(0, 0, 'servicos', PALETA_TESTE)).toEqual([])
-    expect(gerarChuvaSinapsesSecao(Number.NaN, 50, 'servicos', PALETA_TESTE)).toEqual([])
-
-    const a1 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
-    const a2 = gerarChuvaSinapsesSecao(144, 90, 'trabalhos', PALETA_TESTE)
-    const b1 = gerarChuvaSinapsesSecao(144, 90, 'quem', PALETA_TESTE)
-    expect(a1).toEqual(a2)
-    expect(a1.length).toBe(10)
-    expect(a1).not.toEqual(b1)
-    for (const f of a1) {
-      expect(f.c >= 1 && f.c < 143).toBe(true)
-      expect(f.l >= 1 && f.l < Math.floor(90 * 0.64)).toBe(true)
-      expect(f.vida > 0 && f.vida <= 1).toBe(true)
-    }
-  })
-
-  test('X4: passagens do Lote 4 (P-01..P-03) não rodam com menos movimento nem no calmo, e os títulos seguem 100% visíveis', async ({
+test.describe('Passagem entre seções', () => {
+  test('X4: a passagem entre seções não se mexe com menos movimento nem no calmo, e os títulos seguem 100% visíveis', async ({
     browser,
   }) => {
-    const seletoresLote4 = [
+    const seletores = [
       '.sinapse-dither-pulso',
       '.sinapse-crista-brasas',
       '.sinapse-rodape-placa-chao',
@@ -1532,7 +1090,7 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
         return el ? Number.parseFloat(getComputedStyle(el).opacity) : 0
       })
       return { anims, titulos }
-    }, seletoresLote4)
+    }, seletores)
     expect(red.anims).toBe(0)
     expect(red.titulos.every((op) => op >= 0.99)).toBe(true)
     await ctxRed.close()
@@ -1548,7 +1106,7 @@ test.describe('Passagem entre seções — Lote 4 (P-01 a P-04)', () => {
     await pDesligado.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const animsDesligado = await pDesligado.evaluate((sel) => {
       return Array.from(document.querySelectorAll(sel)).reduce((acc, el) => acc + el.getAnimations().length, 0)
-    }, seletoresLote4)
+    }, seletores)
     expect(animsDesligado).toBe(0)
     await ctxDesligado.close()
   })
@@ -1730,127 +1288,151 @@ test.describe('Refatoração do Lote 5 (R-01 feixe, R-02 fenda, R-03 varredura, 
   })
 })
 
+/** Troca os relógios do navegador por um simulado, com quadros de 16 ms, e devolve tudo ao lugar no fim. */
+function comRelogioSimulado(
+  provar: (relogio: {
+    readonly irPara: (ms: number) => void
+    /** Roda, na ordem, tudo o que vence até `fimMs`. */
+    readonly correr: (fimMs: number) => void
+    readonly contarRafs: () => number
+    readonly zerarRafs: () => void
+    readonly pendentes: () => { readonly timers: number; readonly rafs: number }
+  }) => void,
+): void {
+  const g = globalThis as Record<string, unknown>
+  const originais = {
+    window: g.window,
+    requestAnimationFrame: g.requestAnimationFrame,
+    cancelAnimationFrame: g.cancelAnimationFrame,
+    performance: g.performance,
+  }
+  let agoraMs = 0
+  let proximoId = 1
+  let chamadasRaf = 0
+  type Espera = { readonly quando: number; readonly fn: (ms: number) => void }
+  const timers = new Map<number, Espera>()
+  const rafs = new Map<number, Espera>()
+  const guardar = (fila: Map<number, Espera>, quando: number, fn: Espera['fn']) => {
+    const id = proximoId++
+    fila.set(id, { quando, fn })
+    return id
+  }
+  Object.assign(g, {
+    window: {
+      setTimeout: (fn: () => void, ms: number) => guardar(timers, agoraMs + Math.max(0, ms), fn),
+      clearTimeout: (id: number) => timers.delete(id),
+    },
+    requestAnimationFrame: (fn: (ts: number) => void) => {
+      chamadasRaf += 1
+      return guardar(rafs, agoraMs + 16, fn)
+    },
+    cancelAnimationFrame: (id: number) => rafs.delete(id),
+    performance: { now: () => agoraMs },
+  })
+  try {
+    provar({
+      irPara(ms) {
+        agoraMs = ms
+      },
+      correr(fimMs) {
+        for (;;) {
+          const [vez] = [timers, rafs]
+            .flatMap((fila) => [...fila].map(([id, espera]) => ({ fila, id, ...espera })))
+            .sort((a, b) => a.quando - b.quando)
+          if (!vez || vez.quando > fimMs) break
+          agoraMs = vez.quando
+          vez.fila.delete(vez.id)
+          vez.fn(agoraMs)
+        }
+        agoraMs = fimMs
+      },
+      contarRafs: () => chamadasRaf,
+      zerarRafs() {
+        chamadasRaf = 0
+      },
+      pendentes: () => ({ timers: timers.size, rafs: rafs.size }),
+    })
+  } finally {
+    Object.assign(g, originais)
+  }
+}
+
 test.describe('Relógio compartilhado (componentes/pixel/relogio.ts)', () => {
   test('coalesce tarefas harmônicas (66 ms e 132 ms) na mesma grade de fase e evita rAF duplicado em retomar(true)', () => {
-    const g = globalThis as Record<string, unknown>
-    const origWindow = g.window
-    const origRaf = g.requestAnimationFrame
-    const origCancelRaf = g.cancelAnimationFrame
-    const origPerformance = g.performance
-
-    let agoraMs = 0
-    let proximoId = 1
-    let chamadasRaf = 0
-    const timers = new Map<number, { readonly quando: number; readonly fn: () => void }>()
-    const rafs = new Map<number, { readonly quando: number; readonly fn: (ts: number) => void }>()
-
-    const mockWindow = {
-      setTimeout(fn: () => void, ms: number): number {
-        const id = proximoId++
-        timers.set(id, { quando: agoraMs + Math.max(0, ms), fn })
-        return id
-      },
-      clearTimeout(id: number): void {
-        timers.delete(id)
-      },
-    }
-    const mockRaf = (fn: (ts: number) => void): number => {
-      chamadasRaf += 1
-      const id = proximoId++
-      // Simula VSync real de 60 Hz (~16 ms após o pedido).
-      rafs.set(id, { quando: agoraMs + 16, fn })
-      return id
-    }
-    const mockCancelRaf = (id: number): void => {
-      rafs.delete(id)
-    }
-
-    g.window = mockWindow
-    g.requestAnimationFrame = mockRaf
-    g.cancelAnimationFrame = mockCancelRaf
-    g.performance = { now: () => agoraMs }
-
-    let tFundo: ReturnType<typeof registrarTarefaRelogio> | null = null
-    let tDende: ReturnType<typeof registrarTarefaRelogio> | null = null
-    try {
+    comRelogioSimulado(({ irPara, correr, contarRafs, zerarRafs, pendentes }) => {
       let tiquesFundo = 0
       let tiquesDende = 0
-      tFundo = registrarTarefaRelogio({
+      const tFundo = registrarTarefaRelogio({
         intervaloMs: 66,
         aoTique() {
           tiquesFundo += 1
         },
       })
-      tDende = registrarTarefaRelogio({
+      const tDende = registrarTarefaRelogio({
         intervaloMs: 132,
         aoTique() {
           tiquesDende += 1
         },
       })
+      try {
+        // 1. Múltiplos `retomar(true)` antes do próximo VSync devem solicitar apenas 1 rAF (zero cancel/re-request).
+        tFundo.retomar(true)
+        tFundo.retomar(true)
+        tDende.retomar(true)
+        expect(contarRafs(), 'apenas 1 rAF agendado para múltiplos retomar(true)').toBe(1)
 
-      // 1. Múltiplos `retomar(true)` antes do próximo VSync devem solicitar apenas 1 rAF (zero cancel/re-request).
-      tFundo.retomar(true)
-      tFundo.retomar(true)
-      tDende.retomar(true)
-      expect(chamadasRaf, 'apenas 1 rAF agendado para múltiplos retomar(true)').toBe(1)
+        // 2. Simula 2000 ms com Fundo (66 ms) e Dendê (132 ms) defasados inicialmente: devem coalescer em <= 32 rAFs.
+        zerarRafs()
+        tFundo.pausar()
+        tDende.pausar()
+        irPara(0)
+        tDende.retomar(false)
+        irPara(40)
+        tFundo.retomar(true)
+        correr(2000)
 
-      // 2. Simula 2000 ms com Fundo (66 ms) e Dendê (132 ms) defasados inicialmente: devem coalescer em <= 32 rAFs.
-      chamadasRaf = 0
-      tFundo.pausar()
-      tDende.pausar()
-      agoraMs = 0
-      tDende.retomar(false)
-      agoraMs = 40
-      tFundo.retomar(true)
+        expect(tiquesFundo, 'Fundo pintou regularmente em 2s').toBeGreaterThanOrEqual(24)
+        expect(tiquesDende, 'Dendê pintou regularmente em 2s').toBeGreaterThanOrEqual(12)
+        expect(contarRafs(), 'tarefas 66 ms + 132 ms coalescidas bem abaixo do teto de 40 rAFs/2s').toBeLessThanOrEqual(
+          32,
+        )
 
-      while (agoraMs <= 2000) {
-        let proxTempo = Number.POSITIVE_INFINITY
-        let tipo: 'timer' | 'raf' | null = null
-        let idEscolhido = 0
-
-        for (const [id, t] of timers) {
-          if (t.quando < proxTempo) {
-            proxTempo = t.quando
-            tipo = 'timer'
-            idEscolhido = id
-          }
-        }
-        for (const [id, r] of rafs) {
-          if (r.quando < proxTempo) {
-            proxTempo = r.quando
-            tipo = 'raf'
-            idEscolhido = id
-          }
-        }
-        if (tipo === null || proxTempo > 2000) break
-        agoraMs = proxTempo
-        if (tipo === 'timer') {
-          const item = timers.get(idEscolhido)
-          timers.delete(idEscolhido)
-          item?.fn()
-        } else {
-          const item = rafs.get(idEscolhido)
-          rafs.delete(idEscolhido)
-          item?.fn(agoraMs)
-        }
+        // 3. Ao pausar todas as tarefas, nenhum timer nem rAF resta agendado.
+        tFundo.pausar()
+        tDende.pausar()
+        expect(pendentes(), 'zero timers e rAFs após pausar').toEqual({ timers: 0, rafs: 0 })
+      } finally {
+        tFundo.destruir()
+        tDende.destruir()
       }
+    })
+  })
 
-      expect(tiquesFundo, 'Fundo pintou regularmente em 2s').toBeGreaterThanOrEqual(24)
-      expect(tiquesDende, 'Dendê pintou regularmente em 2s').toBeGreaterThanOrEqual(12)
-      expect(chamadasRaf, 'tarefas 66 ms + 132 ms coalescidas bem abaixo do teto de 40 rAFs/2s').toBeLessThanOrEqual(32)
-
-      // 3. Ao pausar todas as tarefas, nenhum timer nem rAF resta agendado.
-      tFundo.pausar()
-      tDende.pausar()
-      expect(timers.size, 'zero timers após pausar').toBe(0)
-      expect(rafs.size, 'zero rAFs pendentes após pausar').toBe(0)
-    } finally {
-      tFundo?.destruir()
-      tDende?.destruir()
-      g.window = origWindow
-      g.requestAnimationFrame = origRaf
-      g.cancelAnimationFrame = origCancelRaf
-      g.performance = origPerformance
+  test('X10: a hora marcada ganha um quadro em até 16 ms, uma vez só, e a grade segue como estava', () => {
+    const passos = (marcadoMs: number) => {
+      const vistos: number[] = []
+      comRelogioSimulado(({ correr }) => {
+        const tarefa = registrarTarefaRelogio({ intervaloMs: 66, aoTique: (ms) => vistos.push(ms) })
+        try {
+          tarefa.retomar(true)
+          tarefa.marcar(marcadoMs)
+          correr(1000)
+        } finally {
+          tarefa.destruir()
+        }
+      })
+      return vistos
     }
+    const grade = Array.from({ length: 14 }, (_, i) => (i + 1) * 66)
+    const naGrade = passos(Infinity)
+    for (let marcadoMs = 300; marcadoMs < 432; marcadoMs++) {
+      const vistos = passos(marcadoMs)
+      const espera = (vistos.find((ms) => ms >= marcadoMs) ?? Infinity) - marcadoMs
+      expect(espera, `espera com a marca em ${marcadoMs} ms`).toBeLessThanOrEqual(16)
+      expect(vistos.length - naGrade.length, `quadros a mais com a marca em ${marcadoMs} ms`).toBeLessThanOrEqual(1)
+      const perdidos = grade.filter((passo) => !vistos.some((ms) => Math.abs(ms - passo) <= 16))
+      expect(perdidos, `passos perdidos com a marca em ${marcadoMs} ms`).toEqual([])
+    }
+    expect(passos(Number.NaN)).toEqual(naGrade)
   })
 })

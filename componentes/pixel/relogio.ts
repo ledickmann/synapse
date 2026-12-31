@@ -19,6 +19,11 @@ export type ControleTarefaRelogio = {
   readonly retomar: (imediato?: boolean) => void
   /** Atualiza dinamicamente o intervalo alvo entre quadros (ex.: repouso vs. atuação). */
   readonly definirIntervalo: (ms: number) => void
+  /**
+   * Pede um quadro naquele instante, sem esperar o próximo passo da grade: é a hora do golpe. `Infinity` desmarca, e a
+   * marca vale uma vez.
+   */
+  readonly marcar: (quandoMs: number) => void
   /** Remove a tarefa definitivamente (seguro sob dupla chamada no React StrictMode). */
   readonly destruir: () => void
 }
@@ -26,6 +31,7 @@ export type ControleTarefaRelogio = {
 type TarefaInterna = {
   intervaloMs: number
   proximoMs: number
+  marcadoMs: number
   ativa: boolean
   readonly aoTique: (agoraMs: number) => void
 }
@@ -44,6 +50,7 @@ let alvoTimerMs = 0
 let rafId = 0
 let ancoraFaseMs: number | null = null
 let visibilidadeAssinada = false
+let suspenso = false
 
 function normalizarIntervalo(ms: number): number {
   if (!Number.isFinite(ms)) return 60
@@ -66,13 +73,14 @@ function cancelarAgendamentos(): void {
   }
 }
 
-function documentoOculto(): boolean {
-  return typeof document !== 'undefined' && document.hidden
+/** Com a aba escondida, ou com os Dendês dormindo, ninguém pede quadro. */
+function parado(): boolean {
+  return suspenso || (typeof document !== 'undefined' && document.hidden)
 }
 
 /**
  * Calcula o próximo instante da tarefa alinhado à grade da fase global (`ancoraFaseMs`),
- * fazendo tarefas harmônicas (ex.: 66 ms do Fundo e 132 ms do Dendê) dividirem o mesmo rAF.
+ * fazendo tarefas harmônicas (ex.: 66 ms do Dendê agindo e 132 ms dele parado) dividirem o mesmo rAF.
  */
 function proximoNaGrade(agoraMs: number, intervaloMs: number): number {
   if (intervaloMs < LIMIAR_GRADE_FASE_MS) return agoraMs + intervaloMs
@@ -87,7 +95,7 @@ function proximoNaGrade(agoraMs: number, intervaloMs: number): number {
 
 function agendarProximo(agoraBase?: number): void {
   if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return
-  if (documentoOculto()) {
+  if (parado()) {
     cancelarAgendamentos()
     return
   }
@@ -95,7 +103,7 @@ function agendarProximo(agoraBase?: number): void {
   let menorProximo = Number.POSITIVE_INFINITY
   for (const tarefa of tarefas) {
     if (!tarefa.ativa) continue
-    if (tarefa.proximoMs < menorProximo) menorProximo = tarefa.proximoMs
+    menorProximo = Math.min(menorProximo, tarefa.proximoMs, tarefa.marcadoMs)
   }
   if (!Number.isFinite(menorProximo)) {
     ancoraFaseMs = null
@@ -117,7 +125,7 @@ function agendarProximo(agoraBase?: number): void {
     timerId = window.setTimeout(() => {
       timerId = 0
       alvoTimerMs = 0
-      if (documentoOculto() || rafId !== 0) return
+      if (parado() || rafId !== 0) return
       rafId = requestAnimationFrame(executarQuadro)
     }, atraso)
   } else {
@@ -128,17 +136,22 @@ function agendarProximo(agoraBase?: number): void {
   }
 }
 
-function executarQuadro(agoraMs: number): void {
+function executarQuadro(quadroMs: number): void {
   rafId = 0
-  if (documentoOculto()) return
+  if (parado()) return
+  // Numa página ocupada, o quadro roda bem depois da hora que o navegador dá a ele.
+  const agoraMs = Math.max(quadroMs, performance.now())
 
   // Copia a lista antes de iterar para permitir pausar/destruir tarefas dentro do próprio callback.
   // TOLERANCIA_VSYNC_MS coalesces tarefas que vencem na mesma janela de VSync, evitando um rAF extra logo após o timer.
   const lista = Array.from(tarefas)
   for (const tarefa of lista) {
     if (!tarefa.ativa) continue
-    if (agoraMs + TOLERANCIA_VSYNC_MS < tarefa.proximoMs) continue
-    tarefa.proximoMs = proximoNaGrade(agoraMs, tarefa.intervaloMs)
+    const naGrade = agoraMs + TOLERANCIA_VSYNC_MS >= tarefa.proximoMs
+    const naHora = agoraMs >= tarefa.marcadoMs
+    if (!naGrade && !naHora) continue
+    if (naGrade) tarefa.proximoMs = proximoNaGrade(agoraMs, tarefa.intervaloMs)
+    if (naHora) tarefa.marcadoMs = Number.POSITIVE_INFINITY
     tarefa.aoTique(agoraMs)
   }
 
@@ -146,7 +159,7 @@ function executarQuadro(agoraMs: number): void {
 }
 
 function aoMudarVisibilidade(): void {
-  if (documentoOculto()) {
+  if (parado()) {
     cancelarAgendamentos()
   } else {
     const agora = performance.now()
@@ -171,6 +184,19 @@ function sincronizarOuvinteVisibilidade(): void {
   }
 }
 
+/** Para todas as tarefas de uma vez, sem mexer em quais estão ativas. */
+export function suspenderRelogio(): void {
+  suspenso = true
+  cancelarAgendamentos()
+}
+
+/** Volta de onde parou: as tarefas ativas pintam no próximo quadro. */
+export function religarRelogio(): void {
+  if (!suspenso) return
+  suspenso = false
+  aoMudarVisibilidade()
+}
+
 /**
  * Registra uma tarefa de desenho periódico no relógio compartilhado de pixel art.
  * A tarefa nasce pausada até `retomar()` ser chamado, garantindo zero trabalho antes da visibilidade.
@@ -179,6 +205,7 @@ export function registrarTarefaRelogio(opcoes: OpcoesTarefaRelogio): ControleTar
   const tarefa: TarefaInterna = {
     intervaloMs: normalizarIntervalo(opcoes.intervaloMs),
     proximoMs: 0,
+    marcadoMs: Number.POSITIVE_INFINITY,
     ativa: false,
     aoTique: opcoes.aoTique,
   }
@@ -214,6 +241,12 @@ export function registrarTarefaRelogio(opcoes: OpcoesTarefaRelogio): ControleTar
         }
         agendarProximo(agora)
       }
+    },
+    marcar(quandoMs) {
+      const novo = Number.isNaN(quandoMs) ? Number.POSITIVE_INFINITY : quandoMs
+      if (destruida || novo === tarefa.marcadoMs) return
+      tarefa.marcadoMs = novo
+      if (tarefa.ativa) agendarProximo()
     },
     destruir() {
       if (destruida) return

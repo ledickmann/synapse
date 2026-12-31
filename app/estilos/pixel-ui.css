@@ -278,28 +278,7 @@
   border-color: var(--cor-etapa);
 }
 
-/* ---------- Perguntas (#perguntas): equilíbrio no desktop (>= 1024 px), Dendê 1x/2x e ícones nos filtros ---------- */
-
-.sinapse-perguntas-topo {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.sinapse-perguntas-mascote {
-  display: inline-block;
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-}
-
-.sinapse-perguntas-mascote .sinapse-mascote {
-  display: block;
-  width: 40px;
-  height: 40px;
-  image-rendering: pixelated;
-}
+/* ---------- Perguntas (#perguntas): equilíbrio no desktop (>= 1024 px) e ícones nos filtros ---------- */
 
 .sinapse-perguntas-filtro-icone {
   color: var(--filtro-cor);
@@ -314,27 +293,6 @@
     margin-inline: auto;
     max-width: 820px;
   }
-
-  .sinapse-perguntas-mascote,
-  .sinapse-perguntas-mascote .sinapse-mascote {
-    width: 80px;
-    height: 80px;
-  }
-}
-
-/* ---------- Fundo Bayer 4x4 ultra-sutil em #contato (reconecta à linguagem 32-bit mantendo silêncio visual) ---------- */
-
-.sinapse-contato {
-  background-color: var(--color-sinapse-marrom);
-  background-image:
-    repeating-conic-gradient(
-      color-mix(in srgb, var(--color-sinapse-ferrugem) 22%, transparent) 0 25%,
-      transparent 0 50%
-    ),
-    linear-gradient(180deg, var(--color-sinapse-ferrugem) 0%, var(--color-sinapse-marrom) 72%);
-  background-size:
-    8px 8px,
-    100% 100%;
 }
 
 /* ---------- Página 404 estática: fundo Carina ditherizado sem xadrez agressivo + ilustração 4x ---------- */
@@ -456,7 +414,7 @@
   box-shadow: 0 0 0 1px var(--color-sinapse-estrela);
 }
 
-/* ---------- E-05=A: Chuvisco no sensor 12x12 e encaixe em slot PCB de "Restaurar" ---------- */
+/* ---------- E-05=A: Chuvisco no sensor 12x12 ---------- */
 
 .sinapse-rede-chuvisco {
   position: absolute;
@@ -478,10 +436,6 @@
   animation: sinapse-chuvisco-cair 420ms steps(5, end) forwards;
 }
 
-.sinapse-rede-restaurar {
-  animation: sinapse-restaurar-slot 260ms steps(4, end) both;
-}
-
 @keyframes sinapse-chuvisco-cair {
   0% {
     opacity: 0.9;
@@ -500,24 +454,6 @@
     background-position:
       8px 24px,
       4px 28px;
-  }
-}
-
-@keyframes sinapse-restaurar-slot {
-  0% {
-    opacity: 0.4;
-    transform: translateY(-6px);
-    border-color: var(--color-sinapse-estrela);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(1px);
-    border-color: var(--color-sinapse-estrela);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    border-color: var(--color-sinapse-azul);
   }
 }
 

@@ -14,11 +14,10 @@ import {
   NAV_DESCRICOES,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
-import type { EstadoFioPasseio } from './mascote/PasseioDende'
+import { baixarArte } from './baixar-arte'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
-import { baixarPasseio } from './primeira-tela'
 import { comReserva } from './tardio'
 
 /** Segura o vão do Dendê no menu, com a arte desligada ou enquanto ele não chega: assim, ligar não move os itens. */
@@ -26,11 +25,10 @@ function PasseioReservado() {
   return <div className="sinapse-passeio" aria-hidden="true" />
 }
 
-// Carrega o Dendê do cabeçalho apenas em telas largas (>= 1024 px), poupando bytes no mobile 390x844 (G10).
-const PasseioDende = dynamic(
+const MenuDende = dynamic(
   () =>
     comReserva(
-      baixarPasseio().then((m) => m.PasseioDende),
+      baixarArte().then((m) => m.MenuDende),
       PasseioReservado,
     ),
   { ssr: false, loading: PasseioReservado },
@@ -123,6 +121,7 @@ function LinkMarca() {
     <a
       href="#topo"
       className="sinapse-marca"
+      data-acao="secao:topo"
       aria-label={`${NOME_COMPLETO}, início da página`}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -141,6 +140,7 @@ function LinkNav({ href, rotulo, atual }: { readonly href: string; readonly rotu
     <a
       href={href}
       className="sinapse-nav-link"
+      data-acao={`secao:${href.slice(1)}`}
       aria-current={atual ? 'location' : undefined}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -176,6 +176,7 @@ function LinkGaveta({
     <a
       href={href}
       className="sinapse-gaveta-link"
+      data-acao={`secao:${href.slice(1)}`}
       aria-current={atual ? 'location' : undefined}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -202,6 +203,7 @@ function LinkWhatsAppCabecalho() {
     <a
       href={WHATSAPP_HREF}
       className="sinapse-cabecalho-whatsapp"
+      data-acao="whatsapp"
       aria-label={CABECALHO_WHATSAPP_ROTULO}
       data-testid="whatsapp-cabecalho"
       data-efeito=""
@@ -220,6 +222,7 @@ function LinkWhatsAppGaveta({ aoClicar }: { readonly aoClicar: (e: MouseEvent<HT
     <a
       href={WHATSAPP_HREF}
       className="sinapse-gaveta-whatsapp"
+      data-acao="whatsapp"
       data-testid="whatsapp-gaveta"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -249,6 +252,7 @@ function BotaoMenuMobile({
       ref={botaoRef}
       type="button"
       className="sinapse-burger"
+      data-acao="outro"
       aria-expanded={aberto}
       aria-controls="sinapse-gaveta-mobile"
       aria-label={aberto ? CABECALHO_MENU_FECHAR : CABECALHO_MENU_ABRIR}
@@ -268,7 +272,7 @@ function BotaoMenuMobile({
 
 /**
  * Cabeçalho fixo: monograma, nome, fio sináptico de progresso, scroll-spy com `aria-current="location"`,
- * Dendê quadrado 1:1 no desktop (>= 1024 px) e gaveta mobile sob demanda (< 768 px, sem montar `[data-efeito]`
+ * Dendê do menu no desktop (>= 1024 px) e gaveta mobile sob demanda (< 768 px, sem montar `[data-efeito]`
  * oculto em 1440 px para preservar X2).
  */
 export function Cabecalho({ arte, movimento, secaoAtiva, aoMudarSecao }: PropsCabecalho) {
@@ -282,7 +286,6 @@ export function Cabecalho({ arte, movimento, secaoAtiva, aoMudarSecao }: PropsCa
   const gavetaRef = useRef<HTMLElement>(null)
   const fioProgressoRef = useRef<HTMLDivElement>(null)
   const fioCometaRef = useRef<HTMLSpanElement>(null)
-  const estadoFioRef = useRef<EstadoFioPasseio>({ progresso: 0, cometaX: 0 })
   const movimentoRef = useRef(movimento)
   const aoMudarSecaoRef = useRef(aoMudarSecao)
   const secaoAnteriorRef = useRef('')
@@ -314,8 +317,6 @@ export function Cabecalho({ arte, movimento, secaoAtiva, aoMudarSecao }: PropsCa
         const cometa = fioCometaRef.current
         const xCometa =
           progresso > 0.002 ? Math.max(2, Math.min(larguraHeader - 10, Math.round(progresso * larguraHeader) - 3)) : 0
-        estadoFioRef.current.progresso = progresso
-        estadoFioRef.current.cometaX = xCometa
         if (barra) barra.style.transform = `scaleX(${progresso.toFixed(4)})`
         if (cometa) {
           if (progresso > 0.002) {
@@ -408,11 +409,7 @@ export function Cabecalho({ arte, movimento, secaoAtiva, aoMudarSecao }: PropsCa
     <header ref={headerRef} className="sinapse-cabecalho">
       <LinkMarca />
 
-      {arte && ehDesktopLargo ? (
-        <PasseioDende movimento={movimento} secaoAtiva={secaoAtiva} estadoFioRef={estadoFioRef} />
-      ) : (
-        <PasseioReservado />
-      )}
+      {arte && ehDesktopLargo ? <MenuDende movimento={movimento} secaoAtiva={secaoAtiva} /> : <PasseioReservado />}
 
       <nav className="sinapse-nav" aria-label="Seções">
         {NAV.map((item) => (

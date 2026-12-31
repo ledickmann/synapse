@@ -22,11 +22,13 @@ import {
 } from '@/lib/texto'
 import { SPRITE_JANELA_SAIDA, SPRITE_PINO, SPRITE_SINAL } from '@/lib/sprites/catalogo'
 import { useAtivo } from './ativo'
+import { baixarSecoes } from './baixar-arte'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
 import type { EstadoArte } from './ligar'
 import { LinhaDireta } from './LinhaDireta'
-import { Memoria, type ModoRam, type PulsoRam } from './Memoria'
+import type { ModoRam } from './memoria/foco'
+import { MemoriaReservada } from './memoria/Pente'
 import { Monograma } from './Monograma'
 import { emitirFx } from './pixel/fx'
 import { PixelSprite } from './pixel/PixelSprite'
@@ -34,21 +36,13 @@ import { PixelSpriteAnimado } from './pixel/PixelSpriteAnimado'
 import { useRevelar } from './revelar'
 import { comReserva } from './tardio'
 
-function LeitorReservado() {
-  return (
-    <span className="sinapse-ram-mascote" aria-hidden="true">
-      <span className="sinapse-ram-mascote-btn" />
-    </span>
-  )
-}
-
-const LeitorDende = dynamic(
+const Memoria = dynamic(
   () =>
     comReserva(
-      import('./mascote/LeitorDende').then((m) => m.LeitorDende),
-      LeitorReservado,
+      baixarSecoes().then((m) => m.Memoria),
+      MemoriaReservada,
     ),
-  { ssr: false, loading: LeitorReservado },
+  { ssr: false, loading: MemoriaReservada },
 )
 
 const COORDENADA_GRAUS = coordenadaFormatada()
@@ -103,20 +97,17 @@ export function Sobre({
   const [decimal, setDecimal] = useState(false)
   const [modoRam, setModoRam] = useState<ModoRam>('leitura')
   const [pulso, setPulso] = useState<PulsoPlaca>('nenhum')
-  const [pulsoExterno, setPulsoExterno] = useState<PulsoRam | null>(null)
-  const [gatilhoCiclo, setGatilhoCiclo] = useState(0)
-  const seqPulso = useRef(0)
+  const [leiturasDoLugar, setLeiturasDoLugar] = useState(0)
   const timerPulso = useRef(0)
   const calmo = arte === 'fora'
   const [estavaCalmo, setEstavaCalmo] = useState(calmo)
 
-  // A memória nasce sem pedidos guardados; sem isso, ligar repetiria o último toque nas coordenadas ou no Dendê leitor.
+  // A memória nasce sem pedidos guardados; sem isso, ligar repetiria o último toque nas coordenadas.
   if (calmo !== estavaCalmo) {
     setEstavaCalmo(calmo)
     setModoRam('leitura')
     setPulso('nenhum')
-    setPulsoExterno(null)
-    setGatilhoCiclo(0)
+    setLeiturasDoLugar(0)
   }
 
   const pulsarTrilhas = useCallback(
@@ -131,10 +122,12 @@ export function Sobre({
 
   useEffect(() => () => window.clearTimeout(timerPulso.current), [])
 
+  const aoLer = useCallback(() => pulsarTrilhas('leitura'), [pulsarTrilhas])
+
   const aoClicarCoordenadas = (evento: MouseEvent<HTMLButtonElement>) => {
     setDecimal((anterior) => !anterior)
     pulsarTrilhas('leitura')
-    setPulsoExterno({ id: ++seqPulso.current, modo: 'leitura' })
+    setLeiturasDoLugar((n) => n + 1)
     if (movimento) {
       const rect = evento.currentTarget.getBoundingClientRect()
       const x = evento.clientX > 0 ? evento.clientX : rect.left + rect.width / 2
@@ -142,10 +135,6 @@ export function Sobre({
       if (x > 0 && y > 0) emitirFx({ tipo: 'pcb', x, y, cor: 'azul' })
     }
   }
-
-  const aoAcionarLeitor = useCallback(() => {
-    setGatilhoCiclo((n) => n + 1)
-  }, [])
 
   const aoClicarDip = (evento: MouseEvent<HTMLButtonElement>) => {
     aoAlternarRaioX?.()
@@ -229,6 +218,7 @@ export function Sobre({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="sinapse-sobre-linkedin"
+                data-acao="outro"
                 data-efeito=""
                 data-ativo={linkedin.ativo ? 'true' : 'false'}
                 {...linkedin.props}
@@ -252,6 +242,7 @@ export function Sobre({
               <button
                 type="button"
                 className="sinapse-coordenadas"
+                data-acao="coordenadas"
                 data-efeito=""
                 data-ativo={coord.ativo ? 'true' : 'false'}
                 aria-pressed={decimal}
@@ -271,23 +262,17 @@ export function Sobre({
               </button>
               <span className="sinapse-placa-trilha sinapse-placa-trilha-topo" data-arte="" aria-hidden="true" />
             </div>
-
-            <Camada arte={arte} reserva={<LeitorReservado />}>
-              <LeitorDende movimento={movimento} modo={modoRam} aoAcionar={aoAcionarLeitor} />
-            </Camada>
           </div>
 
-          {!calmo && (
+          <Camada arte={arte} reserva={<MemoriaReservada />}>
             <Memoria
-              ativo={movimento}
-              modo={modoRam}
-              escrevendo={linhaDireta.ativo}
-              pulsoExterno={pulsoExterno}
-              gatilhoCiclo={gatilhoCiclo}
+              movimento={movimento}
+              lendoAssinatura={linhaDireta.ativo}
+              leiturasDoLugar={leiturasDoLugar}
               aoMudarModo={setModoRam}
-              aoInteragir={pulsarTrilhas}
+              aoLer={aoLer}
             />
-          )}
+          </Camada>
 
           <div className="sinapse-placa-base">
             <span className="sinapse-placa-trilha sinapse-placa-trilha-base" data-arte="" aria-hidden="true" />
@@ -296,6 +281,7 @@ export function Sobre({
             <button
               type="button"
               className="sinapse-dip-btn sinapse-chave-tactil"
+              data-acao="bastidores"
               aria-pressed={raioX}
               aria-describedby="sinapse-dip-desc"
               data-efeito=""

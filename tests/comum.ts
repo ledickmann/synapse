@@ -14,8 +14,8 @@ export const CELULAR_375 = { ...CELULAR, viewport: { width: 375, height: 667 } }
 export const CELULAR_455 = { ...CELULAR, viewport: { width: 455, height: 844 } }
 export const DESKTOP = { viewport: { width: 1440, height: 900 } }
 
-// O nome entra em até 440 ms: 40 ms + 2 × 40 ms de espera e 320 ms de decodificação (componentes/Hero.tsx). A passagem do
-// play leva 380 ms. O getAnimations() cobre qualquer animação finita que sobrar.
+// O nome entra em até 440 ms: 40 ms + 2 × 40 ms de espera e 320 ms de decodificação (componentes/Hero.tsx). O
+// getAnimations() cobre qualquer animação finita que sobrar.
 const ENTRADA_MS = 800
 
 /**
@@ -41,13 +41,49 @@ export async function esperarEntrada(page: Page): Promise<void> {
   )
 }
 
-/** Aperta o play e espera todas as camadas da arte montarem e a página assentar de novo. */
+/** Aperta o play e espera as camadas da arte montarem, o mundo acabar de nascer e a página assentar de novo. */
 export async function ligar(page: Page): Promise<void> {
   await page.getByTestId('ligar-animacoes').click()
-  await page.locator('[data-modo="ligado"][data-camadas="todas"]').waitFor({ state: 'attached' })
+  await page.locator('[data-modo="ligado"][data-camadas="todas"][data-entrada="fim"]').waitFor({ state: 'attached' })
   // Parado sobre a tecla, o ponteiro passaria por cima de cartões e botões quando o teste rolasse a página.
   await page.mouse.move(0, 0)
   await esperarEntrada(page)
+}
+
+/**
+ * Anota por onde `data-entrada` passa a partir de agora. O anel dura cerca de um segundo: quem só olha de vez em quando
+ * pode chegar depois de ele acabar.
+ */
+export async function anotarEntrada(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const entradas: string[] = []
+    Object.assign(window, { __entradas: entradas })
+    const pagina = document.querySelector<HTMLElement>('.sinapse-invol')
+    if (!pagina) return
+    new MutationObserver(() => entradas.push(pagina.dataset.entrada ?? '')).observe(pagina, {
+      attributeFilter: ['data-entrada'],
+    })
+  })
+  return () => page.evaluate(() => (window as unknown as { __entradas: string[] }).__entradas)
+}
+
+/** Espera o mundo vermelho aparecer: um worker o prepara depois do play. */
+export async function esperarMundo(page: Page): Promise<void> {
+  await page.locator('canvas.sinapse-fundo[data-mundo="pronto"]').waitFor({ state: 'attached' })
+}
+
+/** Espera dois quadros: a rolagem já foi pintada, e cada Dendê já sabe se entrou na tela ou saiu dela. */
+export async function esperarRolagem(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((seguir) => requestAnimationFrame(() => requestAnimationFrame(seguir))))
+}
+
+/** Espera a revelação das seções à vista: por alguns quadros, ela desloca textos e botões. */
+export async function esperarRevelar(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+  )
 }
 
 export type TextoDoMain = { visivel: string; porNo: string; oculto: string; h1: number }

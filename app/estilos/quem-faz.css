@@ -1,10 +1,5 @@
 /* Quem faz: documento de quem faz, placa de hardware (LCD, RAM DIMM e linha direta) e trechos flutuantes. */
 
-/* "Quem faz" fica num azul mais aberto, o do meio do céu, meio transparente sobre o quadriculado. */
-.sinapse-sobre {
-  background: color-mix(in srgb, var(--color-sinapse-ceu) 22%, transparent);
-}
-
 .sinapse-sobre-grade {
   display: grid;
   gap: 32px;
@@ -423,39 +418,11 @@
   --trilha-via-h: 15px;
 }
 
-.sinapse-ram-mascote {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  flex-shrink: 0;
-  margin-right: 4px;
-  margin-bottom: -6px;
-}
-
-.sinapse-ram-mascote-btn {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sinapse-ram-mascote-btn .sinapse-mascote {
-  width: 48px;
-  height: 48px;
-  display: block;
-  image-rendering: pixelated;
-}
-
+/* Acima do rosa, que trabalha em pé sobre o pente. */
 .sinapse-ram-balao {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 34px);
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 700;
@@ -485,7 +452,7 @@
   background: var(--color-sinapse-rosa);
 }
 
-/* Memória RAM no slot DIMM: 8 chips clicáveis com DLK em ASCII, pinos, chanfro-chave e endereço em attr(). */
+/* Memória RAM no slot DIMM: 8 chips clicáveis com os bytes da visita, pinos, chanfro-chave e endereço em attr(). */
 .sinapse-ram {
   position: relative;
 }
@@ -533,11 +500,10 @@
   transition: border-color var(--dur-sinapse-curta) var(--ease-sinapse-pixel);
 }
 
-/* Visor holográfico 32-bit "DLK" acima dos 8 chips DIMM (degraus inteiros 1x/2x/3x — Zero Mixels). */
+/* Visor: duas linhas de bytes, cada par em cima do chip que o guarda. A altura é múltipla de 2 px, o lado da célula. */
 .sinapse-ram-visor {
   position: relative;
-  display: grid;
-  place-items: center;
+  height: 54px;
   margin-bottom: 5px;
   background: var(--color-sinapse-fundo-baixo);
   border: 1px solid color-mix(in srgb, var(--color-sinapse-azul) 38%, transparent);
@@ -548,26 +514,13 @@
   border-color: color-mix(in srgb, var(--color-sinapse-rosa) 48%, transparent);
 }
 
-.sinapse-ram-holograma {
-  display: block;
-  width: 120px;
-  height: 27px;
+.sinapse-ram-digitos {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
   image-rendering: pixelated;
   pointer-events: none;
-}
-
-@media (min-width: 360px) {
-  .sinapse-ram-holograma {
-    width: 240px;
-    height: 54px;
-  }
-}
-
-@media (min-width: 1000px) {
-  .sinapse-ram-holograma {
-    width: 360px;
-    height: 81px;
-  }
 }
 
 /* Entalhes laterais da placa do pente de RAM. */
@@ -673,8 +626,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+  min-height: 24px;
   margin-top: 10px;
+  white-space: nowrap;
 }
 
 .sinapse-ram-endereco {
@@ -704,7 +659,79 @@
 }
 
 .sinapse-ram-legenda::before {
-  content: attr(data-ascii);
+  content: attr(data-legenda);
+}
+
+@media (max-width: 359px) {
+  .sinapse-ram-endereco,
+  .sinapse-ram-legenda {
+    padding-inline: 0;
+    letter-spacing: 0;
+  }
+}
+
+/* O endereço aberto em bits: linha, batida e chip, que é como a memória o lê. */
+.sinapse-ram-aberto {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sinapse-ram-parte {
+  --parte: var(--color-sinapse-azul);
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding-bottom: 20px;
+  color: var(--parte);
+}
+
+.sinapse-ram-parte[data-parte="batida"] {
+  --parte: var(--color-sinapse-dourado);
+}
+
+.sinapse-ram-parte[data-parte="chip"] {
+  --parte: var(--color-sinapse-rosa);
+}
+
+.sinapse-ram-parte::after {
+  content: attr(data-rotulo);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  white-space: nowrap;
+}
+
+.sinapse-ram-parte[data-parte="chip"]::after {
+  left: auto;
+  right: 0;
+}
+
+.sinapse-ram-parte i {
+  width: clamp(11px, 3.6vw, 16px);
+  height: 18px;
+  font-style: normal;
+  line-height: 18px;
+  text-align: center;
+  background: color-mix(in srgb, var(--parte) 16%, var(--color-sinapse-fundo-baixo));
+}
+
+.sinapse-ram-parte i::before {
+  content: attr(data-v);
+}
+
+.sinapse-ram-parte i[data-v="1"] {
+  color: var(--color-sinapse-fundo-baixo);
+  background: var(--parte);
+}
+
+/* Separa os bits de quatro em quatro, como o hexadecimal os agrupa. */
+.sinapse-ram-parte[data-parte="linha"] i:nth-child(4n + 5) {
+  margin-left: 4px;
 }
 
 .sinapse-placa-base {
@@ -1034,14 +1061,12 @@
     padding: 24px;
   }
 
-  .sinapse-ram-mascote-btn {
-    width: 96px;
-    height: 96px;
+  .sinapse-ram-balao {
+    bottom: calc(100% + 62px);
   }
 
-  .sinapse-ram-mascote-btn .sinapse-mascote {
-    width: 96px;
-    height: 96px;
+  .sinapse-ram-visor {
+    height: 84px;
   }
 
   .sinapse-ram-chips {

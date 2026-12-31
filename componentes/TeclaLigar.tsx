@@ -49,6 +49,7 @@ export function TeclaLigar({
           type="button"
           className="sinapse-tecla"
           data-testid="ligar-animacoes"
+          data-acao="ligar"
           aria-label={HERO_LIGAR}
           aria-describedby={explica ? ID_BALAO : undefined}
           aria-pressed={ligado}

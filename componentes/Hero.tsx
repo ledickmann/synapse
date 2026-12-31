@@ -2,7 +2,6 @@
 
 import dynamic from 'next/dynamic'
 import {
-  useCallback,
   useRef,
   useState,
   type CSSProperties,
@@ -22,36 +21,25 @@ import {
   type AtalhoPapel,
 } from '@/lib/texto'
 import { useAtivo } from './ativo'
+import { baixarArte } from './baixar-arte'
 import { BotaoWhatsApp } from './BotaoWhatsApp'
 import { Camada } from './Camada'
-import { Decodificar } from './Decodificar'
+import { Decodificar, Letras } from './Decodificar'
 import type { EstadoArte } from './ligar'
 import { emitirFx, type CorTokenFx } from './pixel/fx'
-import { baixarPouso } from './primeira-tela'
 import { comReserva } from './tardio'
 
-function PousoReservado() {
-  return (
-    <span className="sinapse-pouso" aria-hidden="true">
-      <span className="sinapse-pouso-btn">
-        <canvas
-          className="sinapse-mascote sinapse-mascote-canvas sinapse-mascote-pousado"
-          width={48}
-          height={48}
-          data-mascote=""
-        />
-      </span>
-    </span>
-  )
+function TopoReservado() {
+  return <span className="sinapse-pouso" aria-hidden="true" />
 }
 
-const PousoDende = dynamic(
+const TopoDende = dynamic(
   () =>
     comReserva(
-      baixarPouso().then((m) => m.PousoDende),
-      PousoReservado,
+      baixarArte().then((m) => m.TopoDende),
+      TopoReservado,
     ),
-  { ssr: false, loading: PousoReservado },
+  { ssr: false, loading: TopoReservado },
 )
 
 const CORES_PAPEL: readonly CorTokenFx[] = ['acento', 'dourado', 'azul', 'pessego', 'rosa']
@@ -70,50 +58,40 @@ function PalavraGigante({
   palavra,
   indice,
   movimento,
-  aoDisparar,
 }: {
   readonly palavra: string
   readonly indice: number
   readonly movimento: boolean
-  readonly aoDisparar: () => void
 }) {
   const { ativo, props } = useAtivo()
   const [gatilho, setGatilho] = useState(0)
   const btnRef = useRef<HTMLButtonElement>(null)
   const ultimoDisparoRef = useRef(0)
 
-  const disparar = useCallback(
-    (forcar: boolean) => {
-      if (!movimento) return
-      const agora = performance.now()
-      if (!forcar && agora - ultimoDisparoRef.current < COOLDOWN_REDECOD_MS) return
-      ultimoDisparoRef.current = agora
-      setGatilho((n) => n + 1)
-      aoDisparar()
-      const rect = btnRef.current?.getBoundingClientRect()
-      if (rect && rect.width > 0 && rect.height > 0) {
-        emitirFx({
-          tipo: 'brasas',
-          rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-          cor: 'acento',
-        })
-      }
-    },
-    [movimento, aoDisparar],
-  )
+  const decodificar = () => {
+    if (!movimento) return
+    const agora = performance.now()
+    if (agora - ultimoDisparoRef.current < COOLDOWN_REDECOD_MS) return
+    ultimoDisparoRef.current = agora
+    setGatilho((n) => n + 1)
+    const rect = btnRef.current?.getBoundingClientRect()
+    if (rect && rect.width > 0 && rect.height > 0) {
+      emitirFx({
+        tipo: 'brasas',
+        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        cor: 'acento',
+      })
+    }
+  }
 
   const aoEntrar = (e: PointerEvent<HTMLButtonElement>) => {
     props.onPointerEnter(e)
-    if (e.pointerType === 'mouse') disparar(false)
+    if (e.pointerType === 'mouse') decodificar()
   }
 
   const aoFocar = (e: FocusEvent<HTMLButtonElement>) => {
     props.onFocus(e)
-    if (e.currentTarget.matches(':focus-visible')) disparar(false)
-  }
-
-  const aoClicar = () => {
-    disparar(true)
+    if (e.currentTarget.matches(':focus-visible')) decodificar()
   }
 
   return (
@@ -121,6 +99,7 @@ function PalavraGigante({
       ref={btnRef}
       type="button"
       className="sinapse-palavra-btn"
+      data-solto=""
       aria-label={`${palavra} — ${HERO_PALAVRA_ACAO}`}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -128,7 +107,7 @@ function PalavraGigante({
       onPointerLeave={props.onPointerLeave}
       onFocus={aoFocar}
       onBlur={props.onBlur}
-      onClick={aoClicar}
+      data-acao={`letra:${indice}`}
     >
       <Decodificar texto={palavra} ativo={movimento} atraso={40 + indice * 40} duracao={320} gatilho={gatilho} />
     </button>
@@ -162,6 +141,7 @@ function LinkPapel({
     <a
       href={item.href}
       className="sinapse-papel sinapse-papel-link"
+      data-acao="outro"
       style={{ '--i': indice } as CSSProperties}
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
@@ -228,11 +208,6 @@ function Marquee({
  */
 export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: PropsHero) {
   const [whatsappAtivo, setWhatsappAtivo] = useState(false)
-  const [pulsoDende, setPulsoDende] = useState(0)
-
-  const pulsarDende = useCallback(() => {
-    setPulsoDende((n) => n + 1)
-  }, [])
 
   return (
     <section className="sinapse-hero" id="topo" aria-labelledby="sinapse-h1">
@@ -240,18 +215,18 @@ export function Hero({ arte, movimento, raioX, tecla, aoSelecionarServico }: Pro
         {NOME_GIGANTE.map((palavra, i) => (
           <span key={palavra} className="sinapse-nome-linha" style={{ '--i': i } as CSSProperties}>
             {arte === 'fora' ? (
-              <span className="sinapse-palavra">{palavra}</span>
+              <span className="sinapse-palavra" data-solto="">
+                <Letras texto={palavra} />
+              </span>
             ) : (
-              <PalavraGigante palavra={palavra} indice={i} movimento={movimento} aoDisparar={pulsarDende} />
-            )}
-            {i === 0 && (
-              <Camada arte={arte} reserva={<PousoReservado />}>
-                <PousoDende movimento={movimento} heroAtivo={whatsappAtivo} pulsoExterno={pulsoDende} />
-              </Camada>
+              <PalavraGigante palavra={palavra} indice={i} movimento={movimento} />
             )}
             {i === NOME_GIGANTE.length - 1 && tecla}
           </span>
         ))}
+        <Camada arte={arte} reserva={<TopoReservado />}>
+          <TopoDende movimento={movimento} heroAtivo={whatsappAtivo} />
+        </Camada>
       </p>
       <Marquee movimento={movimento} aoSelecionarServico={aoSelecionarServico} />
       <div className="sinapse-hero-texto">

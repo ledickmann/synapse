@@ -402,7 +402,7 @@ export const SPRITE_MINI_NEURONIO: SpritePixel = {
 }
 
 /**
- * Losango Diamond Wipe (7x7 -> 14x14 em 2x, 3 quadros) para o atalho "Rever abertura" no rodapé.
+ * Losango (7x7 -> 14x14 em 2x, 3 quadros) para o atalho "Rever abertura" no rodapé.
  */
 export const SPRITE_LOSANGO_REPLAY: SpritePixel = {
   id: 'losango-replay',

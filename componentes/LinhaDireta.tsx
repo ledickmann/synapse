@@ -31,6 +31,7 @@ export function LinhaDireta({
     <a
       href={WHATSAPP_HREF}
       className="sinapse-direta"
+      data-acao="direta"
       data-efeito=""
       data-ativo={ativo ? 'true' : 'false'}
       {...eventos}

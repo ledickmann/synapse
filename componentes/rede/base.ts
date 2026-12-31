@@ -1,12 +1,12 @@
 import { REDE_PALAVRAS } from '@/lib/texto'
-import { calcularPistaOperador, type GeometriaRede } from './geometria'
+import type { GeometriaRede } from './geometria'
 import { BLOCOS, ENTRADAS, GRADE } from './modelo'
 import type { PaletaRede } from './paleta'
 import { CONEXOES_BASE_CELULAR, CONEXOES_BASE_DESKTOP, controleBezierVertical } from './sinapses'
 
 // Camada base estática (offscreen) do painel de hardware da rede neural:
 // barra superior de telemetria, micro-grade PCB, barramentos laterais perfurados, etiquetas-chip
-// do canal esquerdo, pista do operador, câmaras ópticas com subgrade 3×3, barramento escalonado
+// do canal esquerdo, câmaras ópticas com subgrade 3×3, barramento escalonado
 // em 4 pistas e curvas Bézier estruturais podadas em 3 lotes.
 
 /** Posição horizontal e dimensões das etiquetas-chip do canal esquerdo de telemetria (desktop). */
@@ -227,23 +227,6 @@ function desenharEstagioOpticoBase(
 ) {
   const { celular, sensor, pooling, conector, pistasPoolingY, posicoes, raiosNo } = geo
 
-  // Pista do Dendê operador com doca e travas laterais 2×4.
-  const { inicioX, destinoY } = calcularPistaOperador(geo)
-  const pistaY = destinoY + 42
-  ctx.fillStyle = paleta.linha
-  ctx.fillRect(inicioX + 2, pistaY, 34, 2)
-  ctx.fillStyle = paleta.ceu
-  ctx.fillRect(inicioX, pistaY - 2, 2, 4)
-  ctx.fillRect(inicioX + 36, pistaY - 2, 2, 4)
-  ctx.strokeStyle = paleta.corLinhaSutil
-  ctx.lineWidth = 1
-  ctx.setLineDash([3, 3])
-  ctx.beginPath()
-  ctx.moveTo(inicioX + 38, pistaY + 0.5)
-  ctx.lineTo(conector.x - 4, pistaY + 0.5)
-  ctx.stroke()
-  ctx.setLineDash([])
-
   // Moldura dupla da câmara óptica 12×12 com cantoneiras e subgrade 3×3.
   const sx = sensor.x - 5
   const sy = sensor.y - 5
@@ -267,7 +250,7 @@ function desenharEstagioOpticoBase(
     ctx.fillRect(sensor.x, gy, sensor.w, 1)
   }
 
-  // Soquete de 3 pinos horizontais na lateral esquerda da câmara (alvo do axônio).
+  // Soquete de 3 pinos horizontais na lateral esquerda da câmara .
   ctx.fillStyle = paleta.linha
   ctx.fillRect(conector.x - 2, conector.y - 7, 6, 15)
   ctx.fillStyle = paleta.baixo

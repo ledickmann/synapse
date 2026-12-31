@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
-import { CELULAR_375, DESKTOP, esperarEntrada, ligar } from '../tests/comum.ts'
+import { CELULAR_375, DESKTOP, esperarEntrada, esperarMundo, ligar } from '../tests/comum.ts'
 
 type Estado = 'hero' | 'pico' | 'trabalhos' | 'quem' | 'final'
 
@@ -111,7 +111,7 @@ async function trabalhos(page: Page, contexto: string): Promise<void> {
   })
 }
 
-/** Seção Quem faz no alto da tela, aguardando revelação e fim da rajada inicial da RAM. */
+/** Seção Quem faz no alto da tela, com a revelação e o pulso das trilhas concluídos. */
 async function quem(page: Page, contexto: string): Promise<void> {
   const secao = page.locator('#quem')
   if ((await secao.count()) === 0) {
@@ -134,10 +134,7 @@ async function quem(page: Page, contexto: string): Promise<void> {
         )
       })
       if (emTransicao) return false
-      return (
-        raiz.querySelectorAll('.sinapse-ram-chip i[data-aceso]').length === 0 &&
-        raiz.querySelector('.sinapse-sobre-dados')?.getAttribute('data-pulso') === 'nenhum'
-      )
+      return raiz.querySelector('.sinapse-sobre-dados')?.getAttribute('data-pulso') === 'nenhum'
     },
     undefined,
     { timeout: 8000 },
@@ -157,7 +154,10 @@ async function capturarLargura(navegador: Browser, modo: Modo, largura: number, 
   try {
     await page.goto(`${BASE}/`)
     await esperarEntrada(page)
-    if (modo === 'ligado') await ligar(page)
+    if (modo === 'ligado') {
+      await ligar(page)
+      await esperarMundo(page)
+    }
     await capturar(page, `${prefixo}hero-${largura}.png`)
     for (const [estado, executar] of [
       ['pico', pico],

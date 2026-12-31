@@ -118,7 +118,11 @@ test.describe('X12 play', () => {
         page
           .locator('.sinapse-pausa-metamorfose-tira')
           .evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41 / 16)
+      /** Quanto a capa desceu no poço, em pixels: 0 é a tecla para cima. */
+      const descida = () =>
+        page.locator('.sinapse-tecla-capa').evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)
       expect(await quadroDoIcone(), 'desenho de play com a tecla solta').toBeCloseTo(0)
+      expect(await descida(), 'desligada, a tecla fica para cima').toBe(0)
       await expect(tecla(page)).toHaveAccessibleName('Ligar animações')
 
       await page.evaluate(() => {
@@ -164,6 +168,9 @@ test.describe('X12 play', () => {
       expect(tempos.modo - tempos.acao, 'da ação ao modo ligado (ms)').toBeLessThanOrEqual(100)
       expect(tempos.canvas - tempos.acao, 'da ação ao primeiro canvas pintado (ms)').toBeLessThanOrEqual(1200)
       await expect.poll(quadroDoIcone, 'desenho de pausa com a tecla ligada').toBeCloseTo(-4)
+      await page.mouse.move(0, 0)
+      await tecla(page).evaluate((el) => el.blur())
+      await expect.poll(descida, 'ligada, a tecla fica apertada').toBe(8)
     })
   }
 
@@ -282,7 +289,7 @@ test.describe('X12 play', () => {
     await expect(page.locator('.sinapse-rede-telemetria'), 'desligar devolve o começo').toHaveText(
       'Toque num serviço: a rede tenta reconhecer o desenho dele.',
     )
-    await expect(page.locator('.sinapse-rede-restaurar')).toHaveCount(0)
+    await expect(page.locator('.sinapse-rede-restaurar')).toHaveAttribute('aria-disabled', 'true')
   })
 
   test('X12: ligar de novo não repete o que a pessoa fez antes', async ({ page }) => {
@@ -323,8 +330,8 @@ test.describe('X12 play', () => {
     await esperarEntrada(page)
     await page.getByRole('button', { name: 'Rever abertura' }).click()
     await expect(invol(page)).toHaveAttribute('data-modo', 'ligado')
-    await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(1)
-    await expect(page.locator('.sinapse-boot-canvas')).toHaveCount(0, { timeout: 4000 })
+    await expect(invol(page)).toHaveAttribute('data-entrada', 'fim')
+    await expect(page.locator('canvas.sinapse-fundo')).toHaveAttribute('data-mundo', 'pronto')
   })
 
   test('X12: play e desliga dez vezes seguidas termina no estado do último clique', async ({ page }) => {
@@ -381,12 +388,12 @@ test.describe('X12 menos movimento', () => {
 
     await ligar(page)
     await expect(invol(page)).toHaveAttribute('data-motion', 'reduzido')
-    await expect(page.locator('.sinapse-boot-canvas'), 'sem passagem animada').toHaveCount(0)
     const dendes = page.locator('canvas[data-mascote]')
     await expect(dendes).toHaveCount(7)
     for (let i = 0; i < 7; i++) {
       const dende = dendes.nth(i)
-      await dende.scrollIntoViewIfNeeded()
+      // O azul da rede só aparece quando a rede é montada, na rolagem: até lá, rola-se até quem o contém.
+      await dende.evaluate((el) => el.parentElement?.scrollIntoView({ block: 'center', behavior: 'instant' }))
       const ler = () =>
         dende.evaluate((el) => {
           if (!(el instanceof HTMLCanvasElement)) return { pintados: 0, quadro: '' }
@@ -403,30 +410,28 @@ test.describe('X12 menos movimento', () => {
     expect(await animacoesRodando(page)).toBe(0)
   })
 
-  test('X12: a passagem do play não toca sozinha quando o aparelho deixa de pedir menos movimento', async ({
-    page,
-  }) => {
+  test('X12: a entrada não toca sozinha quando o aparelho deixa de pedir menos movimento', async ({ page }) => {
     await page.goto('/')
     await esperarEntrada(page)
     await ligar(page)
     await page.evaluate(() => {
-      const registro = { cortinas: 0 }
+      const registro = { entradas: 0 }
       Object.assign(window, { __registro: registro })
-      new MutationObserver((mudancas) => {
-        for (const no of mudancas.flatMap((m) => Array.from(m.addedNodes))) {
-          if (no instanceof Element && no.matches('.sinapse-boot-canvas')) registro.cortinas += 1
-        }
-      }).observe(document.body, { childList: true, subtree: true })
+      const pagina = document.querySelector('.sinapse-invol')
+      if (!pagina) return
+      new MutationObserver(() => {
+        if (pagina.getAttribute('data-entrada') === 'tocando') registro.entradas += 1
+      }).observe(pagina, { attributes: true, attributeFilter: ['data-entrada'] })
     })
-    const cortinas = () =>
-      page.evaluate(() => (window as unknown as { __registro: { cortinas: number } }).__registro.cortinas)
+    const entradas = () =>
+      page.evaluate(() => (window as unknown as { __registro: { entradas: number } }).__registro.entradas)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect(invol(page)).toHaveAttribute('data-motion', 'normal')
     await expect(page.locator('canvas.sinapse-fundo')).toHaveCount(1)
-    expect(await cortinas(), 'cortina sem ninguém pedir').toBe(0)
+    expect(await entradas(), 'entrada sem ninguém pedir').toBe(0)
 
     await page.getByRole('button', { name: 'Rever abertura' }).click()
-    await expect.poll(cortinas, 'cortina pedida').toBe(1)
+    await expect.poll(entradas, 'entrada pedida').toBe(1)
   })
 })
 

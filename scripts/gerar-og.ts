@@ -2,29 +2,18 @@
 // já instalado, tokens de `app/tokens.css` (G26), textos de `lib/` e fontes locais do build (`out/`).
 // Uso: pnpm build && pnpm gerar:og
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
 import { CIDADE, MONOGRAMA_PECAS, MONOGRAMA_VIEWBOX, NOME_COMPLETO } from '../lib/marca.ts'
+import { carregarPaleta, codificarPngRgba, registrarResolvedorProjeto } from './imagem.ts'
 
-// Permite que `node scripts/gerar-og.ts` importe módulos de `lib/` que usam imports relativos sem `.ts`.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try {
-      return nextResolve(specifier, context)
-    } catch (erro) {
-      if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier)) {
-        return nextResolve(`${specifier}.ts`, context)
-      }
-      throw erro
-    }
-  },
-})
+const RAIZ = path.resolve(import.meta.dirname, '..')
+registrarResolvedorProjeto(RAIZ)
 
 const { OG_ALTURA, OG_LARGURA } = await import('../lib/metadados.ts')
 const { APOIO, H1, ROTULOS_SERVICOS_CURTOS } = await import('../lib/texto.ts')
+const { pintarMundoDaPrevia } = await import('./mundo-og.ts')
 
-const RAIZ = path.resolve(import.meta.dirname, '..')
 const ARQUIVO_TOKENS = path.join(RAIZ, 'app', 'tokens.css')
 const PASTA_CHUNKS = path.join(RAIZ, 'out', '_next', 'static', 'chunks')
 const PASTA_MEDIA = path.join(RAIZ, 'out', '_next', 'static', 'media')
@@ -32,6 +21,10 @@ const SAIDA_PNG = path.join(RAIZ, 'public', 'opengraph-image.png')
 
 const LIMITE_WHATSAPP_BYTES = 600_000
 const META_PESO_BYTES = 250_000
+
+/** Lado de uma célula do mundo, e a moldura do texto, em pixels da prévia: a quina dela é onde o Dendê bate. */
+const CELULA = 3
+const MOLDURA = { x: 30, y: 96, w: 786, h: 504 } as const
 const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const
 
 const TOKENS_NECESSARIOS = [
@@ -42,7 +35,6 @@ const TOKENS_NECESSARIOS = [
   'azul',
   'linha',
   'acento',
-  'brasa',
   'pessego',
   'dourado',
   'estrela',
@@ -131,7 +123,7 @@ function lerFontesLocaisDoBuild(): { readonly css: string; readonly carregadas: 
 }
 
 /** Monta o HTML autocontido da prévia 1200×630 seguindo a direção visual Sinapse sem padrões G22. */
-function montarHtmlOg(tokens: Map<string, string>, cssFontes: string): string {
+function montarHtmlOg(tokens: Map<string, string>, cssFontes: string, mundo: string): string {
   const c = (nome: NomeToken) => cor(tokens, nome)
   const tituloEscapado = escaparHtml(H1)
   const apoioEscapado = escaparHtml(APOIO)
@@ -161,44 +153,22 @@ html, body {
   position: relative;
   width: ${OG_LARGURA}px;
   height: ${OG_ALTURA}px;
-  padding: 28px;
-  background-color: ${c('fundo')};
-  background-image:
-    repeating-linear-gradient(90deg, color-mix(in srgb, ${c('linha')} 28%, transparent) 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(0deg, color-mix(in srgb, ${c('linha')} 28%, transparent) 0 1px, transparent 1px 40px),
-    linear-gradient(180deg, ${c('fundo-baixo')} 0 16%, ${c('fundo')} 16% 84%, ${c('fundo-alto')} 84% 94%, ${c('brasa')} 94% 98%, ${c('acento')} 98% 100%);
+  background: url(${mundo}) 0 0 / 100% 100%;
+  image-rendering: pixelated;
 }
 .moldura {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  padding: 42px 52px 38px;
+  position: absolute;
+  left: ${MOLDURA.x}px;
+  top: ${MOLDURA.y}px;
+  width: ${MOLDURA.w}px;
+  height: ${MOLDURA.h}px;
+  padding: 30px 34px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   background: ${c('fundo-baixo')};
-  background-image:
-    repeating-linear-gradient(90deg, color-mix(in srgb, ${c('linha')} 12%, transparent) 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(0deg, color-mix(in srgb, ${c('linha')} 12%, transparent) 0 1px, transparent 1px 40px);
-  border: 2px solid ${c('ceu')};
-  box-shadow: 8px 8px 0 color-mix(in srgb, ${c('fundo-baixo')} 85%, transparent);
-}
-.parafuso {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background: ${c('dourado')};
-}
-.parafuso-te { top: 10px; left: 10px; }
-.parafuso-td { top: 10px; right: 10px; }
-.parafuso-be { bottom: 10px; left: 10px; }
-.parafuso-bd { bottom: 10px; right: 10px; }
-.rede-decorativa {
-  position: absolute;
-  right: 52px;
-  top: 132px;
-  width: 210px;
-  height: 290px;
+  border: 3px solid ${c('ceu')};
+  border-left: 9px solid ${c('acento')};
 }
 .topo {
   position: relative;
@@ -252,13 +222,6 @@ html, body {
   height: 10px;
   background: ${c('acento')};
 }
-.centro {
-  position: relative;
-  z-index: 1;
-  max-width: 830px;
-  padding: 20px 0 20px 26px;
-  border-left: 6px solid ${c('acento')};
-}
 h1 {
   font-family: "Archivo Black", sans-serif;
   font-size: 56px;
@@ -268,7 +231,6 @@ h1 {
 }
 .apoio {
   margin-top: 18px;
-  max-width: 780px;
   font-size: 23px;
   font-weight: 500;
   line-height: 1.38;
@@ -281,7 +243,7 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding-top: 22px;
+  padding-top: 20px;
   border-top: 2px solid ${c('linha')};
 }
 .servicos {
@@ -329,28 +291,6 @@ h1 {
 <body>
   <div class="palco">
     <div class="moldura">
-      <span class="parafuso parafuso-te"></span>
-      <span class="parafuso parafuso-td"></span>
-      <span class="parafuso parafuso-be"></span>
-      <span class="parafuso parafuso-bd"></span>
-
-      <svg class="rede-decorativa" viewBox="0 0 210 290" fill="none" aria-hidden="true">
-        <path d="M40 36 H105 V92 H168" stroke="${c('linha')}" stroke-width="3" />
-        <path d="M40 144 H105 V92" stroke="${c('ceu')}" stroke-width="3" />
-        <path d="M40 144 H168" stroke="${c('linha')}" stroke-width="3" />
-        <path d="M40 248 H105 V196 H168" stroke="${c('linha')}" stroke-width="3" />
-        <path d="M105 92 V196" stroke="${c('azul')}" stroke-width="3" />
-        <rect x="30" y="26" width="20" height="20" fill="${c('fundo-alto')}" stroke="${c('azul')}" stroke-width="3" />
-        <rect x="30" y="134" width="20" height="20" fill="${c('fundo-alto')}" stroke="${c('dourado')}" stroke-width="3" />
-        <rect x="30" y="238" width="20" height="20" fill="${c('fundo-alto')}" stroke="${c('pessego')}" stroke-width="3" />
-        <rect x="97" y="84" width="16" height="16" fill="${c('azul')}" />
-        <rect x="97" y="136" width="16" height="16" fill="${c('acento')}" />
-        <rect x="97" y="188" width="16" height="16" fill="${c('dourado')}" />
-        <rect x="158" y="82" width="20" height="20" fill="${c('azul')}" />
-        <rect x="158" y="134" width="20" height="20" fill="${c('dourado')}" />
-        <rect x="158" y="186" width="20" height="20" fill="${c('pessego')}" />
-      </svg>
-
       <header class="topo">
         <div class="marca">
           <svg class="monograma" viewBox="${MONOGRAMA_VIEWBOX}" aria-hidden="true">
@@ -369,7 +309,7 @@ h1 {
         </div>
       </header>
 
-      <main class="centro">
+      <main>
         <h1>${tituloEscapado}</h1>
         <p class="apoio">${apoioEscapado}</p>
       </main>
@@ -382,7 +322,7 @@ h1 {
         </div>
         <div class="whatsapp">
           <span class="whatsapp-led"></span>
-          <span>Atendimento direto pelo WhatsApp</span>
+          <span>WhatsApp</span>
         </div>
       </footer>
     </div>
@@ -416,7 +356,17 @@ function validarPng(buffer: Buffer): { readonly largura: number; readonly altura
 
 const tokens = lerTokensDeCor()
 const { css: cssFontes, carregadas } = lerFontesLocaisDoBuild()
-const html = montarHtmlOg(tokens, cssFontes)
+const [w, h] = [OG_LARGURA / CELULA, OG_ALTURA / CELULA]
+const mundo = pintarMundoDaPrevia(carregarPaleta(ARQUIVO_TOKENS), {
+  w,
+  h,
+  k: CELULA,
+  bulbo: { x: 341, y: 72 },
+  canto: { x: (MOLDURA.x + MOLDURA.w) / CELULA - 3, y: MOLDURA.y / CELULA - 1 },
+  voador: { x: 266, y: 84 },
+})
+const imagem = codificarPngRgba(mundo.rgba, w, h).toString('base64')
+const html = montarHtmlOg(tokens, cssFontes, `data:image/png;base64,${imagem}`)
 
 mkdirSync(path.dirname(SAIDA_PNG), { recursive: true })
 

@@ -1,4 +1,4 @@
-/* Sinapse: base, carregamento, cabeçalho, hero, seções, trabalhos, perguntas, contato e rodapé.
+/* Sinapse: base, cabeçalho, hero, seções, trabalhos, perguntas, contato e rodapé.
    As cores vêm só dos tokens em app/tokens.css (G26).
    Estilos de mascote, rede neural/serviços, Quem faz, tecla e site calmo vivem em app/estilos/*.css. */
 
@@ -109,34 +109,61 @@ main#conteudo-principal:focus {
   position: relative;
   min-height: 100svh;
   overflow-x: clip;
-  /* Quadriculado em CSS: vale sem JavaScript e com movimento reduzido; o canvas cobre quando entra. */
-  background-color: var(--color-sinapse-fundo);
-  /* Sem JavaScript: a nebulosa em faixas, do marinho ao marrom, com a textura em pixels por cima. */
-  background-image:
-    repeating-conic-gradient(var(--color-sinapse-fundo-alto) 0 25%, transparent 0 50%),
-    linear-gradient(
-      180deg,
-      var(--color-sinapse-fundo-baixo),
-      var(--color-sinapse-fundo) 35%,
-      var(--color-sinapse-ceu) 62%,
-      var(--color-sinapse-acento) 70%,
-      var(--color-sinapse-brasa) 80%,
-      var(--color-sinapse-ferrugem) 90%,
-      var(--color-sinapse-marrom)
-    );
-  background-size:
-    40px 40px,
-    100% 100vh;
-  background-attachment: scroll, fixed;
+  background: var(--color-sinapse-fundo);
 }
 
-.sinapse-fundo {
+/* Até o mundo cobrir a tela, por trás dele ainda está a página calma, com o Contato na cor dele. */
+.sinapse-invol[data-entrada="tocando"] {
+  background: linear-gradient(
+    to top,
+    var(--color-sinapse-marrom) var(--alto-do-contato, 0px),
+    var(--color-sinapse-fundo) 0
+  );
+}
+
+.sinapse-invol[data-entrada="fim"] {
+  background: var(--color-sinapse-marrom);
+}
+
+/* Na altura maior da janela, a barra do navegador que some ao rolar não muda o tamanho do canvas. */
+.sinapse-mundo {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0 0 auto;
   z-index: 0;
-  max-width: none;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
   pointer-events: none;
+}
+
+@keyframes sinapse-piscar {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A sinapse fica presa à página, e não à tela: o cabo não treme ao rolar. */
+.sinapse-cabos {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sinapse-voador {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sinapse-fundo,
+.sinapse-cabos-tela,
+.sinapse-voador {
+  display: block;
+  max-width: none;
   image-rendering: pixelated;
 }
 
@@ -147,22 +174,21 @@ main#conteudo-principal:focus {
   z-index: 1;
 }
 
-/* ---------- Passagem do play (cortina em losangos no canvas) ---------- */
-
-.sinapse-boot-canvas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 60;
-  max-width: none;
+/* O que os Dendês lançam passa por cima de tudo, sem receber clique nem alargar a página. */
+.sinapse-voos {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: clip;
   pointer-events: none;
-  image-rendering: pixelated;
 }
 
-@keyframes sinapse-piscar {
-  50% {
-    opacity: 0;
-  }
+.sinapse-voo,
+.sinapse-visita,
+.sinapse-carga {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
 }
 
 /* ---------- Cabeçalho ---------- */
@@ -468,28 +494,6 @@ main#conteudo-principal:focus {
   overflow: visible;
 }
 
-.sinapse-passeio-btn {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  margin-top: -22px;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sinapse-passeio-btn .sinapse-mascote {
-  width: 40px;
-  height: 40px;
-  display: block;
-  image-rendering: pixelated;
-}
-
 .sinapse-dende-dica {
   position: absolute;
   left: 0;
@@ -609,7 +613,9 @@ main#conteudo-principal:focus {
   padding: calc(var(--topo) + clamp(44px, 5.4vw, 88px)) var(--gutter) 56px;
 }
 
+/* Referência do Dendê que trabalha sobre as letras. */
 .sinapse-nome {
+  position: relative;
   font-family: var(--fonte-sinapse-display), sans-serif;
   font-size: clamp(34px, 11.2vw, 150px);
   line-height: 0.86;
@@ -652,6 +658,11 @@ main#conteudo-principal:focus {
   transition: color var(--dur-sinapse-curta) var(--ease-sinapse-pulso);
 }
 
+/* A caixa das letras passa da linha: sem isto, o pé de uma palavra seria da palavra de baixo. */
+.sinapse-palavra-btn * {
+  pointer-events: none;
+}
+
 .sinapse-palavra-btn[data-ativo="true"] {
   color: var(--color-sinapse-dourado);
 }
@@ -672,50 +683,55 @@ main#conteudo-principal:focus {
   white-space: nowrap;
 }
 
-/* O Dendê 32-bit pousado na primeira linha do nome (48x48 = 1x inteiro, Zero Mixels, preserva X1). */
+/* Só a letra que a marreta tira do lugar muda de caixa: sem isto, ela poderia ir para a linha de baixo. */
+.sinapse-decod-real {
+  white-space: nowrap;
+}
+
+/* O laranja sobre o nome: a obra dele diz onde ficam o canvas, o botão e o balão. */
 .sinapse-pouso {
   position: absolute;
-  right: 0;
-  bottom: 28px;
-  width: 48px;
-  height: 48px;
-  color: var(--color-sinapse-acento);
+  inset: 0;
+  pointer-events: none;
 }
 
-@media (min-width: 768px) {
-  .sinapse-pouso {
-    bottom: 52px;
-  }
+/* Tela de um Dendê: cobre a peça em que ele trabalha, e o clique passa para ela. */
+.sinapse-obra {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
-@media (min-width: 1200px) {
-  .sinapse-pouso {
-    bottom: 64px;
-  }
-}
-
-.sinapse-pouso-btn {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
+.sinapse-dende-btn {
+  position: absolute;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
+  pointer-events: auto;
+  /* Segurar nele não abre o menu do aparelho nem marca texto, e dois toques não aproximam a página. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.sinapse-pouso-btn .sinapse-mascote {
-  width: 48px;
-  height: 48px;
-  display: block;
-  image-rendering: pixelated;
+/* O Dendê de uma seção: a obra diz onde ficam o canvas e o botão. As duas ficam por cima das peças da página. */
+.sinapse-oficio {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
+.sinapse-oficio .sinapse-obra,
+.sinapse-oficio .sinapse-dende-btn {
+  z-index: 2;
+}
+
+/* O canto que a obra marca é o de baixo, à esquerda. */
 .sinapse-balao {
   position: absolute;
-  left: calc(100% + 4px);
-  top: 0.06em;
   padding: 3px 7px;
   font-family: var(--fonte-sinapse-texto), sans-serif;
   font-size: clamp(11px, 1.25vw, 15px);
@@ -727,42 +743,15 @@ main#conteudo-principal:focus {
   background: var(--color-sinapse-dourado);
   opacity: 0;
   pointer-events: none;
-  animation: sinapse-balao 9s steps(1) infinite;
+  transform: translateY(-100%);
 }
 
 .sinapse-balao::before {
   content: attr(data-fala);
 }
 
-.sinapse-balao[data-forcado="true"] {
+.sinapse-balao[data-aberto="true"] {
   opacity: 1;
-  animation: none;
-}
-
-/* Em tela estreita ou baixa, o Dendê pousa rente ao cabeçalho fixo, que cobriria o alto do balão (X8). */
-@media (max-width: 374px) {
-  .sinapse-balao {
-    top: 8px;
-  }
-}
-
-@media (min-width: 1200px) and (max-height: 800px) {
-  .sinapse-balao {
-    top: 11px;
-  }
-}
-
-@keyframes sinapse-balao {
-  0%,
-  40%,
-  62%,
-  100% {
-    opacity: 0;
-  }
-  42%,
-  60% {
-    opacity: 1;
-  }
 }
 
 .sinapse-marquee {
@@ -830,7 +819,7 @@ main#conteudo-principal:focus {
   color: var(--color-sinapse-dourado);
 }
 
-/* O "×" entre os papéis, numa cor da nebulosa por vez: acento, dourado, azul, pêssego, rosa. */
+/* O "×" entre os papéis, numa cor da paleta por vez: acento, dourado, azul, pêssego, rosa. */
 .sinapse-papel::before {
   content: "×";
   font-weight: 700;
@@ -1284,7 +1273,13 @@ main#conteudo-principal:focus {
   transition-delay: 160ms;
 }
 
-.sinapse-secao[data-visto="true"] .sinapse-conteudo > :nth-child(4) {
+.sinapse-secao[data-visto="true"] .sinapse-conteudo > :nth-child(n + 4) {
+  transition-delay: 240ms;
+}
+
+/* O Dendê da seção só clareia: subindo por conta própria, ele chegaria fora da peça em que trabalha. */
+.sinapse-secao .sinapse-conteudo > .sinapse-oficio {
+  transform: none;
   transition-delay: 240ms;
 }
 
@@ -1296,38 +1291,6 @@ main#conteudo-principal:focus {
   font-size: clamp(24px, 8.2vw, 130px);
   width: fit-content;
   max-width: 100%;
-  padding-right: 48px;
-}
-
-.sinapse-trabalhos-mascote {
-  position: absolute;
-  right: 0;
-  top: -16px;
-  width: 40px;
-  height: 40px;
-}
-
-.sinapse-trabalhos-mascote .sinapse-mascote {
-  width: 40px;
-  height: 40px;
-  display: block;
-}
-
-@media (min-width: 1024px) {
-  .sinapse-trabalhos-titulo {
-    padding-right: 92px;
-  }
-
-  .sinapse-trabalhos-mascote {
-    top: -40px;
-    width: 80px;
-    height: 80px;
-  }
-
-  .sinapse-trabalhos-mascote .sinapse-mascote {
-    width: 80px;
-    height: 80px;
-  }
 }
 
 .sinapse-trabalhos-filtros {
@@ -1750,6 +1713,8 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-perguntas-lista {
+  position: relative;
+  z-index: 1;
   margin-top: 22px;
   display: grid;
   gap: 2px;
@@ -1857,10 +1822,8 @@ main#conteudo-principal:focus {
 
 /* ---------- Contato e rodapé ---------- */
 
-/* O contato é o penhasco da nebulosa: ferrugem iluminada em cima, marrom na base, com a crista em pixels. */
 .sinapse-contato {
   border-top: 0;
-  background: linear-gradient(180deg, var(--color-sinapse-ferrugem), var(--color-sinapse-marrom));
   overflow: visible;
 }
 
@@ -1901,16 +1864,6 @@ main#conteudo-principal:focus {
   z-index: 1;
 }
 
-.sinapse-contato-topo {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px 18px;
-  width: fit-content;
-  max-width: 100%;
-}
-
 .sinapse-contato-titulo {
   position: relative;
   display: block;
@@ -1919,46 +1872,19 @@ main#conteudo-principal:focus {
   max-width: 100%;
 }
 
-.sinapse-aceno {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  margin-bottom: 4px;
-}
-
-.sinapse-aceno-btn {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sinapse-aceno-btn .sinapse-mascote {
-  width: 48px;
-  height: 48px;
-  display: block;
-  image-rendering: pixelated;
-}
-
+/* No celular ele fala no vão entre o formulário e o botão; daí para cima, ao lado dele, onde a obra marca. */
 .sinapse-aceno-balao {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 4px);
-  padding: 4px 8px;
+  padding: 0 6px;
   font-family: var(--fonte-sinapse-texto), sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-sinapse-fundo-baixo);
   background: var(--color-sinapse-whatsapp);
-  border: 2px solid var(--color-sinapse-fundo-baixo);
-  box-shadow: 3px 3px 0 var(--color-sinapse-marrom);
+  border: 1px solid var(--color-sinapse-fundo-baixo);
   opacity: 0;
   transform: translateY(4px);
   pointer-events: none;
@@ -2061,6 +1987,7 @@ main#conteudo-principal:focus {
 }
 
 .sinapse-contato-cta {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2075,24 +2002,12 @@ main#conteudo-principal:focus {
 }
 
 @media (min-width: 768px) {
-  .sinapse-aceno-btn {
-    width: 96px;
-    height: 96px;
-  }
-
-  .sinapse-aceno-btn .sinapse-mascote {
-    width: 96px;
-    height: 96px;
-  }
-
   .sinapse-aceno-balao {
-    left: 50%;
     right: auto;
-    transform: translate(-50%, 4px);
-  }
-
-  .sinapse-aceno-balao[data-visivel="true"] {
-    transform: translate(-50%, 0);
+    padding: 4px 8px;
+    font-size: 12px;
+    border-width: 2px;
+    box-shadow: 3px 3px 0 var(--color-sinapse-marrom);
   }
 
   .sinapse-montador {
@@ -2255,7 +2170,6 @@ main#conteudo-principal:focus {
 
 @media (prefers-reduced-motion: reduce) {
   .sinapse-gaveta-mobile,
-  .sinapse-balao,
   .sinapse-marquee-trilho,
   .sinapse-trabalho-extra,
   .sinapse-nome-linha,
@@ -2281,7 +2195,6 @@ main#conteudo-principal:focus {
   .sinapse-direta-balao-tira,
   .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
   .sinapse-rede-chuvisco,
-  .sinapse-rede-restaurar,
   .sinapse-404-tira,
   .sinapse-dither-pulso,
   .sinapse-crista-brasas::before,
@@ -2312,19 +2225,13 @@ main#conteudo-principal:focus {
     transform: translateX(-64px);
   }
 
-  .sinapse-boot-canvas,
   .sinapse-fio,
   .sinapse-marquee-copia-antes {
     display: none;
   }
-
-  .sinapse-balao {
-    opacity: 1;
-  }
 }
 
 .sinapse-invol[data-motion="reduzido"] .sinapse-gaveta-mobile,
-.sinapse-invol[data-motion="reduzido"] .sinapse-balao,
 .sinapse-invol[data-motion="reduzido"] .sinapse-marquee-trilho,
 .sinapse-invol[data-motion="reduzido"] .sinapse-trabalho-extra,
 .sinapse-invol[data-motion="reduzido"] .sinapse-pergunta-corpo,
@@ -2349,7 +2256,6 @@ main#conteudo-principal:focus {
 .sinapse-invol[data-motion="reduzido"] .sinapse-direta-balao-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-perguntas-lista[data-roteando="true"] .sinapse-pergunta,
 .sinapse-invol[data-motion="reduzido"] .sinapse-rede-chuvisco,
-.sinapse-invol[data-motion="reduzido"] .sinapse-rede-restaurar,
 .sinapse-invol[data-motion="reduzido"] .sinapse-404-tira,
 .sinapse-invol[data-motion="reduzido"] .sinapse-dither-pulso,
 .sinapse-invol[data-motion="reduzido"] .sinapse-crista-brasas::before,
@@ -2386,14 +2292,9 @@ main#conteudo-principal:focus {
   transform: translateX(-64px);
 }
 
-.sinapse-invol[data-motion="reduzido"] .sinapse-boot-canvas,
 .sinapse-invol[data-motion="reduzido"] .sinapse-fio,
 .sinapse-invol[data-motion="reduzido"] .sinapse-marquee-copia-antes {
   display: none;
-}
-
-.sinapse-invol[data-motion="reduzido"] .sinapse-balao {
-  opacity: 1;
 }
 
 .sinapse-invol[data-motion="reduzido"] .sinapse-secao .sinapse-conteudo > * {

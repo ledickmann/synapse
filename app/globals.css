@@ -58,6 +58,11 @@
   img {
     height: auto;
   }
+
+  /* O `display` da regra acima, ou de qualquer classe, anularia o atributo. */
+  [hidden] {
+    display: none !important;
+  }
 }
 
 :focus-visible {

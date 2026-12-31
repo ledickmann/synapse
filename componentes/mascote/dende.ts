@@ -47,6 +47,9 @@ export type OpcoesDende = {
   readonly flip?: boolean
   readonly rim?: number
   readonly groundShadow?: boolean
+  /** Sem o braço de repouso desse lado, para `bracos.ts` pôr outro no lugar. */
+  readonly semBracoD?: boolean
+  readonly semBracoE?: boolean
 }
 
 type TipoCelula = 'copa' | 'pescoco' | 'corpo' | 'membro'
@@ -143,7 +146,7 @@ function montarRampa(opcoes: OpcoesDende, rim: number): RampaDende {
   const luzMedia = misturarRgb(opcoes.body, luzAlta, 0.48)
   const rimCor = misturarRgb(luzAlta, opcoes.estrela, 0.25 + rim * 0.45)
   const especular = misturarRgb(luzAlta, opcoes.estrela, 0.72)
-  // Contorno sel-out 1 px: escuro hue-shifted sem dupla atenuação para separar o mascote de estrelas/nebulosa.
+  // Contorno sel-out 1 px: escuro hue-shifted sem dupla atenuação para separar o mascote das estrelas e dos neurônios do fundo.
   const selOutQuente = misturarRgb(profunda, opcoes.fundo, 0.42)
   const selOutFrio = misturarRgb(opcoes.fundo, profunda, 0.28)
   return {
@@ -229,7 +232,7 @@ function desenharSombraContato(f: QuadroDual, baseX: number, baseY: number, crou
 
 function desenharSelOut(f: QuadroDual, baseX: number, baseY: number, rampa: RampaDende, flip: boolean): void {
   // Contorno 1 px completo (4-vizinhos) sobre a máscara binária reutilizável (zero strings alocadas).
-  // Separa a silhueta do Dendê de estrelas/nebulosa mantendo chanfros côncavos levemente mais suaves.
+  // Separa a silhueta do Dendê das estrelas e dos neurônios do fundo mantendo chanfros côncavos levemente mais suaves.
   aplicarContorno1px(
     f,
     MASCARA_OCUPADOS,
@@ -492,7 +495,7 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
         }
       } else if (c <= 2) {
         // Dendrito basal esquerdo afilado (substituído no espreguiçar).
-        if (pose === 'espreguicar') continue
+        if (pose === 'espreguicar' || opcoes.semBracoE) continue
         const dx = crouch === 1 ? -1 : 0
         const dy = crouch === -1 ? -1 : 0
         if (r === 12) {
@@ -506,7 +509,7 @@ export function desenharDende(f: QuadroDual, ox: number, oy: number, opcoes: Opc
           adicionar(x0 + dx, y0 + 1 + dy, 'membro')
         }
       } else if (c >= 10) {
-        if (wave !== 0 || pose === 'espreguicar' || pose === 'polir') continue
+        if (wave !== 0 || pose === 'espreguicar' || pose === 'polir' || opcoes.semBracoD) continue
         const dx = crouch === 1 ? 1 : 0
         const dy = crouch === -1 ? -1 : 0
         if (r === 12) {
