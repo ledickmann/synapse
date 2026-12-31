@@ -50,6 +50,23 @@ export async function ligar(page: Page): Promise<void> {
   await esperarEntrada(page)
 }
 
+/**
+ * Anota por onde `data-entrada` passa a partir de agora. O anel dura cerca de um segundo: quem só olha de vez em quando
+ * pode chegar depois de ele acabar.
+ */
+export async function anotarEntrada(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const entradas: string[] = []
+    Object.assign(window, { __entradas: entradas })
+    const pagina = document.querySelector<HTMLElement>('.sinapse-invol')
+    if (!pagina) return
+    new MutationObserver(() => entradas.push(pagina.dataset.entrada ?? '')).observe(pagina, {
+      attributeFilter: ['data-entrada'],
+    })
+  })
+  return () => page.evaluate(() => (window as unknown as { __entradas: string[] }).__entradas)
+}
+
 /** Espera o mundo vermelho aparecer: um worker o prepara depois do play. */
 export async function esperarMundo(page: Page): Promise<void> {
   await page.locator('canvas.sinapse-fundo[data-mundo="pronto"]').waitFor({ state: 'attached' })

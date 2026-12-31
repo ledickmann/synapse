@@ -10,6 +10,7 @@ import { CIDADES_REGIAO, HORARIO_ATENDIMENTO, PERFIL_LINKEDIN, SERVICOS } from '
 import { ERRO_RECARREGAR, ERRO_TEXTO, ERRO_TITULO, NAV, REDE_TELEMETRIA_PADRAO } from '../lib/texto.ts'
 import { TRABALHOS_REAIS } from '../lib/trabalhos.ts'
 import {
+  anotarEntrada,
   CELULAR,
   CELULAR_375,
   CELULAR_455,
@@ -2510,10 +2511,10 @@ test.describe('Fase 2: scroll-spy, Dendê 1:1 e Rever abertura (1440)', () => {
     const botaoRever = page.getByRole('button', { name: 'Rever abertura' })
     await botaoRever.scrollIntoViewIfNeeded()
     await expect(botaoRever).toBeVisible()
+    const entradas = await anotarEntrada(page)
     await botaoRever.click()
     await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-abertura-seq', '1')
-    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-entrada', 'tocando')
-    await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-entrada', 'fim')
+    await expect.poll(entradas, 'o mundo nasce de novo').toEqual(['tocando', 'fim'])
   })
 })
 

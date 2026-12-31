@@ -4,7 +4,7 @@ import { calcularCabo, comprimentoDoCabo, pintarCabo, posicoesDosPulsos } from '
 import { DURACAO_ENTRADA_MS, linhaDoAnel, raioDaEntrada } from '../componentes/mundo/entrada.ts'
 import { gotasEm, pintarReceptor, pintarTerminal, semearGotas } from '../componentes/mundo/sinapse.ts'
 import { CAIXA_VOADOR, rotaDoVoador, VOLTA_MS, zonaLivre, type Retangulo } from '../componentes/mundo/voador.ts'
-import { esperarEntrada, esperarMundo, esperarRevelar, ligar } from './comum.ts'
+import { anotarEntrada, esperarEntrada, esperarMundo, esperarRevelar, ligar } from './comum.ts'
 
 test.describe('Sinapse: desenho (componentes/mundo/sinapse.ts)', () => {
   test('o terminal e o receptor são iguais em toda visita e cabem na caixa', () => {
@@ -478,8 +478,24 @@ test.describe('Entrada na página', () => {
     await esperarMundo(page)
     const voador = page.locator('.sinapse-voador')
     await expect(voador).toBeVisible()
-    await page.getByRole('button', { name: 'Rever abertura' }).evaluate((el: HTMLElement) => el.click())
-    await expect(voador).toBeHidden()
+    const saiuDeCena = await page.getByRole('button', { name: 'Rever abertura' }).evaluate(
+      (botao: HTMLElement) =>
+        new Promise<boolean>((pronto) => {
+          const pagina = document.querySelector<HTMLElement>('.sinapse-invol')
+          const voador = document.querySelector<HTMLElement>('.sinapse-voador')
+          let [tocou, saiu] = [false, false]
+          const olhar = () => {
+            if (pagina?.dataset.entrada === 'tocando') {
+              tocou = true
+              saiu ||= voador?.style.visibility === 'hidden'
+            } else if (tocou) return pronto(saiu)
+            requestAnimationFrame(olhar)
+          }
+          botao.click()
+          olhar()
+        }),
+    )
+    expect(saiuDeCena).toBe(true)
     await expect(page.locator('.sinapse-invol')).toHaveAttribute('data-entrada', 'fim')
     await expect(voador).toBeVisible()
   })
@@ -500,9 +516,9 @@ test.describe('Entrada na página', () => {
       return performance.now() - inicio
     })
     expect(duracao).toBeLessThanOrEqual(1200)
+    const entradas = await anotarEntrada(page)
     await page.getByRole('button', { name: 'Rever abertura' }).click()
-    await expect(pagina).toHaveAttribute('data-entrada', 'tocando')
-    await expect(pagina).toHaveAttribute('data-entrada', 'fim')
+    await expect.poll(entradas, 'Rever abertura repete a entrada').toEqual(['tocando', 'fim'])
   })
 
   test('X16: nas partes sem vão, o voador passa atrás das molduras, e com o balão aberto ele sai do celular', async ({
